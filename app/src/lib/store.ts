@@ -1,4 +1,5 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as Crypto from 'expo-crypto';
 import type { Purchase } from 'expo-iap';
 import { Platform } from 'react-native';
 
@@ -101,13 +102,18 @@ async function purchase() {
       err.remove();
     };
     // The install id rides along so the stores' server notifications (refunds) can be traced to it.
+    // Play asks for no raw device id there, so Android sends its SHA-256 (the relay maps both).
     installId()
-      .then((account) =>
+      .then(async (id) => ({
+        id,
+        hashed: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, id.trim().toLowerCase()),
+      }))
+      .then(({ id, hashed }) =>
         m.requestPurchase({
           type: 'in-app',
           request: {
-            apple: { sku: PRO_SKU, appAccountToken: account },
-            google: { skus: [PRO_SKU], obfuscatedAccountId: account },
+            apple: { sku: PRO_SKU, appAccountToken: id },
+            google: { skus: [PRO_SKU], obfuscatedAccountId: hashed },
           },
         }),
       )
