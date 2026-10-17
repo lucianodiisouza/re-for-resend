@@ -15,7 +15,11 @@
       },
       "googleServicesFile": "./GoogleService-Info.plist",
       "appleTeamId": "TJ7XUV6VQ9",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true,
         "com.apple.security.application-groups": [
           "group.dev.oprimo.re"
         ]
@@ -52,6 +56,13 @@
       ],
       "expo-sqlite",
       "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#111113"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       [
@@ -75,7 +86,29 @@
           }
         }
       ],
-      "@bacons/apple-targets"
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Lima",
+            "ios": "./assets/images/icon-b.png",
+            "android": {
+              "foregroundImage": "./assets/images/android-icon-b-foreground.png",
+              "backgroundColor": "#E8FF59"
+            }
+          },
+          {
+            "name": "Sinal",
+            "ios": "./assets/images/icon-c.png",
+            "android": {
+              "foregroundImage": "./assets/images/android-icon-c-foreground.png",
+              "backgroundColor": "#111113"
+            }
+          }
+        ]
+      ],
+      "@bacons/apple-targets",
+      "./plugins/with-firebase-no-spm"
     ],
     "experiments": {
       "typedRoutes": true,

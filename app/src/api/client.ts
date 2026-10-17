@@ -129,12 +129,15 @@ function buildUrl(path: string, query?: Query) {
   return API_BASE + path + (q ? `?${q}` : '');
 }
 
-export async function api<T>(path: string, init: { method?: string; query?: Query; body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; query?: Query; body?: unknown; team?: string } = {},
+): Promise<T> {
   let forceRefresh = false;
   for (let attempt = 0; ; attempt++) {
     await takeSlot();
     const method = init.method ?? 'GET';
-    const token = await getAccessToken(forceRefresh);
+    const token = await getAccessToken(forceRefresh, init.team);
     let res: Response;
     try {
       res = await fetch(buildUrl(path, init.query), {

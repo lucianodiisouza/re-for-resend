@@ -17,7 +17,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AlertPrefs, Subscription } from '@/api/relay';
 import { Chips, Title } from '@/components/controls';
-import { pausedRules } from '@/components/pro-sync';
 import { Field } from '@/components/form';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
@@ -38,13 +37,17 @@ import { fallbackPrice, hasPro, usePro } from '@/features/pro';
 import { useTeam } from '@/features/team';
 import { guard } from '@/lib/biometric';
 import { RELAY_URL } from '@/lib/config';
-import { formatAgo, formatNumber } from '@/lib/format';
+import { formatAgo, formatNumber, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 import { track } from '@/lib/analytics';
 
 const relayHost = RELAY_URL.replace(/^https?:\/\//, '');
 const THRESHOLDS = ['off', '1', '2', '5', '10'] as const;
+// Minutes per push of each kind; "0" is the relay's default burst window (15 s, mixed summary).
+const GROUPING = ['0', '1', '5', '15'] as const;
+const SHIFTS = ['off', '8', '12', '24'] as const;
+const groupingMinutes = (p: AlertPrefs) => (p.grouping?.byKind ? Math.round(p.grouping.window / 60) : 0);
 
 export default function Alerts() {
   const { t } = useTheme();
@@ -152,6 +155,11 @@ function Banner({ title, body, tone }: { title: string; body: string; tone: 'war
   );
 }
 
+// An on-call shift of N hours from `from`. The chip shows as chosen while the screen that set it is open.
+function shiftEnd(hours: number, from: number) {
+  return from + hours * 3_600_000;
+}
+
 // Times step by 30 minutes, which is how people set quiet hours.
 function shift(hhmm: string, minutes: number) {
   const total = (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) + minutes + 1440) % 1440;
@@ -172,6 +180,12 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
   const save = (next: AlertPrefs) =>
     update.mutate({ id: sub.id, prefs: next }, { onError: () => Alert.alert(tr('alerts.saveError')) });
   const setDnd = (patch: Partial<AlertPrefs['dnd']>) => save({ ...p, dnd: { ...p.dnd, ...patch } });
+  const onCall = p.onCall ?? { enabled: false, until: null };
+  const setOnCall = (patch: Partial<NonNullable<AlertPrefs['onCall']>>) =>
+    save({ ...p, onCall: { ...onCall, ...patch } });
+  // When the screen opened: a shift that had already ended reads as off.
+  const [now] = useState(() => Date.now());
+  const onCallLive = onCall.enabled && (!onCall.until || Date.parse(onCall.until) > now);
 
   const switchProps = (on: boolean) => ({
     value: on,
@@ -247,6 +261,11 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
 
       {unlocked ? (
         <>
+          {sub.rulesActive === false && (
+            <Text variant="caption" muted>
+              {tr('alerts.rulesPaused')}
+            </Text>
+          )}
           <View style={{ gap: 8 }}>
             <Text variant="section">{tr('alerts.threshold')}</Text>
             <Chips
@@ -330,6 +349,81 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
               )}
             </View>
           </View>
+
+          <View style={{ gap: 8 }}>
+            <Text variant="section">{tr('alerts.grouping')}</Text>
+            <Chips
+              value={String(groupingMinutes(p))}
+              onChange={(v) =>
+                save({
+                  ...p,
+                  grouping: v === '0' ? { window: 15, byKind: false } : { window: Number(v) * 60, byKind: true },
+                })
+              }
+              options={GROUPING.map((v) => ({
+                value: v,
+                label: v === '0' ? tr('alerts.groupingOff') : tr('alerts.minutes', { count: Number(v) }),
+              }))}
+            />
+            <Text variant="caption" muted>
+              {groupingMinutes(p) > 0
+                ? tr('alerts.groupingHint', { count: groupingMinutes(p) })
+                : tr('alerts.groupingOffHint')}
+            </Text>
+          </View>
+
+          <View style={{ gap: 8 }}>
+            <Text variant="section">{tr('alerts.oncall')}</Text>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <View style={styles.between}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text>{tr('alerts.oncallOn')}</Text>
+                  <Text variant="caption" muted>
+                    {onCallLive && onCall.until
+                      ? tr('alerts.oncallUntil', { time: formatTime(Date.parse(onCall.until)) })
+                      : tr('alerts.oncallSub')}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel={tr('alerts.oncallOn')}
+                  {...switchProps(onCallLive)}
+                  onValueChange={(v) => setOnCall({ enabled: v, until: null })}
+                />
+              </View>
+              {onCallLive && (
+                <>
+                  <View style={{ gap: 8 }}>
+                    <Text variant="secondary" muted>
+                      {tr('alerts.oncallShift')}
+                    </Text>
+                    <Chips
+                      value={
+                        onCall.until
+                          ? (SHIFTS.find(
+                              (h) =>
+                                h !== 'off' &&
+                                Math.abs(shiftEnd(Number(h), now) - Date.parse(onCall.until!)) < 5 * 60_000,
+                            ) ?? 'custom')
+                          : 'off'
+                      }
+                      onChange={(v) =>
+                        setOnCall({
+                          until: v === 'off' ? null : new Date(shiftEnd(Number(v), Date.now())).toISOString(),
+                        })
+                      }
+                      options={SHIFTS.map((v) => ({
+                        value: v,
+                        label: v === 'off' ? tr('alerts.oncallManual') : tr('alerts.hours', { count: Number(v) }),
+                      }))}
+                    />
+                  </View>
+                  <Text variant="caption" muted>
+                    {tr('alerts.oncallHint')}
+                  </Text>
+                </>
+              )}
+            </View>
+          </View>
         </>
       ) : (
         <LockedRules prefs={p} />
@@ -374,12 +468,15 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
 function LockedRules({ prefs: p }: { prefs: AlertPrefs }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  const saved = pausedRules();
-  const threshold = saved ? saved.bounceThreshold : p.bounceThreshold;
-  const dnd = saved ? saved.dndEnabled : p.dnd.enabled;
+  const threshold = p.bounceThreshold;
+  const dnd = p.dnd.enabled;
+  const grouping = groupingMinutes(p);
+  const onCall = !!p.onCall?.enabled;
   const rows = [
     { label: tr('alerts.threshold'), value: threshold != null ? `${threshold}%` : tr('alerts.off') },
     { label: tr('alerts.dnd'), value: dnd ? `${p.dnd.start}–${p.dnd.end}` : tr('alerts.off') },
+    { label: tr('alerts.grouping'), value: grouping ? tr('alerts.minutes', { count: grouping }) : tr('alerts.off') },
+    { label: tr('alerts.oncall'), value: onCall ? tr('alerts.on') : tr('alerts.off') },
   ];
   return (
     <View style={{ gap: 8 }}>

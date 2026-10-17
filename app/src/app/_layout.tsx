@@ -2,7 +2,7 @@ import '@/i18n';
 
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
 import { GeistMono_400Regular, GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
-import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ApiError } from '@/api/client';
 import { AuthProvider, useAuth } from '@/auth/auth';
 import { AnalyticsBridge } from '@/components/analytics';
 import { SystemBanner } from '@/components/banner';
@@ -24,34 +23,14 @@ import { onboardingDone } from '@/features/onboarding';
 import { LiveActivityBridge } from '@/features/live-activity';
 import { initPro } from '@/features/pro';
 import { clearWidgetSummary, WidgetBridge } from '@/features/widgets';
-import { initAnalytics, track, type Props } from '@/lib/analytics';
+import { initAnalytics } from '@/lib/analytics';
+import { queryClient } from '@/lib/query';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
-// The trial clock starts on the first launch, before anything can be gated.
+// The plan (cached relay answer, then a fresh one) loads before anything can be gated.
 void initPro();
 initAnalytics();
-
-// Retry gently: every request counts against the team's shared rate limit.
-// Every mutation names its analytics event in `meta`; success logs it, failure logs action_failed.
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-  mutationCache: new MutationCache({
-    onSuccess: (_data, vars, _ctx, m) => {
-      const meta = m.meta;
-      if (!meta) return;
-      track(meta.event, meta.props ? (meta.props as (v: unknown) => Props)(vars) : undefined);
-    },
-    onError: (e, _vars, _ctx, m) => {
-      if (!m.meta) return;
-      track('action_failed', {
-        action: m.meta.event,
-        status: e instanceof ApiError ? e.status : null,
-        code: e instanceof ApiError ? e.code : e.name,
-      });
-    },
-  }),
-});
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -135,6 +114,10 @@ function Root() {
             <Stack.Screen name="language" />
             <Stack.Screen name="about" />
             <Stack.Screen name="licenses" />
+            <Stack.Screen name="whats-new" />
+            <Stack.Screen name="app-icon" />
+            <Stack.Screen name="inboxes" />
+            <Stack.Screen name="new/inbox" options={{ presentation: 'modal' }} />
             <Stack.Screen name="relay" />
             <Stack.Screen name="automations" />
             <Stack.Screen name="automation/[id]" />
@@ -148,11 +131,12 @@ function Root() {
           {/* Sending works with either scope. */}
           <Stack.Protected guard={status === 'signedIn'}>
             <Stack.Screen name="new/email" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="access" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
           </Stack.Protected>
+          {/* Also opened from the login screen after the consent was denied. */}
+          <Stack.Screen name="access" />
           <Stack.Screen name="oauth/callback" />
         </Stack>
       )}

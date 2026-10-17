@@ -4,10 +4,13 @@ import { ApiError } from '@/api/client';
 import {
   addThreadLabels,
   createDraft,
+  createInbox,
   createLabel,
+  deleteInbox,
   deleteDraft,
   forwardEmail,
   getDraft,
+  getInbox,
   listDrafts,
   listInboxes,
   listLabels,
@@ -19,6 +22,7 @@ import {
   sendDraft,
   trashThread,
   updateDraft,
+  updateInbox,
   updateThread,
   type Folder,
   type Thread,
@@ -35,6 +39,49 @@ export function useInboxes() {
     staleTime: 60_000,
     retry: (n, e) => !noAccess(e) && n < 1,
     queryFn: () => listInboxes().then((r) => r.data),
+  });
+}
+
+export function useInbox(id: string | undefined) {
+  return useQuery({
+    queryKey: ['inbox', id],
+    enabled: !!id,
+    staleTime: 60_000,
+    queryFn: () => getInbox(id!),
+  });
+}
+
+export function useCreateInbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'inbox_created', props: (v: { forwarding?: boolean }) => ({ forwarding: !!v.forwarding }) },
+    mutationFn: createInbox,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['inboxes'] }),
+  });
+}
+
+export function useUpdateInbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'inbox_updated' },
+    mutationFn: (v: { id: string; name?: string; from_name?: string }) =>
+      updateInbox(v.id, { name: v.name, from_name: v.from_name }),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ['inboxes'] });
+      qc.invalidateQueries({ queryKey: ['inbox', v.id] });
+    },
+  });
+}
+
+export function useDeleteInbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'inbox_deleted' },
+    mutationFn: (id: string) => deleteInbox(id),
+    onSuccess: (_r, id) => {
+      if (savedInbox() === id) prefs.set(KEY, '');
+      qc.invalidateQueries({ queryKey: ['inboxes'] });
+    },
   });
 }
 
