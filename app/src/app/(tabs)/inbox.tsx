@@ -1,5 +1,346 @@
-import { Placeholder } from '@/components/placeholder';
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { Bell, ChevronDown, Inbox as InboxIcon, Users } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function Inbox() {
-  return <Placeholder titleKey="tabs.inbox" />;
+import type { Folder, Inbox, Thread } from '@/api/inboxes';
+import { Avatar, LabelPill } from '@/components/avatar';
+import { Text } from '@/components/text';
+import { Button, Card, Screen } from '@/components/ui';
+import { noAccess, parseAddress, saveInbox, savedInbox, useInboxes, useThreads } from '@/features/inbox';
+import { daysAgo, formatDay, formatTime } from '@/lib/format';
+import { useTheme } from '@/theme/theme';
+import { fonts, radius } from '@/theme/tokens';
+
+const FOLDERS: Folder[] = ['inbox', 'sent', 'archive', 'spam'];
+
+// The dashboard fills the name with the address by default, which would print it twice.
+const named = (i: Inbox) => !!i.name && i.name !== i.email_address;
+
+export default function InboxTab() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const inboxes = useInboxes();
+
+  if (inboxes.isPending) {
+    return (
+      <View style={[styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={t.muted} />
+      </View>
+    );
+  }
+  if (inboxes.isError) {
+    if (noAccess(inboxes.error)) return <BetaGate />;
+    return (
+      <Screen>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('inbox.title')}
+        </Text>
+        <Text muted>{tr('inbox.loadError')}</Text>
+        <Pressable accessibilityRole="button" onPress={() => inboxes.refetch()} hitSlop={8}>
+          <Text variant="bodyMedium">{tr('inbox.retry')}</Text>
+        </Pressable>
+      </Screen>
+    );
+  }
+  if (!inboxes.data.length) {
+    // Inboxes are created on the dashboard, so pulling down is how the app notices a new one.
+    return (
+      <Screen
+        refreshControl={
+          <RefreshControl
+            tintColor={t.muted}
+            refreshing={inboxes.isRefetching}
+            onRefresh={() => void inboxes.refetch()}
+          />
+        }>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('inbox.title')}
+        </Text>
+        <Text muted>{tr('inbox.noInboxes')}</Text>
+      </Screen>
+    );
+  }
+  return <InboxView />;
 }
+
+function InboxView() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const inboxes = useInboxes();
+  const list = inboxes.data ?? [];
+  const [selected, setSelected] = useState(() => savedInbox());
+  const inbox = list.find((i) => i.id === selected) ?? list[0];
+  const [folder, setFolder] = useState<Folder>('inbox');
+  const [picker, setPicker] = useState(false);
+  const threads = useThreads(inbox?.id, folder);
+  const rows = useMemo(() => (threads.data?.pages ?? []).flatMap((p) => p.data), [threads.data]);
+
+  const pick = (id: string) => {
+    saveInbox(id);
+    setSelected(id);
+    setPicker(false);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr('inbox.switchInbox')}
+          disabled={list.length < 2}
+          onPress={() => setPicker(true)}
+          style={{ alignSelf: 'flex-start', gap: 2 }}>
+          <View style={styles.titleRow}>
+            <Text variant="screenTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {named(inbox) ? inbox.name : tr('inbox.title')}
+            </Text>
+            {list.length > 1 && <ChevronDown size={20} color={t.muted} strokeWidth={2} />}
+          </View>
+          <Text variant="secondary" muted numberOfLines={1}>
+            {inbox.email_address}
+            {inbox.unread > 0 ? ` · ${tr('inbox.unread', { count: inbox.unread })}` : ''}
+          </Text>
+        </Pressable>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {FOLDERS.map((f) => {
+            const on = f === folder;
+            return (
+              <Pressable
+                key={f}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                onPress={() => setFolder(f)}
+                style={[
+                  styles.chip,
+                  { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
+                ]}>
+                <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1}>
+                  {tr(`inbox.folder.${f}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <FlatList
+        data={rows}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+        refreshControl={
+          <RefreshControl
+            tintColor={t.muted}
+            refreshing={threads.isRefetching && !threads.isFetchingNextPage}
+            onRefresh={() => {
+              threads.refetch();
+              inboxes.refetch();
+            }}
+          />
+        }
+        onEndReached={() => threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()}
+        onEndReachedThreshold={0.5}
+        ListEmptyComponent={
+          threads.isPending ? (
+            <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+          ) : (
+            <View style={styles.empty}>
+              <Text muted>{threads.isError ? tr('inbox.loadError') : tr('inbox.empty')}</Text>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          threads.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+        }
+        renderItem={({ item, index }) => (
+          <ThreadRow
+            item={item}
+            first={index === 0}
+            last={index === rows.length - 1}
+            self={inbox.email_address}
+            onPress={() => router.push({ pathname: '/thread/[id]', params: { id: item.id, inbox: inbox.id } })}
+          />
+        )}
+      />
+
+      <Modal visible={picker} transparent animationType="fade" onRequestClose={() => setPicker(false)}>
+        <Pressable style={[styles.scrim, { backgroundColor: t.scrim }]} onPress={() => setPicker(false)}>
+          <View style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
+            {list.map((i) => (
+              <Pressable
+                key={i.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: i.id === inbox.id }}
+                onPress={() => pick(i.id)}
+                style={({ pressed }) => [styles.sheetRow, { borderColor: t.divider }, pressed && { opacity: 0.6 }]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyMedium">{named(i) ? i.name : i.email_address}</Text>
+                  {named(i) && (
+                    <Text variant="secondary" muted>
+                      {i.email_address}
+                    </Text>
+                  )}
+                </View>
+                {i.unread > 0 && (
+                  <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                    {i.unread}
+                  </Text>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+function when(ms: number, yesterday: string) {
+  const d = daysAgo(ms);
+  return d === 0 ? formatTime(ms) : d === 1 ? yesterday : formatDay(ms);
+}
+
+function ThreadRow({
+  item,
+  first,
+  last,
+  self,
+  onPress,
+}: {
+  item: Thread;
+  first: boolean;
+  last: boolean;
+  self: string;
+  onPress: () => void;
+}) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  // `from` is the thread's latest sender, which is the inbox itself after a reply (and always in Sent).
+  // The row is about the other party, so it falls back to the first recipient then.
+  const from = parseAddress(item.from);
+  const who = from.address.toLowerCase() === self.toLowerCase() ? parseAddress(item.to[0]) : from;
+  const unread = !item.read;
+  const weight = unread ? fonts.semibold : fonts.regular;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.rowWrap,
+        { backgroundColor: pressed ? t.fill : t.surface, borderColor: t.border },
+        first && styles.rowFirst,
+        last && styles.rowLast,
+      ]}>
+      <View style={[styles.row, !last && { borderBottomWidth: 1, borderColor: t.divider }]}>
+        <Avatar name={who.name} seed={who.address} unread={unread} />
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <View style={styles.line}>
+            <Text variant="body" numberOfLines={1} style={{ flex: 1, fontFamily: weight }}>
+              {who.name}
+              {item.email_count > 1 ? <Text muted>{`  ${item.email_count}`}</Text> : null}
+            </Text>
+            <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+              {when(Date.parse(item.received_at), tr('inbox.yesterday'))}
+            </Text>
+          </View>
+          <View style={styles.line}>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontFamily: weight }}>
+              {item.subject || '—'}
+            </Text>
+            {item.labels.slice(0, 1).map((l) => (
+              <LabelPill key={l.id} label={l} />
+            ))}
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function BetaGate() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const perks = [
+    { Icon: InboxIcon, title: tr('inbox.beta.p1'), sub: tr('inbox.beta.p1sub') },
+    { Icon: Bell, title: tr('inbox.beta.p2'), sub: tr('inbox.beta.p2sub') },
+    { Icon: Users, title: tr('inbox.beta.p3'), sub: tr('inbox.beta.p3sub') },
+  ];
+  return (
+    <Screen>
+      <View style={{ gap: 4 }}>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('inbox.title')}
+        </Text>
+        <Text variant="secondary" muted>
+          {tr('inbox.beta.subtitle')}
+        </Text>
+      </View>
+      <Card style={{ padding: 20, gap: 18 }}>
+        <View style={[styles.badge, { backgroundColor: t.warnBg }]}>
+          <Text variant="caption" color={t.warn} style={{ fontFamily: fonts.medium }}>
+            {tr('inbox.beta.badge')}
+          </Text>
+        </View>
+        <View style={{ gap: 6 }}>
+          <Text variant="header">{tr('inbox.beta.title')}</Text>
+          <Text variant="secondary" muted style={{ lineHeight: 19 }}>
+            {tr('inbox.beta.body')}
+          </Text>
+        </View>
+        <View style={{ gap: 12 }}>
+          <Text variant="section">{tr('inbox.beta.when')}</Text>
+          {perks.map(({ Icon, title, sub }) => (
+            <View key={title} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <Icon size={18} color={t.muted} strokeWidth={2} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyMedium">{title}</Text>
+                <Text variant="secondary" muted>
+                  {sub}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <Button
+            label={tr('inbox.beta.cta')}
+            onPress={() => WebBrowser.openBrowserAsync('https://resend.com/settings/labs')}
+          />
+        </View>
+      </Card>
+      <Text variant="caption" muted>
+        {tr('inbox.beta.note')}
+      </Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: { paddingHorizontal: 20, paddingBottom: 12, gap: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chip: { borderWidth: 1, borderRadius: radius.chip, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
+  rowWrap: { marginHorizontal: 16, paddingHorizontal: 14, borderLeftWidth: 1, borderRightWidth: 1 },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  row: { flexDirection: 'row', gap: 12, paddingVertical: 13 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  empty: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32 },
+  scrim: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 8 },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
+  badge: { alignSelf: 'flex-start', borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 4 },
+});

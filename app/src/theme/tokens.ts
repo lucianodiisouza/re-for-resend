@@ -64,3 +64,9 @@ export const fonts = {
   mono: 'GeistMono_400Regular',
   monoMedium: 'GeistMono_500Medium',
 } as const;
+
+// Per-person avatar tones (Inbox). Same hue order in both themes so a sender keeps "their" color.
+export const avatarTones = {
+  light: ['#FDE2D3', '#DCE7FB', '#ECF7C2', '#EDE7F6', '#E6F4EA', '#F3EBDD'],
+  dark: ['#3A2418', '#1B2840', '#2A3312', '#2A2238', '#17301F', '#33291A'],
+} as const;
