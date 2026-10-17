@@ -18,6 +18,7 @@ struct LockWidgetView: View {
       default: rectangular(f, locked)
       }
     }
+    .reTextSizeLimit()
     .containerBackground(.clear, for: .widget)
     .widgetURL(URL(string: locked ? "re://paywall" : "re://inbox"))
   }
@@ -56,8 +57,12 @@ struct LockWidgetView: View {
       } else if let team = entry.team {
         headline(team, f).font(ReFont.ui(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         if let last = team.inbox?.threads.first {
-          (Text("\(last.from), ") + Text(f.time(last.at)).font(ReFont.mono(12)))
-            .font(ReFont.ui(12)).foregroundStyle(.secondary).lineLimit(1)
+          // The sender truncates, the time never does.
+          HStack(spacing: 0) {
+            Text("\(last.from),").lineLimit(1).truncationMode(.tail)
+            Text(" \(f.time(last.at))").font(ReFont.mono(12)).fixedSize()
+          }
+          .font(ReFont.ui(12)).foregroundStyle(.secondary)
         } else {
           Text(team.name).font(ReFont.ui(12)).foregroundStyle(.secondary).lineLimit(1)
         }

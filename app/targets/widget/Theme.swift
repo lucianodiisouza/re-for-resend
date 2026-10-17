@@ -3,6 +3,7 @@ import SwiftUI
 // The app's semantic tokens (src/theme/tokens.ts). Same layout in both themes; only these change.
 struct RePalette {
   let bg, surface, border, divider, fill, text, muted, hi, ok, info, warn, warnBg: Color
+  var isDark = false
 
   static let light = RePalette(
     bg: Color(hex: 0xF5F5F2), surface: Color(hex: 0xFFFFFF), border: Color(hex: 0xE6E6E1),
@@ -14,7 +15,7 @@ struct RePalette {
     bg: Color(hex: 0x0B0B0C), surface: Color(hex: 0x151517), border: Color(hex: 0x26262A),
     divider: Color(hex: 0x1E1E21), fill: Color(hex: 0x2E2E33), text: Color(hex: 0xF2F2F0),
     muted: Color(hex: 0x9A9AA2), hi: Color(hex: 0xE8FF59), ok: Color(hex: 0x4ADE80),
-    info: Color(hex: 0x60A5FA), warn: Color(hex: 0xFB923C), warnBg: Color(hex: 0x2A1A0E))
+    info: Color(hex: 0x60A5FA), warn: Color(hex: 0xFB923C), warnBg: Color(hex: 0x2A1A0E), isDark: true)
 
   // The app's theme setting wins; "system" (and no summary yet) follows the home screen.
   static func resolve(_ pref: String?, _ system: ColorScheme) -> RePalette {
@@ -93,4 +94,10 @@ struct ReGlyph: View {
       Circle().fill(color).frame(width: dot, height: dot)
     }
   }
+}
+
+// Text scales with Dynamic Type up to a size the fixed widget and Live Activity frames can hold;
+// values also shrink to fit (minimumScaleFactor) before anything clips.
+extension View {
+  func reTextSizeLimit() -> some View { dynamicTypeSize(.xSmall ... .xxLarge) }
 }

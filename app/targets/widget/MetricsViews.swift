@@ -22,20 +22,23 @@ struct MetricsWidgetView: View {
         EmptyStateView(p: p, f: f)
       }
     }
+    .reTextSizeLimit()
     .containerBackground(p.surface, for: .widget)
     .widgetURL(URL(string: entry.summary?.pro == false ? "re://paywall" : metric == .inbox ? "re://inbox" : "re://"))
   }
 
   @ViewBuilder
   private func content(_ team: ReTeam, _ metric: WidgetMetric, _ p: RePalette, _ f: ReFormat) -> some View {
-    let period = team.period(entry.week)
+    // A period the app has not loaded yet falls back to the other one, labelled as what it is.
+    let week = entry.week ? team.week != nil || team.day == nil : team.day == nil && team.week != nil
+    let period = team.period(week)
     switch (family, metric) {
     case (.systemMedium, .inbox): InboxMedium(team: team, p: p, f: f)
-    case (.systemMedium, .sent): SentMedium(period: period, week: entry.week, p: p, f: f)
-    case (.systemMedium, .bounce): CardMedium(card: .bounce(team, period, entry.week, f), team: team, p: p, f: f)
+    case (.systemMedium, .sent): SentMedium(period: period, week: week, p: p, f: f)
+    case (.systemMedium, .bounce): CardMedium(card: .bounce(team, period, week, f), team: team, p: p, f: f)
     case (_, .inbox): CardSmall(card: .inbox(team, f), p: p, f: f)
-    case (_, .sent): CardSmall(card: .sent(period, entry.week, f), p: p, f: f)
-    default: CardSmall(card: .bounce(team, period, entry.week, f), p: p, f: f)
+    case (_, .sent): CardSmall(card: .sent(period, week, f), p: p, f: f)
+    default: CardSmall(card: .bounce(team, period, week, f), p: p, f: f)
     }
   }
 }
@@ -96,7 +99,7 @@ struct CardSmall: View {
       HStack {
         Text(card.label).font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
         Spacer(minLength: 4)
-        ReBadge(size: 18)
+        ReBadge(size: 18, edge: p.isDark)
       }
       Spacer(minLength: 4)
       // The small card keeps the value in text color; the warning lives in the footer (pf-Widgets).
@@ -154,7 +157,7 @@ struct CardMedium: View {
       Spacer(minLength: 8)
       Rectangle().fill(p.divider).frame(height: 1)
       HStack(spacing: 6) {
-        ReBadge(size: 16)
+        ReBadge(size: 16, edge: p.isDark)
         Text(team.name).font(ReFont.ui(12)).foregroundColor(p.muted).lineLimit(1)
         Spacer(minLength: 8)
         if let count = card.footCount {
@@ -219,39 +222,52 @@ struct InboxMedium: View {
   let f: ReFormat
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
-        ReBadge(size: 20)
+        ReBadge(size: 20, edge: p.isDark)
         Text(team.inbox?.address ?? "Inbox").font(ReFont.ui(13, .semibold)).foregroundColor(p.text).lineLimit(1)
-        if let inbox = team.inbox {
+          .truncationMode(.middle)
+        if let inbox = team.inbox, inbox.unread > 0 {
           (Text("· ") + Text(f.number(inbox.unread)).font(ReFont.mono(13)) + Text(f.t(" não lidas", " unread")))
-            .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1).layoutPriority(1)
+            .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1).fixedSize()
         }
         Spacer(minLength: 0)
       }
       if let threads = team.inbox?.threads, !threads.isEmpty {
         ForEach(Array(threads.prefix(2).enumerated()), id: \.offset) { _, th in
-          VStack(spacing: 0) {
-            Rectangle().fill(p.divider).frame(height: 1).padding(.bottom, 8)
-            HStack(alignment: .top, spacing: 10) {
-              Circle().fill(p.hi).frame(width: 7, height: 7).padding(.top, 6)
-              VStack(alignment: .leading, spacing: 1) {
-                HStack {
-                  Text(th.from).font(ReFont.ui(14, .semibold)).foregroundColor(p.text).lineLimit(1)
-                  Spacer(minLength: 8)
-                  Text(f.time(th.at)).font(ReFont.mono(12)).foregroundColor(p.muted)
-                }
-                Text(th.subject).font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
-              }
-            }
-          }
+          Rectangle().fill(p.divider).frame(height: 1).padding(.top, 9)
+          ThreadRow(thread: th, p: p, f: f).padding(.top, 8)
         }
         Spacer(minLength: 0)
       } else {
-        Spacer()
-        Text(team.inbox == nil ? f.t("Sem inbox neste time.", "No inbox on this team.") : f.t("Nada não lido.", "Nothing unread."))
+        Rectangle().fill(p.divider).frame(height: 1).padding(.top, 9)
+        Spacer(minLength: 0)
+        Text(team.inbox == nil ? f.t("Nenhuma inbox neste time.", "No inbox on this team.") : f.t("Nenhuma conversa ainda.", "No conversations yet."))
           .font(ReFont.ui(13)).foregroundColor(p.muted)
-        Spacer()
+        Spacer(minLength: 0)
+      }
+    }
+  }
+}
+
+// Unread: lime/ink dot and semibold sender. Read: same grid, no dot, regular weight.
+struct ThreadRow: View {
+  let thread: ReThread
+  let p: RePalette
+  let f: ReFormat
+
+  var body: some View {
+    let unread = thread.unread ?? true
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Circle().fill(unread ? p.hi : .clear).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(thread.from).font(ReFont.ui(14, unread ? .semibold : .regular)).foregroundColor(p.text).lineLimit(1)
+          Spacer(minLength: 8)
+          Text(f.time(thread.at)).font(ReFont.mono(12)).foregroundColor(p.muted).fixedSize()
+        }
+        Text(thread.subject.isEmpty ? f.t("(sem assunto)", "(no subject)") : thread.subject)
+          .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
       }
     }
   }
@@ -263,7 +279,7 @@ struct LockedView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      ReBadge(size: 28)
+      ReBadge(size: 28, edge: p.isDark)
       Spacer(minLength: 0)
       Text("re: Pro").font(ReFont.ui(15, .semibold)).foregroundColor(p.text)
       Text(f.t("Widgets fazem parte do re: Pro. Toque para ver.", "Widgets are part of re: Pro. Tap to see."))
@@ -279,7 +295,7 @@ struct EmptyStateView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      ReBadge(size: 28)
+      ReBadge(size: 28, edge: p.isDark)
       Spacer(minLength: 0)
       Text(f.t("Abra o re: para carregar os dados.", "Open re: to load your data."))
         .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(3)
@@ -307,6 +323,7 @@ struct Sparkline: Shape {
   }
 }
 
+// Bars drawn as one shape in its own rect (no GeometryReader, see FillBar).
 struct Bars: View {
   let values: [Double]
   let p: RePalette
@@ -314,17 +331,31 @@ struct Bars: View {
   var spacing: CGFloat = 4
 
   var body: some View {
-    let top = max(values.max() ?? 0, 1)
-    GeometryReader { geo in
-      HStack(alignment: .bottom, spacing: spacing) {
-        ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-          RoundedRectangle(cornerRadius: 2)
-            .fill(i == values.count - 1 ? last : p.fill)
-            .frame(height: max(geo.size.height * 0.04, geo.size.height * CGFloat(v / top)))
-        }
-      }
-      .frame(maxHeight: .infinity, alignment: .bottom)
+    ZStack {
+      BarShape(values: values, spacing: spacing, only: .rest).fill(p.fill)
+      BarShape(values: values, spacing: spacing, only: .last).fill(last)
     }
+  }
+}
+
+struct BarShape: Shape {
+  enum Part { case rest, last }
+  let values: [Double]
+  let spacing: CGFloat
+  let only: Part
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let n = values.count
+    guard n > 0, rect.width.isFinite, rect.height.isFinite, rect.width > 0 else { return path }
+    let top = max(values.max() ?? 0, 0.0001)
+    let w = max(1, (rect.width - spacing * CGFloat(n - 1)) / CGFloat(n))
+    for (i, v) in values.enumerated() where (i == n - 1) == (only == .last) {
+      let h = max(rect.height * 0.04, rect.height * CGFloat(max(v, 0) / top))
+      let r = CGRect(x: rect.minX + CGFloat(i) * (w + spacing), y: rect.maxY - h, width: w, height: h)
+      path.addRoundedRect(in: r, cornerSize: CGSize(width: min(2, w / 2), height: min(2, w / 2)))
+    }
+    return path
   }
 }
 

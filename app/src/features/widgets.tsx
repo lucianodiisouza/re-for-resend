@@ -7,8 +7,8 @@ import type { Inbox, Thread } from '@/api/inboxes';
 import type { Domain, MetricsResponse } from '@/api/resend';
 import { useAuth } from '@/auth/auth';
 import i18n, { useLang } from '@/i18n';
-import { parseAddress, savedInbox } from '@/features/inbox';
-import type { useOverview } from '@/features/overview';
+import { parseAddress, savedInbox, useInboxes, useThreads } from '@/features/inbox';
+import { useAttention, useOverview } from '@/features/overview';
 import { hasPro, usePro } from '@/features/pro';
 import { teamName } from '@/features/team';
 import { parseApiDate } from '@/features/emails';
@@ -19,7 +19,8 @@ import { useTheme } from '@/theme/theme';
 // (targets/widget/_shared/ReSummary.swift has the same shape). Extensions never call the API or
 // refresh OAuth: refreshing there could rotate the refresh token under the app and revoke the grant.
 // Nothing here fetches either: the bridge watches the query cache and writes after the overview and
-// inbox queries refresh, so widgets cost no extra requests against the team's rate limit.
+// inbox queries refresh. What it adds (the 24h overview, since the Visão geral opens on 7d, and the
+// inbox's first page) uses the screens' own query keys and cache times, and only while re: Pro is on.
 
 const GROUP = 'group.dev.oprimo.re';
 const KEY = 'summary';
@@ -46,7 +47,11 @@ type TeamSummary = {
   week?: Period;
   bouncesLastHour?: number;
   pendingDomains?: number;
-  inbox?: { address: string; unread: number; threads: { from: string; subject: string; at: number }[] };
+  inbox?: {
+    address: string;
+    unread: number;
+    threads: { from: string; subject: string; at: number; unread: boolean }[];
+  };
 };
 
 type Summary = {
@@ -69,14 +74,15 @@ function read(): Summary | null {
 }
 
 // Only keys the widgets show; undefined keeps the previous value, so a period the user has not
-// opened this session still shows its last numbers.
-function period(o: Overview | undefined): Period | undefined {
+// opened this session still shows its last numbers. The cache holds the raw open rate: like the
+// overview screen, no domain with open tracking means "—", not 0%.
+function period(o: Overview | undefined, tracksOpens: boolean): Period | undefined {
   if (!o) return undefined;
   return {
     sent: o.sent,
     sentDelta: o.sentDelta,
     deliveryRate: o.deliveryRate,
-    openRate: o.openRate,
+    openRate: tracksOpens ? o.openRate : null,
     bounceRate: o.bounceRate,
     bounced: o.bounced,
     bars: o.bars,
@@ -91,14 +97,16 @@ function inboxSummary(qc: Cache): TeamSummary['inbox'] {
   if (!inboxes?.length) return undefined;
   const inbox = inboxes.find((i) => i.id === savedInbox()) ?? inboxes[0];
   const pages = qc.getQueryData<InfiniteData<{ data: Thread[] }>>(['threads', inbox.id, 'inbox']);
-  const unread = (pages?.pages[0]?.data ?? []).filter((t) => !t.read).slice(0, 3);
+  // Latest threads, unread first: an inbox with nothing unread still shows its last messages.
+  const threads = [...(pages?.pages[0]?.data ?? [])].sort((a, b) => Number(a.read) - Number(b.read)).slice(0, 3);
   return {
     address: inbox.email_address,
     unread: inbox.unread,
-    threads: unread.map((t) => ({
+    threads: threads.map((t) => ({
       from: parseAddress(t.from).name,
       subject: t.subject ?? '',
       at: parseApiDate(t.received_at),
+      unread: !t.read,
     })),
   };
 }
@@ -109,13 +117,14 @@ function write(qc: Cache, team: string, teams: string[], pro: boolean) {
   const old = prev?.teams.find((t) => t.id === team);
   const domains = qc.getQueryData<Domain[]>(['domains']);
   const bounces = qc.getQueryData<MetricsResponse>(['bounces-1h']);
+  const tracksOpens = domains?.some((d) => d.open_tracking) ?? true;
   const next: TeamSummary = {
     ...old,
     id: team,
     name: teamName(team),
     updatedAt: Date.now(),
-    day: period(qc.getQueryData<Overview>(['overview', '24h'])) ?? old?.day,
-    week: period(qc.getQueryData<Overview>(['overview', '7d'])) ?? old?.week,
+    day: period(qc.getQueryData<Overview>(['overview', '24h']), tracksOpens) ?? old?.day,
+    week: period(qc.getQueryData<Overview>(['overview', '7d']), tracksOpens) ?? old?.week,
     bouncesLastHour: bounces ? (bounces.totals.bounced ?? 0) : old?.bouncesLastHour,
     pendingDomains: domains ? domains.filter((d) => d.status !== 'verified').length : old?.pendingDomains,
     inbox: inboxSummary(qc) ?? old?.inbox,
@@ -164,6 +173,17 @@ export function WidgetBridge() {
     };
   }, [qc, team, teams, pro, lang, pref]);
 
+  return pro && storage ? <WidgetFeed /> : null;
+}
+
+// Keeps the queries the widgets lead with (24h metrics, bounces in the last hour, the inbox's first
+// page) in the cache even when the user never opens that period or tab. Same keys as the screens.
+function WidgetFeed() {
+  useOverview('24h');
+  useAttention();
+  const inboxes = useInboxes();
+  const inbox = inboxes.data?.find((i) => i.id === savedInbox()) ?? inboxes.data?.[0];
+  useThreads(inbox?.id, 'inbox');
   return null;
 }
 

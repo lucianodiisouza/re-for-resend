@@ -67,6 +67,7 @@ struct ReThread: Codable {
   var from: String
   var subject: String
   var at: Double
+  var unread: Bool?
 }
 
 // Number and date formatting that matches the app: pt-BR (12.480 · 98,6%) or en, 24h clock.
