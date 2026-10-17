@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import { sign } from '../src/svix.ts';
 
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
+// Against staging the Expo mock is unreachable: push checks are skipped, webhook intake is still checked.
+const local = new URL(RELAY).hostname === 'localhost';
 const pushes: any[] = [];
 
 const mock = createServer(async (req, res) => {
@@ -25,6 +27,7 @@ const j = async (path: string, init: RequestInit & { key?: string } = {}) => {
   });
   return { status: res.status, body: res.status === 204 ? null : await res.json() };
 };
+const checkPush = (ok: boolean, what: string) => (local ? check(ok, what) : console.log(`skip ${what}`));
 const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) process.exitCode = 1;
@@ -112,16 +115,17 @@ await deliver('r1', { type: 'inbox.email.received', data: { from: 'Ana Lima <ana
 
 console.log('waiting for the grouped push…');
 await new Promise((r) => setTimeout(r, 20_000));
-check(pushes.length === 1, `one grouped push (got ${pushes.length})`);
-check(pushes[0]?.to === 'ExponentPushToken[e2e-token]', 'sent to the device token');
-check(pushes[0]?.title === '3 alertas · oprimo.dev', `title: ${pushes[0]?.title}`);
-check(pushes[0]?.body === '2 bounces · Email recebido', `body: ${pushes[0]?.body}`);
+checkPush(pushes.length === 1, `one grouped push (got ${pushes.length})`);
+checkPush(pushes[0]?.to === 'ExponentPushToken[e2e-token]', 'sent to the device token');
+checkPush(pushes[0]?.title === '3 alertas · oprimo.dev', `title: ${pushes[0]?.title}`);
+checkPush(pushes[0]?.body === '2 bounces · Email recebido', `body: ${pushes[0]?.body}`);
 
 const list = await j('/v1/subscriptions', { key });
-check(list.body[0]?.today.received === 3 && list.body[0]?.today.delivered === 3, `today counters ${JSON.stringify(list.body[0]?.today)}`);
+check(list.body[0]?.today.received === 3, `events received ${JSON.stringify(list.body[0]?.today)}`);
+checkPush(list.body[0]?.today.delivered === 3, `pushes delivered ${JSON.stringify(list.body[0]?.today)}`);
 
 const test = await j('/v1/devices/me/test', { method: 'POST', key });
-check(test.status === 200 && pushes.at(-1)?.title === 'Alerta de teste', 'test alert');
+checkPush(test.status === 200 && pushes.at(-1)?.title === 'Alerta de teste', 'test alert');
 
 // On call: the next alert goes out at once, loud, without waiting for the grouping window.
 await j(`/v1/subscriptions/${sub.body.id}`, {
@@ -133,7 +137,7 @@ const before = pushes.length;
 await deliver('oc1', { type: 'email.complained', data: { to: ['bob@x.com'], subject: 'Promo', email_id: 'em_2' } });
 await new Promise((r) => setTimeout(r, 5_000));
 const oc = pushes[before];
-check(!!oc && oc.interruptionLevel === 'time-sensitive' && oc.channelId === 'oncall' && oc.data?.onCall === true, `on-call push is immediate and loud (${pushes.length - before})`);
+checkPush(!!oc && oc.interruptionLevel === 'time-sensitive' && oc.channelId === 'oncall' && oc.data?.onCall === true, `on-call push is immediate and loud (${pushes.length - before})`);
 
 check((await j('/v1/devices/me', { method: 'DELETE', key })).status === 204, 'delete my data');
 check((await j('/v1/subscriptions', { key })).status === 401, 'device is gone');
