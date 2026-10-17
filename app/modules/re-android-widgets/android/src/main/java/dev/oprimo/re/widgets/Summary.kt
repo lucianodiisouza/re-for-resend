@@ -20,7 +20,7 @@ data class Period(
 
 data class DomainIssue(val id: String, val name: String, val status: String)
 
-data class ThreadPreview(val id: String?, val from: String, val subject: String, val at: Long)
+data class ThreadPreview(val id: String?, val from: String, val subject: String, val at: Long, val unread: Boolean)
 
 data class InboxSummary(val id: String?, val address: String, val unread: Int, val threads: List<ThreadPreview>)
 
@@ -103,7 +103,7 @@ object SummaryStore {
         address = i.optString("address"),
         unread = i.optInt("unread"),
         threads = i.optJSONArray("threads").objects().map {
-          ThreadPreview(it.optStringOrNull("id"), it.optString("from"), it.optString("subject"), it.optLong("at"))
+          ThreadPreview(it.optStringOrNull("id"), it.optString("from"), it.optString("subject"), it.optLong("at"), it.optBoolean("unread", true))
         },
       )
     },

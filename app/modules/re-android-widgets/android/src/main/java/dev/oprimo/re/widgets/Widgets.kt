@@ -291,11 +291,14 @@ private fun ThreadRow(t: Tokens, f: Format, inboxId: String?, th: ThreadPreview)
   val url = if (th.id != null && inboxId != null) Links.thread(th.id, inboxId) else Links.INBOX
   Row(modifier = GlanceModifier.fillMaxWidth().clickable(open(ctx, url))) {
     // Centered on the first line (13sp), at any font size.
-    Box(modifier = GlanceModifier.padding(top = ((13 * 1.45f * fontScale() - 7) / 2).dp)) { Dot(t.hi, 7f) }
+    // Read threads keep the dot's room so every name lines up.
+    Box(modifier = GlanceModifier.padding(top = ((13 * 1.45f * fontScale() - 7) / 2).dp)) {
+      if (th.unread) Dot(t.hi, 7f) else Spacer(GlanceModifier.width(7.dp))
+    }
     Spacer(GlanceModifier.width(10.dp))
     Column(modifier = GlanceModifier.defaultWeight()) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Label(th.from, t.text, 13.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
+        Label(th.from, t.text, 13.sp, if (th.unread) FontWeight.Medium else FontWeight.Normal, GlanceModifier.defaultWeight())
         Spacer(GlanceModifier.width(8.dp))
         Label(f.time(th.at), t.muted)
       }
