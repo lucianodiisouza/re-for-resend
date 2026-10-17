@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Group, Row } from '@/components/list';
+import { TrialEndedCard } from '@/components/pro';
 import { Text } from '@/components/text';
 import { Screen } from '@/components/ui';
 import { useTeam } from '@/features/team';
@@ -90,6 +91,8 @@ export default function More() {
           </Pressable>
         </View>
       </View>
+
+      <TrialEndedCard />
 
       {GROUPS.map((g) => (
         <Group key={g.key} title={tr(`more.group.${g.key}`)}>

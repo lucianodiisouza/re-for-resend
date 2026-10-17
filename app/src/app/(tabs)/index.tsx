@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { TrialEndingCard, TrialTag } from '@/components/pro';
 import { Text } from '@/components/text';
 import { Button, Card, Screen, Segmented } from '@/components/ui';
 import { useTeam } from '@/features/team';
@@ -44,9 +45,12 @@ export default function Overview() {
               {team.initial}
             </Text>
           </View>
-          <Text variant="header" numberOfLines={1}>
-            {team.name}
-          </Text>
+          <View style={{ flexShrink: 1 }}>
+            <Text variant="header" numberOfLines={1}>
+              {team.name}
+            </Text>
+            <TrialTag />
+          </View>
           <ChevronDown size={16} color={t.muted} strokeWidth={2} />
         </Pressable>
         <Pressable
@@ -152,6 +156,8 @@ export default function Overview() {
           ),
         )}
       </View>
+
+      <TrialEndingCard />
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label={tr('home.sendTest')} onPress={() => router.push('/new/email')} />

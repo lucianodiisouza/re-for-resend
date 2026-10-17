@@ -22,6 +22,7 @@ import { ApiError } from '@/api/client';
 import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
 import i18n from '@/i18n';
+import { prefs as kv } from '@/lib/storage';
 
 // Alerts = push through the relay. The app does the parts that need the user's Resend token (creating
 // and deleting the webhook) and hands the relay only the hook's id and signing secret.
@@ -39,7 +40,20 @@ const projectId = (): string | undefined =>
 
 export const pushAvailable = () => !!projectId();
 
+const DRAFT = 'alerts.draft';
+
+// Choices made before alerts are on (onboarding) wait here and become the subscription's first prefs.
+export function saveDraftPrefs(p: AlertPrefs) {
+  kv.set(DRAFT, JSON.stringify(p));
+}
+
 export function defaultPrefs(): AlertPrefs {
+  try {
+    const draft = kv.get(DRAFT);
+    if (draft) return JSON.parse(draft) as AlertPrefs;
+  } catch {
+    // a broken draft falls back to the defaults below
+  }
   return {
     events: {
       'email.bounced': true,

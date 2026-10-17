@@ -4,20 +4,25 @@ import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } f
 import { GeistMono_400Regular, GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/auth';
 import { LockGate } from '@/components/lock';
+import { ProSync } from '@/components/pro-sync';
 import { PushBridge } from '@/components/push';
 import { AnimatedSplash } from '@/components/splash';
+import { onboardingDone } from '@/features/onboarding';
+import { initPro } from '@/features/pro';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
+// The trial clock starts on the first launch, before anything can be gated.
+void initPro();
 
 // Retry gently: every request counts against the team's shared rate limit.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -53,6 +58,11 @@ function Root() {
   const { status } = useAuth();
   const [splash, setSplash] = useState(true);
 
+  // First sign-in on this install: onboarding, once the splash has handed over.
+  useEffect(() => {
+    if (status === 'signedIn' && !splash && !onboardingDone()) router.push('/onboarding');
+  }, [status, splash]);
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -83,6 +93,8 @@ function Root() {
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
             <Stack.Screen name="alerts" />
+            <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
@@ -91,6 +103,7 @@ function Root() {
         </Stack>
       )}
       {status === 'signedIn' && <PushBridge />}
+      {status === 'signedIn' && <ProSync />}
       {status === 'signedIn' && <LockGate />}
       {splash && <AnimatedSplash onDone={() => setSplash(false)} />}
     </View>

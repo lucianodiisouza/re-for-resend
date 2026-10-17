@@ -3,11 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { router } from 'expo-router';
+
 import { useAuth } from '@/auth/auth';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button, Segmented } from '@/components/ui';
+import { devSetTrialStart, usePro } from '@/features/pro';
 import { languages, setLanguage, useLang } from '@/i18n';
+import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { useTheme, type ThemePref } from '@/theme/theme';
 
@@ -60,6 +64,8 @@ export default function Settings() {
           <LockRow pref="lock.destructive" label={tr('settings.lockDestructive')} last />
         </Group>
 
+        <ProGroup />
+
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono last />
         </Group>
@@ -103,5 +109,42 @@ function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: 
         />
       }
     />
+  );
+}
+
+function ProGroup() {
+  const { t: tr } = useTranslation();
+  const pro = usePro();
+  const status =
+    pro.kind === 'pro'
+      ? tr('settings.proOwned')
+      : pro.kind === 'trial'
+        ? tr('pro.trialTag', { count: pro.daysLeft })
+        : pro.kind === 'free'
+          ? tr('settings.proFree')
+          : '—';
+
+  const restore = async () => {
+    try {
+      Alert.alert((await restorePro()) ? tr('settings.restored') : tr('paywall.nothingToRestore'));
+    } catch (e) {
+      Alert.alert(
+        e instanceof StoreError && e.code === 'unavailable' ? tr('paywall.unavailable') : tr('paywall.error'),
+      );
+    }
+  };
+
+  return (
+    <Group title={tr('settings.plan')}>
+      <Row label="re: Pro" meta={status} onPress={() => router.push('/paywall')} />
+      <Row label={tr('paywall.restore')} onPress={restore} last={!__DEV__} />
+      {__DEV__ && (
+        <>
+          <Row label="Dev: teste no 1º dia" onPress={() => devSetTrialStart(0)} />
+          <Row label="Dev: último dia do teste" onPress={() => devSetTrialStart(6.5)} />
+          <Row label="Dev: teste acabou" onPress={() => devSetTrialStart(8)} last />
+        </>
+      )}
+    </Group>
   );
 }
