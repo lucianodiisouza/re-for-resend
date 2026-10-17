@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="re_widget_overview_name">Visão geral</string>
+  <string name="re_widget_overview_description">Enviados, entrega e bounce nas últimas 24 h</string>
+  <string name="re_widget_attention_name">Precisa de atenção</string>
+  <string name="re_widget_attention_description">Taxa de bounce e domínios que precisam de ajuste</string>
+  <string name="re_widget_inbox_name">Inbox</string>
+  <string name="re_widget_inbox_description">Conversas não lidas da sua inbox</string>
+  <string name="re_widget_open_app">Abra o re: para carregar sua conta</string>
+  <string name="re_widget_signed_out">Entre no re: para ver sua conta</string>
+  <string name="re_widget_locked">Widgets fazem parte do re: Pro</string>
+  <string name="re_widget_locked_cta">Toque para ver o Pro</string>
+</resources>

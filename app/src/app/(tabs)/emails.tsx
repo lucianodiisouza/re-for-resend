@@ -1,5 +1,5 @@
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Search, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +34,7 @@ import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 const FILTERS: EmailFilter[] = ['all', 'delivered', 'problems', 'scheduled'];
+const isFilter = (v: string | undefined): v is EmailFilter => FILTERS.includes(v as EmailFilter);
 
 type Row = EmailSummary & { ms: number };
 
@@ -42,7 +43,14 @@ export default function Emails() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
-  const [filter, setFilter] = useState<EmailFilter>('all');
+  // Widgets and links can open the tab on a filter (re://emails?filter=problems), also when it is mounted.
+  const { filter: linked } = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<EmailFilter>(isFilter(linked) ? linked : 'all');
+  const [seenLink, setSeenLink] = useState(linked);
+  if (linked !== seenLink) {
+    setSeenLink(linked);
+    if (isFilter(linked)) setFilter(linked);
+  }
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const emails = useEmails();

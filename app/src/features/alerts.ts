@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import {
@@ -21,6 +20,7 @@ import {
 import { ApiError } from '@/api/client';
 import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
+import { setupChannels } from '@/features/channels';
 import i18n from '@/i18n';
 import { track } from '@/lib/analytics';
 import { prefs as kv } from '@/lib/storage';
@@ -97,19 +97,7 @@ async function permission() {
 async function pushToken() {
   const id = projectId();
   if (!id) throw new AlertsError('no_project');
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('alerts', {
-      name: i18n.t('alerts.channel'),
-      importance: AndroidImportance.HIGH,
-    });
-    // Modo plantão: its own channel so the user can give it an alarm sound in the system settings.
-    await Notifications.setNotificationChannelAsync('oncall', {
-      name: i18n.t('alerts.oncallChannel'),
-      importance: AndroidImportance.MAX,
-      bypassDnd: true,
-      vibrationPattern: [0, 400, 200, 400, 200, 400],
-    });
-  }
+  await setupChannels();
   return (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
 }
 

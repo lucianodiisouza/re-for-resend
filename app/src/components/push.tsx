@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { syncDevice } from '@/features/alerts';
 import { registerCategories, type PushData } from '@/features/push-actions';
+import { setupChannels } from '@/features/channels';
 import { useLang } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { useLockPref } from '@/lib/biometric';
@@ -37,9 +38,11 @@ export function PushBridge() {
   const lockOpen = useLockPref('lock.open');
   const lockDestructive = useLockPref('lock.destructive');
 
-  // The relay writes pushes in the device language, so it hears about every switch.
+  // The relay writes pushes in the device language, so it hears about every switch. Android channel
+  // names are in the app language too.
   useEffect(() => {
     void syncDevice();
+    void setupChannels();
   }, [lang]);
 
   // Button titles follow the language; Face ID on the buttons follows the switches in Ajustes.
