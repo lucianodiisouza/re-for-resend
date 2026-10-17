@@ -1,0 +1,110 @@
+# re-web
+
+Site of **re:** at `tryre.dev`: landing, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
+
+Small static site with no dependencies, deployed on **Vercel**. `build.mjs` writes `dist/`, and Vercel serves it as static files (`vercel.json`). `serve.mjs` is only for local preview and mimics the same clean URLs and headers.
+
+```bash
+npm start
+```
+
+Opens on http://localhost:3000 (`PORT` overrides it).
+
+## Structure
+
+| Path | What it is |
+|---|---|
+| `site.config.mjs` | Name, contact email, dates, store links, relay host, OAuth data. **Every `TODO` lives here.** |
+| `src/content.mjs` | All copy, PT-BR and EN. |
+| `build.mjs` | Layout, pages, CIMD, sitemap. |
+| `public/` | CSS and icons. Copied as-is to `dist/`. |
+| `vercel.json` | Vercel build (`node build.mjs` → `dist`), `cleanUrls`, and the `/oauth/client.json` headers. |
+| `serve.mjs` | Local preview: clean URLs, no redirects. |
+
+Routes:
+
+| URL | Page |
+|---|---|
+| `/`, `/privacy`, `/terms`, `/support` | PT-BR (the URLs the app opens) |
+| `/en/`, `/en/privacy`, `/en/terms`, `/en/support` | English |
+| `/oauth/client.json` | CIMD (`application/json`, `cache-control: max-age=300`) |
+| `/brand/logo.png` | `logo_uri` for Resend's consent screen (256 px, from the app icon) |
+
+Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. The PT · EN switch in the header saves the choice and overrides that. The theme is dark by default, and the moon button toggles light (saved in `localStorage`). The fdbk.online widget is on every page, and the support page links the public board.
+
+## Before going live (TODOs)
+
+Search for `TODO` and `[` placeholders. Values still in brackets show up highlighted in orange on the page.
+
+- `site.config.mjs`: `ownerName`, `contactEmail`, `dpoName`, `legalUpdated`, `jurisdiction`, `appStoreUrl`, `playStoreUrl`, `relayHost` (confirm `relay.tryre.dev`), `statusUrl`.
+- `src/content.mjs` (HTML comments, not rendered): whether crash reports are opt-in and on Sentry; relay event and log retention; the legal basis for analytics if it becomes opt-in.
+- The legal texts are a good-faith draft, not legal advice. Have them reviewed before launch.
+
+## OAuth CIMD
+
+`https://tryre.dev/oauth/client.json` is generated from `site.config.mjs` and follows [Resend's guide](https://resend.com/docs/guides/building-a-resend-oauth-client.md):
+
+- `client_id` is the document's own URL, character for character. **Changing the domain or path creates a new client, and every user has to sign in again.** Treat the URL as permanent.
+- Resend doesn't follow redirects: the URL has to answer 200 directly. Don't put a redirect on the apex (no apex → www) and don't move the file.
+- `token_endpoint_auth_method: none`, `response_types: ["code"]`, `grant_types` with `authorization_code` and `refresh_token`, and an explicit `scope` (`full_access emails:send`, so a user who picks "Sending access" on the consent screen still completes sign-in).
+- `redirect_uris`: `re://oauth/callback` plus the two `exp://…:8081` dev redirects from HANDOFF. An Expo Go session on a LAN IP (`exp://192.168.x.x:8081/…`) isn't covered. Add it to `site.config.mjs` if you need it, up to 10 URIs.
+- `logo_uri` is on the same host, so the consent screen shows the re: icon. The build fails if the JSON passes 5 KB (today it's ~500 bytes).
+- Resend caches the document for 5 min to 24 h (`max-age`, here 300 s). Changes take up to 5 minutes to show up.
+
+Once the site is live:
+
+```bash
+curl -si https://tryre.dev/oauth/client.json
+```
+
+It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the URL. Then, in `re-app/src/lib/config.ts`, switch `OAUTH_CLIENT_ID` to `'https://tryre.dev/oauth/client.json'` and test sign-in. That's a separate change in the app repo.
+
+## Deploy (Vercel)
+
+Nothing has been created or deployed. `vercel.json` already has everything the project needs:
+
+- `framework: null`, no install step, `buildCommand: node build.mjs`, `outputDirectory: dist`.
+- `cleanUrls: true`: `privacy.html` answers at `/privacy` (same for `/terms`, `/support`, `/en/…`). Visiting `/privacy.html` redirects 308 to `/privacy`. The app doesn't use `.html`, so that's fine. `trailingSlash` is left at its default, so `/en` and `/en/` both work.
+- `/oauth/client.json` goes out with `Content-Type: application/json` and `Cache-Control: public, max-age=300, must-revalidate`. That's 5 minutes, the minimum Resend uses anyway, so a change to the document reaches Resend fast.
+
+### Option A: git import (recommended)
+
+1. Create the GitHub repo for `re-web` and push it.
+2. Vercel → Add New → Project → import the repo. Leave Framework Preset as "Other". The build and output settings come from `vercel.json`, so you don't need to fill anything in.
+3. Every push to `main` becomes production. Branches get preview URLs (`*.vercel.app`, `noindex`).
+
+### Option B: Vercel CLI
+
+```bash
+npx vercel@latest link
+```
+
+```bash
+npx vercel@latest --prod
+```
+
+`link` creates the project (or attaches to an existing one) and writes `.vercel/`, which is already in `.gitignore`. `--prod` builds with `vercel.json` and publishes. Without `--prod`, it creates a preview.
+
+### Custom domain
+
+In the project: Settings → Domains → Add `tryre.dev` (or `npx vercel@latest domains add tryre.dev re-web`). Vercel suggests adding `www` too. **Make `tryre.dev` the primary domain and set `www.tryre.dev` to redirect to it.** Vercel's default suggestion is the reverse (apex → www), and that breaks the CIMD: Resend doesn't follow redirects, and the `client_id` is `https://tryre.dev/oauth/client.json`.
+
+## DNS for tryre.dev (Namecheap → Domain List → Manage → Advanced DNS)
+
+For whoever sets up the domain. Nothing has been changed. Namecheap keeps the DNS. You don't need to move nameservers.
+
+| Type | Host | Value | Note |
+|---|---|---|---|
+| A | `@` | `76.76.21.21` | Vercel's classic IP. Newer projects may show another one (e.g. `216.198.79.1`). **Use whatever the domain card in Vercel shows.** |
+| CNAME | `www` | `cname.vercel-dns.com.` | Vercel now shows a per-project value (e.g. `d1d4fc829fe7bc7c.vercel-dns-017.com`). **Prefer the one on the card.** |
+| TXT | `_vercel` | value Vercel shows | only if Vercel asks to verify the domain (domain in use by another Vercel account/team) |
+| CNAME | `relay` | target of the **re-relay** service on Railway (`xxxx.up.railway.app`) | set up separately, along with the relay. Railway may also ask for a TXT verification record. It's the host the webhooks use (`relayHost` in `site.config.mjs`) |
+
+Before saving:
+
+- Remove the default Namecheap records: the `URL Redirect Record` on `@` and the `CNAME www → parkingpage.namecheap.com`. If they stay, the apex responds with a redirect and the CIMD breaks.
+- Don't create an `AAAA` on `@` (Vercel doesn't support IPv6 for domains on external DNS). If you ever create a `CAA`, it has to allow `letsencrypt.org`.
+
+Values checked in Vercel's docs on 2026-10-17 ([add a domain](https://vercel.com/docs/domains/working-with-domains/add-a-domain), [A record and CAA](https://vercel.com/kb/guide/a-record-and-caa-with-vercel)). The domain card in the dashboard is the source of truth.
+
+**Email (optional, if the contact is `@tryre.dev`):** Namecheap's Email Forwarding creates the MX and SPF records. If you send from `tryre.dev` through Resend, add the records the Resend dashboard shows (MX/TXT on `send`, DKIM on `resend._domainkey`).
