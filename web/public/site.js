@@ -3,7 +3,7 @@
 (function () {
   var root = document.documentElement;
   // Same "re" highlight the build applies, for text set at runtime.
-  var hl = function (t) { return t.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/re/gi, '<span class="re">$&</span>'); };
+  var hl = function (t) { return t.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/resend|re/gi, function (m) { return m.length > 2 ? m : '<span class="re">' + m + '</span>'; }); };
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 

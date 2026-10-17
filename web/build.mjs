@@ -48,7 +48,7 @@ const SOCIAL = [
 ];
 const ext = (href, label, blurb) => `<li><a href="${href}" target="_blank" rel="noopener">${label}</a>${blurb ? `<span class="blurb">${blurb}</span>` : ''}</li>`;
 
-// Easter egg: every "re" in visible text gets <span class="re">, colored by the --re token (styles.css).
+// Easter egg: every "re" in visible text (except inside "Resend") gets <span class="re">, colored by the --re token (styles.css).
 // Skips <head>, scripts, SVG, form fields and logo reproductions (.wordmark, .app-ico). Entities stay intact.
 const VOID = new Set(['meta', 'link', 'br', 'img', 'input', 'hr', 'source', 'wbr']);
 const SKIP_TAG = new Set(['head', 'script', 'style', 'svg', 'textarea', 'noscript']);
@@ -70,9 +70,10 @@ function subliminal(html) {
       return tok;
     }
     if (stack.length && stack[stack.length - 1].skip) return tok;
-    if (!/re/i.test(tok)) return tok;
+    // "Resend" is someone else's brand: it is never split.
+    const out = tok.split(/(&[#a-z0-9]+;)/i).map((t) => (t.startsWith('&') ? t : t.replace(/resend|re/gi, (m) => (m.length > 2 ? m : `<span class="re">${m}</span>`)))).join('');
     // One wrapper per text run, so flex containers see a single item instead of several spans.
-    return `<span class="rr">${tok.split(/(&[#a-z0-9]+;)/i).map((t) => (t.startsWith('&') ? t : t.replace(/re/gi, '<span class="re">$&</span>'))).join('')}</span>`;
+    return out === tok ? tok : `<span class="rr">${out}</span>`;
   }).join('');
 }
 
