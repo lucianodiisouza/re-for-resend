@@ -34,6 +34,15 @@ export const prefsSchema = z.object({
       vips: z.array(z.email()).max(50).default([]),
     })
     .default({ enabled: false, start: '23:00', end: '08:00', days: [0, 1, 2, 3, 4, 5, 6], tz: 'UTC', bypassThreshold: true, vips: [] }),
+  // Plantão: every alert goes out right away and loud, through do not disturb, until `until` (or off).
+  onCall: z
+    .object({ enabled: z.boolean().default(false), until: z.iso.datetime({ offset: true }).nullable().default(null) })
+    .default({ enabled: false, until: null }),
+  // Seconds alerts wait to be grouped into one push (0: one push per alert); byKind: one push per kind
+  // instead of a mixed summary.
+  grouping: z
+    .object({ window: z.number().int().min(0).max(900).default(15), byKind: z.boolean().default(false) })
+    .default({ window: 15, byKind: false }),
 });
 
 export type Prefs = z.infer<typeof prefsSchema>;

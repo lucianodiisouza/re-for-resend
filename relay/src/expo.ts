@@ -4,7 +4,16 @@ import { env } from './env.ts';
 // Expo Push (APNs/FCM underneath). Tickets are saved and checked later: a DeviceNotRegistered
 // receipt means the token is dead and gets cleared so the relay stops sending to it.
 
-type Message = { to: string; title: string; body: string; data?: Record<string, unknown>; sound?: 'default' };
+type Message = {
+  to: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  sound?: 'default';
+  priority?: 'default' | 'normal' | 'high';
+  interruptionLevel?: 'active' | 'critical' | 'passive' | 'time-sensitive';
+  channelId?: string;
+};
 type Ticket = { status: 'ok'; id: string } | { status: 'error'; message?: string; details?: { error?: string } };
 
 function headers() {

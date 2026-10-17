@@ -2,19 +2,17 @@ import { PgBoss } from 'pg-boss';
 
 import { sql } from './db.ts';
 import { env } from './env.ts';
+import { deviceIsPro } from './entitlement.ts';
 import { checkReceipts, push } from './expo.ts';
 import { compose, type Item, type Kind } from './messages.ts';
 import { readPrefs, wants } from './prefs.ts';
-import { crossesThreshold, dndEnd, inDnd } from './rules.ts';
+import { batches, crossesThreshold, dndEnd, effective, groupDelay, inDnd, onCall } from './rules.ts';
 
 // The webhook handler only verifies, stores and enqueues. Everything else happens here, so a failure
 // in rules or push leaves the event stored and retried instead of lost.
 
 export const boss = new PgBoss(env.DATABASE_URL);
 boss.on('error', (e) => console.error('pg-boss', e));
-
-// Items arriving within this window become one push.
-const GROUP_S = 15;
 
 export async function startWorker() {
   await boss.start();
@@ -38,12 +36,14 @@ export async function startWorker() {
 
 export const enqueueEvent = (eventId: string) => boss.send('event', { eventId });
 
-const scheduleFlush = (subscriptionId: string, at?: Date) =>
-  boss.send('flush', { subscriptionId }, { singletonKey: subscriptionId, startAfter: at ?? GROUP_S });
+// Items arriving within the grouping window (seconds, or until a date) become one push.
+const scheduleFlush = (subscriptionId: string, after: Date | number) =>
+  boss.send('flush', { subscriptionId }, { singletonKey: subscriptionId, startAfter: after });
 
 type EventRow = {
   id: string;
   subscription_id: string;
+  device_id: string;
   type: string;
   payload: { data?: Record<string, unknown> } | null;
   prefs: unknown;
@@ -57,11 +57,11 @@ const addr = (v: unknown) => {
 
 export async function handleEvent(eventId: string) {
   const [ev] = await sql<EventRow[]>`
-    select e.id, e.subscription_id, e.type, e.payload, s.prefs, s.last_threshold_at
+    select e.id, e.subscription_id, s.device_id, e.type, e.payload, s.prefs, s.last_threshold_at
     from events e join subscriptions s on s.id = e.subscription_id
     where e.id = ${eventId} and e.processed_at is null`;
   if (!ev) return;
-  const prefs = readPrefs(ev.prefs);
+  const prefs = effective(readPrefs(ev.prefs), await deviceIsPro(ev.device_id));
   const d = ev.payload?.data ?? {};
   const items: (Item & { bypass?: boolean })[] = [];
   const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000);
@@ -115,7 +115,7 @@ export async function handleEvent(eventId: string) {
                on conflict (subscription_id, day) do update set received = daily.received + 1`;
     }
   });
-  if (items.length) await scheduleFlush(ev.subscription_id);
+  if (items.length) await scheduleFlush(ev.subscription_id, groupDelay(prefs));
 }
 
 type PendingRow = { id: string; kind: Kind; data: Record<string, unknown>; bypass: boolean; created_at: Date };
@@ -135,27 +135,35 @@ export async function flush(subscriptionId: string) {
     await sql`delete from pending where subscription_id = ${subscriptionId} and created_at < now() - interval '1 day'`;
     return;
   }
-  const prefs = readPrefs(sub.prefs);
+  const prefs = effective(readPrefs(sub.prefs), await deviceIsPro(sub.device_id));
   const quiet = inDnd(prefs);
   const now = quiet ? rows.filter((r) => r.bypass) : rows;
   if (quiet && now.length < rows.length) await scheduleFlush(subscriptionId, dndEnd(prefs));
   if (!now.length) return;
 
   // Anything that waited well past the grouping window was held by do not disturb.
-  const held = now.some((r) => Date.now() - new Date(r.created_at).getTime() > (GROUP_S + 60) * 1000);
-  const msg = compose(now, sub.locale, sub.label, held);
-  const last = now.at(-1)!;
-  const delivered = await push(sub.device_id, sub.push_token, {
-    ...msg,
-    data: { subscriptionId, kind: last.kind, ...pickIds(last.data), count: now.length },
-  });
-  await sql.begin(async (tx) => {
-    await tx`delete from pending where id in ${tx(now.map((r) => r.id))}`;
-    if (delivered) {
-      await tx`insert into daily (subscription_id, day, delivered) values (${subscriptionId}, current_date, ${now.length})
-               on conflict (subscription_id, day) do update set delivered = daily.delivered + ${now.length}`;
-    }
-  });
+  const held = now.some((r) => Date.now() - new Date(r.created_at).getTime() > (prefs.grouping.window + 60) * 1000);
+  // On call: high priority, Time Sensitive on iOS, the app's "oncall" channel on Android.
+  const loud = onCall(prefs)
+    ? ({ priority: 'high', interruptionLevel: 'time-sensitive', channelId: 'oncall' } as const)
+    : {};
+  for (const batch of batches(now, prefs)) {
+    const msg = compose(batch, sub.locale, sub.label, held);
+    const last = batch.at(-1)!;
+    const delivered = await push(sub.device_id, sub.push_token, {
+      ...msg,
+      ...loud,
+      data: { subscriptionId, kind: last.kind, ...pickIds(last.data), count: batch.length, ...(loud.priority ? { onCall: true } : {}) },
+    });
+    await sql.begin(async (tx) => {
+      await tx`delete from pending where id in ${tx(batch.map((r) => r.id))}`;
+      if (delivered) {
+        await tx`insert into daily (subscription_id, day, delivered) values (${subscriptionId}, current_date, ${batch.length})
+                 on conflict (subscription_id, day) do update set delivered = daily.delivered + ${batch.length}`;
+      }
+    });
+    if (!delivered) return; // Token gone; the rest would fail the same way.
+  }
 }
 
 // Only ids go into the push payload, for deep links; no addresses or subjects beyond the visible text.

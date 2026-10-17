@@ -1,6 +1,48 @@
 import type { Prefs } from './prefs.ts';
 
-// Pure decisions: do not disturb windows and the bounce rate rule.
+// Pure decisions: Pro gating, do not disturb windows, on-call, grouping and the bounce rate rule.
+
+export const FREE_GROUP_S = 15;
+
+// Without Pro (purchase or trial) only the event toggles apply. The advanced rules stay stored, so
+// they come back as they were after a purchase.
+export function effective(p: Prefs, pro: boolean): Prefs {
+  if (pro) return p;
+  return {
+    ...p,
+    bounceThreshold: null,
+    dnd: { ...p.dnd, enabled: false },
+    onCall: { enabled: false, until: null },
+    grouping: { window: FREE_GROUP_S, byKind: false },
+  };
+}
+
+export function onCall(p: Prefs, at = new Date()) {
+  return p.onCall.enabled && (!p.onCall.until || at < new Date(p.onCall.until));
+}
+
+// How long a new alert waits before its push: none on call, else the grouping window.
+export const groupDelay = (p: Prefs, at = new Date()) => (onCall(p, at) ? 0 : p.grouping.window);
+
+// Most separate pushes one flush sends when grouping is off; anything past it is summarized in one.
+export const MAX_SEPARATE = 5;
+
+// How pending alerts split into pushes: one per alert when the window is 0 (or on call), one per kind
+// with byKind, otherwise a single push.
+export function batches<T extends { kind: string }>(rows: T[], p: Prefs, at = new Date()): T[][] {
+  if (!rows.length) return [];
+  if (p.grouping.window === 0 || onCall(p, at)) {
+    const head = rows.slice(0, MAX_SEPARATE).map((r) => [r]);
+    const rest = rows.slice(MAX_SEPARATE);
+    return rest.length ? [...head, rest] : head;
+  }
+  if (p.grouping.byKind) {
+    const by = new Map<string, T[]>();
+    for (const r of rows) by.set(r.kind, [...(by.get(r.kind) ?? []), r]);
+    return [...by.values()];
+  }
+  return [rows];
+}
 
 // Local wall-clock parts for a time zone, via Intl (no tz database of our own).
 function local(at: Date, tz: string) {
@@ -21,7 +63,7 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 // Inside the quiet window? Overnight windows (23:00–08:00) belong to the day they start.
 export function inDnd(p: Prefs, at = new Date()) {
   const d = p.dnd;
-  if (!d.enabled) return false;
+  if (!d.enabled || onCall(p, at)) return false;
   const { day, minutes } = local(at, d.tz);
   const s = toMin(d.start);
   const e = toMin(d.end);

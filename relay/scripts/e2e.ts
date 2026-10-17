@@ -1,5 +1,6 @@
 // End to end against a running relay (npm run dev) with EXPO_PUSH_URL pointing at the mock below:
 // register a device, subscribe, connect the webhook, deliver signed events, and check the pushes.
+import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { sign } from '../src/svix.ts';
@@ -37,6 +38,38 @@ check(dev.status === 201, 'register device');
 const key = `${dev.body.deviceId}.${dev.body.deviceKey}`;
 
 check((await j('/v1/subscriptions', { key: `${dev.body.deviceId}.wrong` })).status === 401, 'wrong key is rejected');
+
+// Pro: the install starts the 7-day trial; a reinstall (new relay device, same install id) keeps it.
+const installId = crypto.randomUUID();
+const teamHash = createHash('sha256').update(`team_e2e_${installId}`).digest('hex');
+check((await j('/v1/entitlement', { key })).status === 409, 'entitlement before install is 409');
+const inst = await j('/v1/entitlement/install', { method: 'POST', key, body: JSON.stringify({ installId, teamHashes: [teamHash] }) });
+check(inst.status === 200 && inst.body.status === 'trial' && inst.body.pro === true, `install starts the trial (${inst.body.status})`);
+const days = (Date.parse(inst.body.trial.endsAt) - Date.parse(inst.body.trial.startedAt)) / 86_400_000;
+check(days === 7, `trial is 7 days (${days})`);
+const dev2 = await j('/v1/devices', { method: 'POST', body: JSON.stringify({ platform: 'ios', locale: 'en' }) });
+const key2 = `${dev2.body.deviceId}.${dev2.body.deviceKey}`;
+await new Promise((r) => setTimeout(r, 1100));
+const again = await j('/v1/entitlement/install', { method: 'POST', key: key2, body: JSON.stringify({ installId, teamHashes: [] }) });
+check(again.body.trial.startedAt === inst.body.trial.startedAt, 'reinstall keeps the trial start');
+const dev3 = await j('/v1/devices', { method: 'POST', body: JSON.stringify({ platform: 'android', locale: 'en' }) });
+const key3 = `${dev3.body.deviceId}.${dev3.body.deviceKey}`;
+const other = await j('/v1/entitlement/install', {
+  method: 'POST',
+  key: key3,
+  body: JSON.stringify({ installId: randomBytes(8).toString('hex'), teamHashes: [teamHash] }),
+});
+check(other.body.trial.startedAt === inst.body.trial.startedAt, 'another phone on the same team keeps the trial start');
+const badApple = await j('/v1/purchases/apple', { method: 'POST', key, body: JSON.stringify({ signedTransaction: 'x'.repeat(40) }) });
+check(badApple.status === 422 && badApple.body.error === 'invalid_transaction', 'forged Apple transaction is refused');
+const notif = await fetch(RELAY + '/v1/store/apple/notifications', { method: 'POST', body: JSON.stringify({ signedPayload: 'a.b.c' }) });
+check(notif.status === 400, 'unsigned Apple notification is refused');
+check((await fetch(RELAY + '/v1/store/google/rtdn?token=nope', { method: 'POST', body: '{}' })).status === 401, 'RTDN without the secret is refused');
+const freeSub = await j('/v1/subscriptions', { method: 'POST', key: key2, body: JSON.stringify({ teamRef: 'team_free' }) });
+check(freeSub.body.rulesActive === true, 'trial device has rules active');
+const dev4 = await j('/v1/devices', { method: 'POST', body: JSON.stringify({ platform: 'ios', locale: 'en' }) });
+const noInstall = await j('/v1/subscriptions', { method: 'POST', key: `${dev4.body.deviceId}.${dev4.body.deviceKey}`, body: JSON.stringify({ teamRef: 'x' }) });
+check(noInstall.status === 201 && noInstall.body.rulesActive === false, 'device without install or purchase has rules paused');
 
 const sub = await j('/v1/subscriptions', {
   method: 'POST',
@@ -89,6 +122,18 @@ check(list.body[0]?.today.received === 3 && list.body[0]?.today.delivered === 3,
 
 const test = await j('/v1/devices/me/test', { method: 'POST', key });
 check(test.status === 200 && pushes.at(-1)?.title === 'Alerta de teste', 'test alert');
+
+// On call: the next alert goes out at once, loud, without waiting for the grouping window.
+await j(`/v1/subscriptions/${sub.body.id}`, {
+  method: 'PATCH',
+  key,
+  body: JSON.stringify({ prefs: { ...sub.body.prefs, onCall: { enabled: true, until: null } } }),
+});
+const before = pushes.length;
+await deliver('oc1', { type: 'email.complained', data: { to: ['bob@x.com'], subject: 'Promo', email_id: 'em_2' } });
+await new Promise((r) => setTimeout(r, 5_000));
+const oc = pushes[before];
+check(!!oc && oc.interruptionLevel === 'time-sensitive' && oc.channelId === 'oncall' && oc.data?.onCall === true, `on-call push is immediate and loud (${pushes.length - before})`);
 
 check((await j('/v1/devices/me', { method: 'DELETE', key })).status === 204, 'delete my data');
 check((await j('/v1/subscriptions', { key })).status === 401, 'device is gone');
