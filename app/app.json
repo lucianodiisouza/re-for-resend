@@ -11,7 +11,10 @@
       "bundleIdentifier": "dev.oprimo.re",
       "supportsTablet": true,
       "infoPlist": {},
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "dev.oprimo.re",
@@ -66,7 +69,8 @@
             ]
           }
         }
-      ]
+      ],
+      "./plugins/with-firebase-no-spm"
     ],
     "experiments": {
       "typedRoutes": true,

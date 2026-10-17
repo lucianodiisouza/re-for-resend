@@ -2,9 +2,10 @@ import Constants from 'expo-constants';
 
 export const API_BASE = 'https://api.resend.com';
 
-// Dev client registered by hand via POST /oauth/register (public client, PKCE only).
-// Swap for the CIMD URL (https://<domain>/oauth/client.json) once the domain is decided.
-export const OAUTH_CLIENT_ID = 'f5ef884d-c133-4adf-ad06-93f4731c33b7';
+// Client ID Metadata Document served by re-web: the URL is the client id, and Resend's consent screen
+// shows tryre.dev and its logo. Grants from the old hand-registered client (f5ef884d-…) stop refreshing,
+// so those devices sign in again once.
+export const OAUTH_CLIENT_ID = 'https://tryre.dev/oauth/client.json';
 export const OAUTH_SCOPE = 'full_access';
 
 // Resend rejects requests without a User-Agent (403, error 1010).
