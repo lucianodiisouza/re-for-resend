@@ -13,6 +13,7 @@ type Message = {
   priority?: 'default' | 'normal' | 'high';
   interruptionLevel?: 'active' | 'critical' | 'passive' | 'time-sensitive';
   channelId?: string;
+  categoryId?: string;
 };
 type Ticket = { status: 'ok'; id: string } | { status: 'error'; message?: string; details?: { error?: string } };
 

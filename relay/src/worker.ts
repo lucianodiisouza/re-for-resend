@@ -6,7 +6,7 @@ import { deviceIsPro } from './entitlement.ts';
 import { checkReceipts, push } from './expo.ts';
 import { compose, type Item, type Kind } from './messages.ts';
 import { readPrefs, wants } from './prefs.ts';
-import { batches, crossesThreshold, dndEnd, effective, groupDelay, inDnd, onCall } from './rules.ts';
+import { batches, crossesThreshold, dndEnd, effective, groupDelay, inDnd, onCall, pushData } from './rules.ts';
 
 // The webhook handler only verifies, stores and enqueues. Everything else happens here, so a failure
 // in rules or push leaves the event stored and retried instead of lost.
@@ -96,7 +96,18 @@ export async function handleEvent(eventId: string) {
       break;
     case 'inbox.email.received':
       if (wants(prefs, ev.type))
-        pick('received', { from: d.from, to: d.to, subject: d.subject }, prefs.dnd.vips.includes(addr(d.from)));
+        pick(
+          'received',
+          {
+            from: d.from,
+            to: d.to,
+            subject: d.subject,
+            inboxId: d.inbox_id,
+            threadId: d.thread_id,
+            messageId: d.email_id ?? d.message_id ?? d.id,
+          },
+          prefs.dnd.vips.includes(addr(d.from)),
+        );
       break;
     case 'domain.updated':
       if (wants(prefs, ev.type)) pick('domain', { name: d.name, status: d.status, domainId: d.id });
@@ -122,9 +133,9 @@ type PendingRow = { id: string; kind: Kind; data: Record<string, unknown>; bypas
 
 export async function flush(subscriptionId: string) {
   const [sub] = await sql<
-    { prefs: unknown; label: string | null; device_id: string; push_token: string | null; locale: string }[]
+    { prefs: unknown; label: string | null; team_ref: string; device_id: string; push_token: string | null; locale: string }[]
   >`
-    select s.prefs, s.label, d.id as device_id, d.push_token, d.locale
+    select s.prefs, s.label, s.team_ref, d.id as device_id, d.push_token, d.locale
     from subscriptions s join devices d on d.id = s.device_id where s.id = ${subscriptionId}`;
   if (!sub) return;
   const rows = await sql<PendingRow[]>`
@@ -135,7 +146,8 @@ export async function flush(subscriptionId: string) {
     await sql`delete from pending where subscription_id = ${subscriptionId} and created_at < now() - interval '1 day'`;
     return;
   }
-  const prefs = effective(readPrefs(sub.prefs), await deviceIsPro(sub.device_id));
+  const pro = await deviceIsPro(sub.device_id);
+  const prefs = effective(readPrefs(sub.prefs), pro);
   const quiet = inDnd(prefs);
   const now = quiet ? rows.filter((r) => r.bypass) : rows;
   if (quiet && now.length < rows.length) await scheduleFlush(subscriptionId, dndEnd(prefs));
@@ -149,11 +161,12 @@ export async function flush(subscriptionId: string) {
     : {};
   for (const batch of batches(now, prefs)) {
     const msg = compose(batch, sub.locale, sub.label, held);
-    const last = batch.at(-1)!;
+    const { categoryId, data } = pushData(batch, pro);
     const delivered = await push(sub.device_id, sub.push_token, {
       ...msg,
       ...loud,
-      data: { subscriptionId, kind: last.kind, ...pickIds(last.data), count: batch.length, ...(loud.priority ? { onCall: true } : {}) },
+      ...(categoryId ? { categoryId } : {}),
+      data: { subscriptionId, teamRef: sub.team_ref, ...data, ...(loud.priority ? { onCall: true } : {}) },
     });
     await sql.begin(async (tx) => {
       await tx`delete from pending where id in ${tx(batch.map((r) => r.id))}`;
@@ -164,14 +177,6 @@ export async function flush(subscriptionId: string) {
     });
     if (!delivered) return; // Token gone; the rest would fail the same way.
   }
-}
-
-// Only ids go into the push payload, for deep links; no addresses or subjects beyond the visible text.
-function pickIds(d: Record<string, unknown>) {
-  const out: Record<string, unknown> = {};
-  if (typeof d.emailId === 'string') out.emailId = d.emailId;
-  if (typeof d.domainId === 'string') out.domainId = d.domainId;
-  return out;
 }
 
 async function cleanup() {

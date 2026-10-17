@@ -100,3 +100,23 @@ export function crossesThreshold(
   if (lastAlertAt && now.getTime() - lastAlertAt.getTime() < 3_600_000) return false;
   return (bounced / sent) * 100 >= p.bounceThreshold;
 }
+
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+
+// Push payload for deep links and notification actions. Only ids, never addresses or subjects beyond the
+// visible text. Actions are Pro: "suppress" on bounce/complaint pushes (all their email ids), "reply" on
+// a push for a single received email.
+export function pushData(batch: { kind: string; data: Record<string, unknown> }[], pro: boolean) {
+  const last = batch.at(-1)!;
+  const data: Record<string, unknown> = { kind: last.kind, count: batch.length };
+  for (const k of ['emailId', 'domainId', 'inboxId', 'threadId', 'messageId']) {
+    const v = str(last.data[k]);
+    if (v) data[k] = v;
+  }
+  const suppressible = batch.every((i) => i.kind === 'bounce' || i.kind === 'complaint');
+  if (suppressible) data.emailIds = batch.map((i) => str(i.data.emailId)).filter(Boolean);
+  let categoryId: 'suppress' | 'reply' | undefined;
+  if (pro && suppressible && (data.emailIds as string[]).length) categoryId = 'suppress';
+  if (pro && batch.length === 1 && last.kind === 'received' && data.messageId) categoryId = 'reply';
+  return { categoryId, data };
+}

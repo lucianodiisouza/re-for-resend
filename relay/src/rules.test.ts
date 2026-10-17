@@ -85,3 +85,19 @@ test('grouping: one push, one per kind, or one per alert with a cap', () => {
   assert.equal(out.at(-1)!.length, 3);
   assert.deepEqual(batches([], each, later), []);
 });
+
+import { pushData } from './rules.ts';
+
+test('push data: ids for deep links, actions only for Pro', () => {
+  const b = (id: string) => ({ kind: 'bounce', data: { to: ['a@x.com'], subject: 'Oi', emailId: id } });
+  const r = { kind: 'received', data: { from: 'a@x.com', inboxId: 'ib_1', threadId: 'th_1', messageId: 'em_9' } };
+  assert.deepEqual(pushData([b('e1'), b('e2')], true), {
+    categoryId: 'suppress',
+    data: { kind: 'bounce', count: 2, emailId: 'e2', emailIds: ['e1', 'e2'] },
+  });
+  assert.equal(pushData([b('e1')], false).categoryId, undefined);
+  assert.equal(pushData([r], true).categoryId, 'reply');
+  assert.deepEqual(pushData([r], true).data, { kind: 'received', count: 1, inboxId: 'ib_1', threadId: 'th_1', messageId: 'em_9' });
+  assert.equal(pushData([r, r], true).categoryId, undefined);
+  assert.equal(pushData([b('e1'), r], true).categoryId, undefined);
+});

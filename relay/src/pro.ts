@@ -91,6 +91,13 @@ export type GoogleProductPurchase = {
   obfuscatedExternalAccountId?: string;
 };
 
+// Play asks that obfuscatedAccountId not be a raw device id, so the app may send hashId(installId)
+// (64 hex chars) instead of the install id itself. Either form maps to the same install.
+export function googleAccountHash(v: string | undefined) {
+  if (!v) return null;
+  return /^[0-9a-f]{64}$/.test(v) ? v : hashId(v);
+}
+
 export function fromGooglePurchase(
   token: string,
   productId: string,
@@ -108,7 +115,7 @@ export function fromGooglePurchase(
     orderId: p.orderId ?? null,
     productId,
     environment: p.purchaseType === 0 ? 'Test' : 'Production',
-    accountHash: p.obfuscatedExternalAccountId ? hashId(p.obfuscatedExternalAccountId) : null,
+    accountHash: googleAccountHash(p.obfuscatedExternalAccountId),
     purchasedAt: new Date(at),
     revokedAt: p.purchaseState === 1 ? new Date() : null,
   };

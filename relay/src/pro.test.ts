@@ -127,3 +127,9 @@ test('play rtdn: voided purchases revoke, product events refresh, other packages
   assert.deepEqual(rtdnAction({ packageName: 'com.x', voidedPurchaseNotification: { purchaseToken: 't1' } }, pkg), { kind: 'ignore' });
   assert.deepEqual(rtdnAction({ packageName: pkg, testNotification: {} }, pkg), { kind: 'ignore' });
 });
+
+test('google: the account id may come pre-hashed (Play policy) and maps to the same install', () => {
+  const id = 'abcdef0123456789';
+  const hashed = fromGooglePurchase('tok', 'dev.oprimo.re.pro', { ...gp, obfuscatedExternalAccountId: hashId(id) }, gcfg);
+  assert.equal(hashed.accountHash, hashId(id));
+});
