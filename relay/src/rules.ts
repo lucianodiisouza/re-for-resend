@@ -114,7 +114,8 @@ export function pushData(batch: { kind: string; data: Record<string, unknown> }[
     if (v) data[k] = v;
   }
   const suppressible = batch.every((i) => i.kind === 'bounce' || i.kind === 'complaint');
-  if (suppressible) data.emailIds = batch.map((i) => str(i.data.emailId)).filter(Boolean);
+  // The app looks each id up with the user's token; 20 is plenty for one push and keeps the payload small.
+  if (suppressible) data.emailIds = batch.map((i) => str(i.data.emailId)).filter(Boolean).slice(-20);
   let categoryId: 'suppress' | 'reply' | undefined;
   if (pro && suppressible && (data.emailIds as string[]).length) categoryId = 'suppress';
   if (pro && batch.length === 1 && last.kind === 'received' && data.messageId) categoryId = 'reply';

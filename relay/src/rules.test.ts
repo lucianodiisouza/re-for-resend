@@ -101,3 +101,11 @@ test('push data: ids for deep links, actions only for Pro', () => {
   assert.equal(pushData([r, r], true).categoryId, undefined);
   assert.equal(pushData([b('e1'), r], true).categoryId, undefined);
 });
+
+test('push data: at most the 20 latest email ids', () => {
+  const many = Array.from({ length: 25 }, (_, n) => ({ kind: 'bounce', data: { emailId: `e${n}` } }));
+  const ids = pushData(many, true).data.emailIds as string[];
+  assert.equal(ids.length, 20);
+  assert.equal(ids[0], 'e5');
+  assert.equal(ids.at(-1), 'e24');
+});
