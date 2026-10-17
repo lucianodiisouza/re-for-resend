@@ -338,13 +338,12 @@ export default (c) => ({
 <h2 id="trial">Teste de 7 dias</h2>
 <p>Ao instalar, você tem 7 dias de Pro completo. Sem cartão e sem cadastro. O app mostra quantos dias faltam e avisa no último dia.</p>
 <p>No 8º dia o app volta pro grátis. Nada é cobrado. As regras de alerta ficam salvas e pausadas, e voltam como estavam se você comprar.</p>
-<p>A data de instalação fica no armazenamento seguro do aparelho. No iPhone, apagar e reinstalar o app não reinicia o teste.</p>
-<!-- TODO: definir comportamento do teste ao reinstalar no Android e quando o relay passar a controlar o teste -->
+<p>O teste é controlado pelo relay, por time da Resend e aparelho. Apagar e reinstalar o app, no iPhone ou no Android, não reinicia o teste.</p>
 
 <h2 id="purchase">Compra única</h2>
 <p>O re: Pro é vendido pela App Store e pelo Google Play como compra única. Sem renovação. Vale em todos os seus aparelhos com a mesma conta da loja.</p>
 <p>Preço de lançamento: <strong>R$ 39,90</strong> (depois R$ 49,90) ou <strong>US$ 9,99</strong> (depois US$ 14,99). Em outros países, o preço local é definido pela loja. O valor exibido no app vem da loja.</p>
-<!-- TODO: data de fim do preço de lançamento (~15 dias após o lançamento) -->
+<!-- TODO: data de fim do preço de lançamento (~15 dias depois que as lojas aprovarem; sem data fixa) -->
 <p>“Vitalício” significa enquanto o app for mantido e distribuído nas lojas. Veja os <a href="/terms">Termos</a>.</p>
 
 <h2 id="restore">Restaurar a compra</h2>
@@ -417,7 +416,6 @@ x-resend-monthly-quota</code></pre>
     <tr><td>fdbk.online</td><td>O que você escreve no widget de sugestões e bugs, e o email se você informar.</td><td>Qualquer dado da sua conta Resend.</td></tr>
   </tbody>
 </table>
-<!-- TODO: incluir linha de relatórios de falha (Sentry) se confirmado -->
 <p>A versão completa está na <a href="/privacy">Política de Privacidade</a>.</p>
 
 <h2 id="api-calls">Chamadas à API</h2>
@@ -823,13 +821,12 @@ x-resend-monthly-quota</code></pre>
 <h2 id="trial">7-day trial</h2>
 <p>When you install, you get 7 days of full Pro. No card, no account. The app shows how many days are left and reminds you on the last day.</p>
 <p>On day 8 the app returns to the free plan. Nothing is charged. Alert rules stay saved and paused, and come back as they were if you buy.</p>
-<p>The install date lives in the device’s secure storage. On iPhone, deleting and reinstalling the app doesn’t restart the trial.</p>
-<!-- TODO: define trial behavior on Android reinstall and once the relay becomes the source of truth for the trial -->
+<p>The trial is tracked by the relay, per Resend team and device. Deleting and reinstalling the app, on iPhone or Android, doesn’t restart it.</p>
 
 <h2 id="purchase">One-time purchase</h2>
 <p>re: Pro is sold on the App Store and Google Play as a one-time purchase. No renewal. It works on all your devices with the same store account.</p>
 <p>Launch price: <strong>US$ 9.99</strong> (then US$ 14.99) or <strong>R$ 39,90</strong> in Brazil (then R$ 49,90). Other local prices are set by the store. The price shown in the app comes from the store.</p>
-<!-- TODO: end date of the launch price (~15 days after launch) -->
+<!-- TODO: end date of the launch price (~15 days after store approval; no fixed date) -->
 <p>“Lifetime” means for as long as the app is maintained and distributed in the stores. See the <a href="/en/terms">Terms</a>.</p>
 
 <h2 id="restore">Restore a purchase</h2>
@@ -902,7 +899,6 @@ x-resend-monthly-quota</code></pre>
     <tr><td>fdbk.online</td><td>What you write in the feedback and bug widget, and your email if you provide it.</td><td>Any data from your Resend account.</td></tr>
   </tbody>
 </table>
-<!-- TODO: add a crash reports (Sentry) row if confirmed -->
 <p>The full version is in the <a href="/en/privacy">Privacy Policy</a>.</p>
 
 <h2 id="api-calls">API calls</h2>

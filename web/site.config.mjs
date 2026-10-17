@@ -6,12 +6,11 @@ export default {
   siteUrl: 'https://tryre.dev',
   cimdPath: '/oauth/client.json',
 
-  // Seller is an individual (pessoa física), not a company.
-  ownerName: '[NOME COMPLETO]', // TODO: full legal name of the seller
-  contactEmail: '[EMAIL DE CONTATO]', // TODO: support/privacy contact, e.g. suporte@tryre.dev
-  dpoName: '[NOME DO ENCARREGADO]', // TODO: LGPD encarregado (can be the seller)
-  legalUpdated: '[DATA]', // TODO: date the privacy policy and terms take effect, e.g. 2026-11-01
-  jurisdiction: '[CIDADE/UF]', // TODO: city/state for the terms' forum clause
+  // Seller is an individual (pessoa física) operating as OPrimoDev, not a company.
+  ownerName: 'OPrimoDev',
+  contactEmail: 'apps@oprimo.dev',
+  dpoName: 'OPrimoDev',
+  legalUpdated: '2026-10-17', // date the current privacy policy and terms were published
 
   // Store links. Leave null until the listings are public; buttons then point to #download.
   appStoreUrl: null, // TODO: https://apps.apple.com/app/id6823974164

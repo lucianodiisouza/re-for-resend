@@ -47,8 +47,8 @@ Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. 
 
 Search for `TODO` and `[` placeholders. Values still in brackets show up highlighted in orange on the page.
 
-- `site.config.mjs`: `ownerName`, `contactEmail`, `dpoName`, `legalUpdated`, `jurisdiction`, `appStoreUrl`, `playStoreUrl`, `relayHost` (confirm `relay.tryre.dev`), `statusUrl`.
-- `src/content.mjs` (HTML comments, not rendered): whether crash reports are opt-in and on Sentry; relay event and log retention; the legal basis for analytics if it becomes opt-in.
+- `site.config.mjs`: `appStoreUrl`, `playStoreUrl`, `relayHost` (confirm `relay.tryre.dev`), `statusUrl`. When the legal texts change, bump `legalUpdated`.
+- `src/content.mjs` (HTML comments, not rendered): relay event and log retention; the legal basis for analytics if it becomes opt-in.
 - The legal texts are a good-faith draft, not legal advice. Have them reviewed before launch.
 
 ## OAuth CIMD

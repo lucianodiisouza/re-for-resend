@@ -93,7 +93,6 @@ export const pt = (c) => ({
         ['Dados do relay', 'Token de push do aparelho, idioma, ID do time e do webhook, preferências de alerta (eventos, limite de bounce, não perturbe, fuso) e o signing secret do webhook.'],
         ['Status do re: Pro', 'ID da transação e do produto da compra, e a data de início do teste, pra liberar o Pro.'],
         ['Analytics de produto', 'Eventos de uso do app (por exemplo, tela aberta, filtro trocado ou alerta ligado), com um identificador aleatório do aparelho e um código do time derivado por hash (não dá para voltar ao id do time). As telas são registradas pelo modelo da rota, sem ids. Os eventos vão para o PostHog e para o Google Analytics for Firebase, sem identificador de publicidade (IDFA/AAID) e sem sinais de anúncio. Nunca incluem conteúdo de email, endereços, assuntos, domínios ou tokens. Dá para desligar em Ajustes > Privacidade > Compartilhar dados de uso.'],
-        ['Relatórios de falha', 'Versão do app, modelo do aparelho, sistema e o erro, sem endereços de email nem conteúdo. <!-- TODO: confirmar se é opt-in em Ajustes (design) e o provedor (Sentry) -->'],
       ] },
       { id: 'nao-coletamos', t: 'O que não coletamos', p: ['O conteúdo dos seus emails, threads e contatos é lido direto da API da Resend pelo app e exibido no aparelho. Ele não passa por servidores nossos.'], list: [
         ['Conteúdo de email', 'Assunto, corpo, anexos e endereços de destinatário não são armazenados por nós.'],
@@ -109,13 +108,12 @@ export const pt = (c) => ({
         ['Apple, Google e Expo', 'Entrega de push (APNs, FCM, Expo Push) e processamento das compras na App Store e no Google Play.'],
         ['PostHog', 'Analytics de produto descrito acima, sem dados de email.'],
         ['Google (Firebase Analytics)', 'O mesmo analytics de produto, sem dados de email e sem identificador de publicidade.'],
-        ['Sentry', 'Relatórios de falha. <!-- TODO: remover se não for usado -->'],
         ['Vercel e Railway', 'Hospedagem deste site (Vercel) e do relay (Railway).'],
         ['fdbk.online', 'Widget de sugestões e bugs neste site e no app. O que você escreve nele, e o email se você informar, fica no fdbk.online.'],
         ['Google Fonts', 'Fontes deste site. O navegador baixa os arquivos do Google, que recebe o seu IP.'],
       ] },
       { id: 'compras', t: 'Compras', p: ['O re: Pro é vendido pela App Store e pelo Google Play. O pagamento é processado pela Apple ou pelo Google. Recebemos só a confirmação da compra (ID da transação e produto), validada pelo relay junto à loja, pra liberar o Pro. Não temos acesso a dados de cartão.'] },
-      { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics e os relatórios de falha com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se analytics/falhas forem opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
+      { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se o analytics virar opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
         ['Acesso e portabilidade', 'Peça uma cópia dos dados do relay ligados ao seu aparelho.'],
         ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay. A exclusão é imediata. Desinstalar o app apaga o token e o cache local.'],
         ['Prazo de resposta', 'Pedidos por email respondidos em até 15 dias.'],
@@ -140,7 +138,7 @@ export const pt = (c) => ({
       { id: 'uso', t: 'Uso aceitável', p: ['Não use o re: pra enviar spam, burlar limites da Resend, atacar o relay ou fazer engenharia reversa pra prejudicar o serviço ou outros usuários.'] },
       { id: 'garantias', t: 'Garantias e responsabilidade', p: ['O app é fornecido "no estado em que se encontra". Na extensão permitida pela lei, não respondemos por perdas indiretas, como emails não entregues ou dados apagados por ações feitas na sua conta. Nada aqui limita direitos do consumidor garantidos pelo Código de Defesa do Consumidor.'] },
       { id: 'mudancas', t: 'Mudanças', p: ['Podemos atualizar estes termos. Mudanças relevantes são avisadas no app antes de valerem.'] },
-      { id: 'lei', t: 'Lei e foro', p: [`Estes termos seguem a lei brasileira. Fica eleito o foro do domicílio do consumidor ou, na falta, ${v(c.jurisdiction)}.`, `Contato: ${mail(c)}.`] },
+      { id: 'lei', t: 'Lei e foro', p: [`Estes termos seguem a lei brasileira. Fica eleito o foro do domicílio do consumidor.`, `Contato: ${mail(c)}.`] },
     ],
   },
 
@@ -262,7 +260,6 @@ export const en = (c) => ({
         ['Relay data', 'Device push token, language, team and webhook IDs, alert preferences (events, bounce threshold, do not disturb, time zone) and the webhook signing secret.'],
         ['re: Pro status', 'Purchase transaction and product IDs, and the trial start date, to unlock Pro.'],
         ['Product analytics', 'App usage events (for example, screen opened, filter changed or alert enabled), with a random device identifier and a hashed team code (it cannot be turned back into the team id). Screens are recorded by route template, without ids. Events go to PostHog and Google Analytics for Firebase, with no advertising identifier (IDFA/AAID) and no ad signals. They never include email content, addresses, subjects, domains or tokens. You can turn this off in Settings > Privacy > Share usage data.'],
-        ['Crash reports', 'App version, device model, OS and the error, without email addresses or content. <!-- TODO: confirm whether this is opt-in in Settings (per design) and the provider (Sentry) -->'],
       ] },
       { id: 'not-collect', t: 'What we don’t collect', p: ['Your emails, threads and contacts are read by the app straight from the Resend API and shown on your device. They do not pass through our servers.'], list: [
         ['Email content', 'Subjects, bodies, attachments and recipient addresses are not stored by us.'],
@@ -278,13 +275,12 @@ export const en = (c) => ({
         ['Apple, Google and Expo', 'Push delivery (APNs, FCM, Expo Push) and purchase processing on the App Store and Google Play.'],
         ['PostHog', 'The product analytics described above, with no email data.'],
         ['Google (Firebase Analytics)', 'The same product analytics, with no email data and no advertising identifier.'],
-        ['Sentry', 'Crash reports. <!-- TODO: remove if unused -->'],
         ['Vercel and Railway', 'Hosting for this website (Vercel) and the relay (Railway).'],
         ['fdbk.online', 'Feedback and bug widget on this site and in the app. What you write there, and your email if you provide it, is stored by fdbk.online.'],
         ['Google Fonts', 'This site’s fonts. Your browser downloads them from Google, which receives your IP address.'],
       ] },
       { id: 'purchases', t: 'Purchases', p: ['re: Pro is sold through the App Store and Google Play. Apple or Google processes the payment. We only receive the purchase confirmation (transaction and product IDs), validated by the relay with the store, to unlock Pro. We have no access to card data.'] },
-      { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics and crash reports under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics/crash reports are opt-in, switch the basis to consent -->'], list: [
+      { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics becomes opt-in, switch the basis to consent -->'], list: [
         ['Access and portability', 'Ask for a copy of the relay data tied to your device.'],
         ['Correction and deletion', 'In More, Alerts, tap Erase my relay data. Deletion is immediate. Uninstalling the app removes the token and local cache.'],
         ['Response time', 'Email requests are answered within 15 days.'],
@@ -309,7 +305,7 @@ export const en = (c) => ({
       { id: 'use', t: 'Acceptable use', p: ['Don’t use re: to send spam, get around Resend’s limits, attack the relay, or reverse engineer it to harm the service or other users.'] },
       { id: 'warranty', t: 'Warranty and liability', p: ['The app is provided “as is”. To the extent the law allows, we are not liable for indirect losses, such as undelivered email or data deleted by actions taken in your account. Nothing here limits consumer rights you have under applicable law.'] },
       { id: 'changes', t: 'Changes', p: ['We may update these terms. Material changes are announced in the app before they take effect.'] },
-      { id: 'law', t: 'Governing law', p: [`These terms are governed by Brazilian law. Disputes go to the courts of the consumer’s domicile or, failing that, ${v(c.jurisdiction)}.`, `Contact: ${mail(c)}.`] },
+      { id: 'law', t: 'Governing law', p: [`These terms are governed by Brazilian law. Disputes go to the courts of the consumer’s domicile.`, `Contact: ${mail(c)}.`] },
     ],
   },
 
