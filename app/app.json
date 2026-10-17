@@ -38,7 +38,13 @@
       "expo-sqlite",
       "expo-localization",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O re: usa o Face ID para abrir o app e confirmar ações destrutivas, se você ligar isso em Ajustes."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

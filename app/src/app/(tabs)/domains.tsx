@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, View }
 
 import type { Domain, DomainDetail } from '@/api/resend';
 import { RecordRow, StatusPill } from '@/components/dns';
+import { AddButton } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
 import { useDomains, useUnverifiedDetails, useVerifyDomain } from '@/features/domains';
@@ -33,9 +34,12 @@ export default function Domains() {
           }}
         />
       }>
-      <Text variant="screenTitle" accessibilityRole="header">
-        {tr('domains.title')}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('domains.title')}
+        </Text>
+        <AddButton label={tr('newDomain.title')} onPress={() => router.push('/new/domain')} />
+      </View>
 
       {domains.isPending ? (
         <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
@@ -124,6 +128,7 @@ function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderBottomWidth: 1 },
   pendingHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   empty: { alignItems: 'center', gap: 12, paddingTop: 24 },

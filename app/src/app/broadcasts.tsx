@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BroadcastSummary } from '@/api/resend';
 import { Chips, ListState, Pill, Title, cardRow, divider } from '@/components/controls';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import {
   broadcastColors,
@@ -46,7 +46,9 @@ export default function Broadcasts() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('newBroadcast.title')} onPress={() => router.push('/new/broadcast')} />
+      </TopBar>
       <View style={styles.header}>
         <Title title={tr('broadcasts.title')} />
         <Chips

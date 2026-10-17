@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { contactName, useContact, useContactSegments, useContactTopics, useSetUn
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
+import { guard } from '@/lib/biometric';
 
 export default function ContactScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,7 +47,11 @@ export default function ContactScreen() {
     // Unsubscribing stops every broadcast to this person: confirm it.
     Alert.alert(tr('contacts.unsubTitle', { email: c.email }), tr('contacts.unsubBody'), [
       { text: tr('contacts.cancel'), style: 'cancel' },
-      { text: tr('contacts.unsubscribe'), style: 'destructive', onPress: run },
+      {
+        text: tr('contacts.unsubscribe'),
+        style: 'destructive',
+        onPress: async () => (await guard(tr('lock.confirm'))) && run(),
+      },
     ]);
   };
 
@@ -120,11 +125,15 @@ export default function ContactScreen() {
           <Row label={tr('contacts.created')} meta={formatDay(parseApiDate(c.created_at))} mono last />
         </Group>
 
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
             label={c.unsubscribed ? tr('contacts.resubscribe') : tr('contacts.unsubscribe')}
             kind="secondary"
             onPress={toggle}
+          />
+          <Button
+            label={tr('contacts.sendEmail')}
+            onPress={() => router.push({ pathname: '/new/email', params: { to: c.email } })}
           />
         </View>
       </ScrollView>

@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth';
@@ -8,6 +8,7 @@ import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button, Segmented } from '@/components/ui';
 import { languages, setLanguage, useLang } from '@/i18n';
+import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { useTheme, type ThemePref } from '@/theme/theme';
 
 export default function Settings() {
@@ -54,6 +55,11 @@ export default function Settings() {
           />
         </View>
 
+        <Group title={tr('settings.security')}>
+          <LockRow pref="lock.open" label={tr('settings.lockOpen')} />
+          <LockRow pref="lock.destructive" label={tr('settings.lockDestructive')} last />
+        </Group>
+
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono last />
         </Group>
@@ -69,3 +75,33 @@ export default function Settings() {
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
 });
+
+function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: boolean }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const on = useLockPref(pref);
+
+  // Turning it on proves the device can authenticate, so nobody locks themselves out.
+  const change = async (next: boolean) => {
+    if (!next) return setLockPref(pref, false);
+    if (!(await canUseBiometrics())) return Alert.alert(tr('settings.noBiometrics'));
+    if (await authenticate(tr('lock.prompt'))) setLockPref(pref, true);
+  };
+
+  return (
+    <Row
+      label={label}
+      last={last}
+      right={
+        <Switch
+          accessibilityLabel={label}
+          value={on}
+          onValueChange={change}
+          trackColor={{ true: t.priBg, false: t.fill }}
+          thumbColor={on ? t.priFg : t.surface}
+          ios_backgroundColor={t.fill}
+        />
+      }
+    />
+  );
+}

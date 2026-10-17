@@ -139,6 +139,8 @@ export function sendEmail(body: {
   bcc?: string[];
   reply_to?: string[];
   tags?: { name: string; value: string }[];
+  // ISO 8601 or natural language ("in 1 hour"), per the API.
+  scheduled_at?: string;
 }) {
   return api<{ id: string }>('/emails', { method: 'POST', body });
 }
@@ -334,4 +336,44 @@ export function listSuppressions(q: { limit?: number; after?: string } = {}) {
 
 export function removeSuppression(id: string) {
   return api<{ id: string; deleted: boolean }>(`/suppressions/${enc(id)}`, { method: 'DELETE' });
+}
+
+// ---- Creation
+
+export type Permission = 'full_access' | 'sending_access';
+
+// The token comes back only here, once.
+export function createApiKey(body: { name: string; permission: Permission; domain_id?: string }) {
+  return api<{ id: string; token: string }>('/api-keys', { method: 'POST', body });
+}
+
+export function createDomain(body: { name: string; region?: string }) {
+  return api<DomainDetail>('/domains', { method: 'POST', body });
+}
+
+// The signing secret comes back only here; Retrieve Webhook returns it too, but the app shows it once.
+export function createWebhook(body: { endpoint: string; events: string[] }) {
+  return api<{ id: string; signing_secret: string }>('/webhooks', { method: 'POST', body });
+}
+
+export function createBroadcast(body: {
+  segment_id: string;
+  from: string;
+  subject: string;
+  reply_to?: string;
+  html?: string;
+  text?: string;
+  name?: string;
+  topic_id?: string;
+  send?: boolean;
+  scheduled_at?: string;
+}) {
+  return api<{ id: string }>('/broadcasts', { method: 'POST', body });
+}
+
+export function sendBroadcast(id: string, scheduled_at?: string) {
+  return api<{ id: string }>(`/broadcasts/${enc(id)}/send`, {
+    method: 'POST',
+    body: scheduled_at ? { scheduled_at } : {},
+  });
 }

@@ -16,9 +16,11 @@ import {
   useSegments,
   useTopics,
 } from '@/features/audience';
+import { useSendBroadcast } from '@/features/create';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
+import { guard } from '@/lib/biometric';
 
 export default function BroadcastScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +32,7 @@ export default function BroadcastScreen() {
   const counts = useSegmentCounts();
   const topics = useTopics();
   const cancel = useCancelBroadcast();
+  const send = useSendBroadcast();
   const b = q.data;
 
   if (!b) {
@@ -66,13 +69,25 @@ export default function BroadcastScreen() {
     { label: tr('broadcasts.createdAt'), value: date(b.created_at), mono: true },
   ].filter((i) => !!i.value);
 
+  // Sending reaches the whole segment and cannot be pulled back once it starts.
+  const confirmSend = () =>
+    Alert.alert(tr('newBroadcast.confirmSend'), tr('newBroadcast.confirmSendBody', { segment: segment?.name ?? '' }), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('newBroadcast.send'),
+        onPress: () => send.mutate({ id: b.id }, { onError: (e) => Alert.alert(tr('newBroadcast.error'), e.message) }),
+      },
+    ]);
+
   const confirmCancel = () =>
     Alert.alert(tr('broadcasts.cancelTitle'), tr('broadcasts.cancelBody'), [
       { text: tr('broadcasts.keep'), style: 'cancel' },
       {
         text: tr('broadcasts.cancelSend'),
         style: 'destructive',
-        onPress: () => cancel.mutate(b.id, { onError: () => Alert.alert(tr('broadcasts.cancelError')) }),
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          cancel.mutate(b.id, { onError: () => Alert.alert(tr('broadcasts.cancelError')) }),
       },
     ]);
 
@@ -116,6 +131,7 @@ export default function BroadcastScreen() {
             />
           )}
           {group === 'scheduled' && <Button label={tr('broadcasts.cancelSend')} onPress={confirmCancel} />}
+          {group === 'draft' && <Button label={tr('newBroadcast.send')} onPress={confirmSend} />}
         </View>
       </ScrollView>
     </View>

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Bell, ChevronDown, ChevronRight, Clock, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -117,7 +118,11 @@ export default function Overview() {
             <View style={[styles.stats, { borderTopColor: t.divider }]}>
               <Stat label={tr('home.delivered')} value={pct(m?.deliveryRate ?? null)} />
               <Stat label={tr('home.opens')} value={pct(m?.openRate ?? null)} />
-              <Stat label={tr('home.bounce')} value={pct(m?.bounceRate ?? null)} color={m?.bounceRate ? t.warn : undefined} />
+              <Stat
+                label={tr('home.bounce')}
+                value={pct(m?.bounceRate ?? null)}
+                color={m?.bounceRate ? t.warn : undefined}
+              />
             </View>
           </>
         )}
@@ -148,8 +153,8 @@ export default function Overview() {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label={tr('home.sendTest')} />
-        <Button label={tr('home.newBroadcast')} kind="secondary" />
+        <Button label={tr('home.sendTest')} onPress={() => router.push('/new/email')} />
+        <Button label={tr('home.newBroadcast')} kind="secondary" onPress={() => router.push('/new/broadcast')} />
       </View>
     </Screen>
   );
@@ -208,7 +213,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   team: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   teamBadge: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  iconButton: { width: 44, height: 44, borderRadius: radius.iconButton, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.iconButton,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 64 },
   stats: { flexDirection: 'row', gap: 8, borderTopWidth: 1, paddingTop: 14 },

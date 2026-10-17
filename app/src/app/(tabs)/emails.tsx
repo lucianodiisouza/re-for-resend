@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { EmailSummary } from '@/api/resend';
+import { AddButton } from '@/components/list';
 import { Text } from '@/components/text';
 import {
   looksLikeId,
@@ -111,9 +112,12 @@ export default function Emails() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text variant="screenTitle" accessibilityRole="header">
-          {tr('emails.title')}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text variant="screenTitle" accessibilityRole="header">
+            {tr('emails.title')}
+          </Text>
+          <AddButton label={tr('compose.title')} onPress={() => router.push('/new/email')} />
+        </View>
         <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Search size={18} color={t.muted} strokeWidth={2} />
           <TextInput
@@ -130,7 +134,11 @@ export default function Emails() {
             maxFontSizeMultiplier={1.6}
           />
           {!!query && (
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('emails.clear')} onPress={() => setQuery('')} hitSlop={10}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr('emails.clear')}
+              onPress={() => setQuery('')}
+              hitSlop={10}>
               <X size={16} color={t.muted} strokeWidth={2} />
             </Pressable>
           )}
@@ -246,6 +254,7 @@ function EmailRow({ item, first, last, onPress }: { item: Row; first: boolean; l
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingBottom: 12, gap: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -12 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -21,7 +21,56 @@ async function takeSlot() {
   if (at > now) await sleep(at - now);
 }
 
+// What the last responses said about the team's limits, plus when this app made its own requests.
+// Read by the API usage screen; nothing here is persisted.
+export type Usage = {
+  limit: number | null;
+  remaining: number | null;
+  reset: number | null;
+  dailyQuota: number | null;
+  monthlyQuota: number | null;
+  at: number | null;
+  mine: number[];
+};
+
+const usage: Usage = {
+  limit: null,
+  remaining: null,
+  reset: null,
+  dailyQuota: null,
+  monthlyQuota: null,
+  at: null,
+  mine: [],
+};
+const listeners = new Set<() => void>();
+let snapshot = { ...usage };
+
+export const usageStore = {
+  get: () => snapshot,
+  subscribe: (fn: () => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+};
+
+function num(v: string | null) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 function readLimits(res: Response) {
+  const now = Date.now();
+  usage.mine = [...usage.mine.filter((t) => now - t < 60_000), now];
+  usage.limit = num(res.headers.get('ratelimit-limit')) ?? usage.limit;
+  usage.remaining = num(res.headers.get('ratelimit-remaining')) ?? usage.remaining;
+  usage.reset = num(res.headers.get('ratelimit-reset')) ?? usage.reset;
+  usage.dailyQuota = num(res.headers.get('x-resend-daily-quota')) ?? usage.dailyQuota;
+  usage.monthlyQuota = num(res.headers.get('x-resend-monthly-quota')) ?? usage.monthlyQuota;
+  usage.at = now;
+  snapshot = { ...usage };
+  listeners.forEach((fn) => fn());
+
   const rawRemaining = res.headers.get('ratelimit-remaining');
   if (rawRemaining == null) return;
   const remaining = Number(rawRemaining);

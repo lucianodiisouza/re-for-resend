@@ -14,6 +14,7 @@ import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
+import { guard } from '@/lib/biometric';
 
 const FILTERS: SuppressionFilter[] = ['all', 'bounce', 'complaint', 'manual'];
 
@@ -117,7 +118,9 @@ function Row({
       {
         text: tr('suppressions.remove'),
         style: 'destructive',
-        onPress: () => remove.mutate(item.id, { onError: () => Alert.alert(tr('suppressions.removeError')) }),
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          remove.mutate(item.id, { onError: () => Alert.alert(tr('suppressions.removeError')) }),
       },
     ]);
 

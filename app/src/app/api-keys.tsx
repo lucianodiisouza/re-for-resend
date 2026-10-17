@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Clock, ShieldAlert, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -5,7 +6,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ApiKey } from '@/api/resend';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { parseApiDate } from '@/features/emails';
 import { idleDays, useApiKeys, useRevokeApiKey } from '@/features/ops';
@@ -13,6 +14,7 @@ import { useTeam } from '@/features/team';
 import { formatAgo, formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { guard } from '@/lib/biometric';
 
 // "usada há 3 h" within a day, then "usada em 13 de out.".
 function usedLabel(tr: (k: string, o?: Record<string, unknown>) => string, k: ApiKey) {
@@ -38,7 +40,9 @@ export default function ApiKeys() {
       {
         text: tr('keys.revoke'),
         style: 'destructive',
-        onPress: () => revoke.mutate(k.id, { onError: () => Alert.alert(tr('keys.revokeError')) }),
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          revoke.mutate(k.id, { onError: () => Alert.alert(tr('keys.revokeError')) }),
       },
     ]);
   };
@@ -47,7 +51,9 @@ export default function ApiKeys() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('newKey.title')} onPress={() => router.push('/new/api-key')} />
+      </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={

@@ -13,6 +13,7 @@ import { parseApiDate, statusColors, useCancelEmail, useEmail, useResendEmail, u
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { guard } from '@/lib/biometric';
 
 // Plain-text preview: the text part when there is one, otherwise the HTML without tags.
 function previewOf(e: Email) {
@@ -77,7 +78,8 @@ export default function EmailDetail() {
       {
         text: tr('email.cancelConfirm'),
         style: 'destructive',
-        onPress: () =>
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
           cancel.mutate(id, {
             onError: () => Alert.alert(tr('email.cancelError')),
           }),

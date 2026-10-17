@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -12,13 +13,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Webhook } from '@/api/resend';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { parseApiDate } from '@/features/emails';
 import { useToggleWebhook, useWebhooks } from '@/features/ops';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { guard } from '@/lib/biometric';
 
 export default function Webhooks() {
   const { t } = useTheme();
@@ -29,7 +31,9 @@ export default function Webhooks() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('newHook.title')} onPress={() => router.push('/new/webhook')} />
+      </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
@@ -78,7 +82,11 @@ function HookCard({ item }: { item: Webhook }) {
     if (next) return run();
     Alert.alert(tr('webhooks.disableTitle', { host: host(item.endpoint) }), tr('webhooks.disableBody'), [
       { text: tr('webhooks.cancel'), style: 'cancel' },
-      { text: tr('webhooks.disable'), style: 'destructive', onPress: run },
+      {
+        text: tr('webhooks.disable'),
+        style: 'destructive',
+        onPress: async () => (await guard(tr('lock.confirm'))) && run(),
+      },
     ]);
   };
 
