@@ -12,6 +12,7 @@ import { useSetWebhookEvents } from '@/features/actions';
 import { useCreateWebhook } from '@/features/create';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 // Event names as the API takes them, grouped like the dashboard.
 const GROUPS = [
@@ -179,6 +180,7 @@ function Created({ secret }: { secret: string }) {
         <Pressable
           accessibilityRole="button"
           onPress={async () => {
+            track('copied', { what: 'webhook_secret' });
             await Clipboard.setStringAsync(secret);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);

@@ -17,6 +17,7 @@ import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 import { guard } from '@/lib/biometric';
+import { track } from '@/lib/analytics';
 
 export default function Webhooks() {
   const { t } = useTheme();
@@ -85,7 +86,10 @@ function HookCard({ item }: { item: Webhook }) {
               Alert.alert(tr('webhooks.newSecret'), r.signing_secret, [
                 {
                   text: tr('newKey.copy'),
-                  onPress: () => Clipboard.setStringAsync(r.signing_secret).then(() => toast(tr('common.copied'))),
+                  onPress: () =>
+                    (track('copied', { what: 'webhook_secret' }), Clipboard.setStringAsync(r.signing_secret)).then(() =>
+                      toast(tr('common.copied')),
+                    ),
                 },
                 { text: 'OK' },
               ]),

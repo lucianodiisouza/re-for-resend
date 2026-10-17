@@ -31,6 +31,7 @@ export function idleDays(k: ApiKey, now = Date.now()) {
 export function useRevokeApiKey() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'api_key_revoked' },
     mutationFn: (id: string) => deleteApiKey(id),
     onSuccess: (_r, id) => qc.setQueryData<ApiKey[]>(['api-keys'], (d) => d?.filter((k) => k.id !== id)),
     onSettled: () => qc.invalidateQueries({ queryKey: ['api-keys'] }),
@@ -44,6 +45,7 @@ export function useWebhooks() {
 export function useToggleWebhook() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'webhook_toggled', props: (v: { status: string }) => ({ status: v.status }) },
     mutationFn: ({ id, status }: { id: string; status: Webhook['status'] }) => updateWebhook(id, { status }),
     onMutate: async ({ id, status }) => {
       await qc.cancelQueries({ queryKey: ['webhooks'] });

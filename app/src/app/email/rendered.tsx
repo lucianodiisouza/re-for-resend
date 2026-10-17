@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { useBroadcast, useTemplate } from '@/features/audience';
 import { useEmail } from '@/features/emails';
 import { useTheme } from '@/theme/theme';
+import { track } from '@/lib/analytics';
 
 // Renders the HTML of a sent email, a broadcast or a template (`kind`).
 // Email HTML is untrusted: no JavaScript, and any link opens outside the app instead of inside the view.
@@ -50,7 +51,10 @@ export default function Rendered() {
           style={{ flex: 1, backgroundColor: '#FFFFFF' }}
           onShouldStartLoadWithRequest={(req) => {
             if (req.url === 'about:blank' || req.url.startsWith('about:')) return true;
-            if (/^https?:/i.test(req.url)) WebBrowser.openBrowserAsync(req.url);
+            if (/^https?:/i.test(req.url)) {
+              track('link_opened', { target: 'email_link' });
+              WebBrowser.openBrowserAsync(req.url);
+            }
             return false;
           }}
         />

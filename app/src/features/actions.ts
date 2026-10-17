@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type MutationMeta,
+  type QueryKey,
+} from '@tanstack/react-query';
 
 import {
   addSuppression,
@@ -24,11 +31,13 @@ import {
 } from '@/api/resend';
 
 // Edits, deletes and creations on screens that already list things. Each mutation refreshes the
-// lists it touches; screens decide about confirmation and Face ID.
+// lists it touches; screens decide about confirmation and Face ID. `meta.event` names the analytics
+// event logged on success (the MutationCache in _layout tracks it, and failures as action_failed).
 
-export function useAction<V, R>(fn: (v: V) => Promise<R>, keys: (v: V, r?: R) => QueryKey[]) {
+export function useAction<V, R>(meta: MutationMeta, fn: (v: V) => Promise<R>, keys: (v: V, r?: R) => QueryKey[]) {
   const qc = useQueryClient();
   return useMutation({
+    meta,
     mutationFn: fn,
     onSettled: (r, _e, v) => {
       for (const k of keys(v, r)) qc.invalidateQueries({ queryKey: k });
@@ -38,83 +47,109 @@ export function useAction<V, R>(fn: (v: V) => Promise<R>, keys: (v: V, r?: R) =>
 
 export const useRenameApiKey = () =>
   useAction(
+    { event: 'api_key_renamed' },
     ({ id, name }: { id: string; name: string }) => renameApiKey(id, name),
     () => [['api-keys']],
   );
 
 export const useSetWebhookEvents = () =>
   useAction(
+    { event: 'webhook_events_changed', props: (v: { events: string[] }) => ({ events: v.events.length }) },
     ({ id, events }: { id: string; events: string[] }) => setWebhookEvents(id, events),
     () => [['webhooks']],
   );
 
-export const useRotateSecret = () => useMutation({ mutationFn: (id: string) => rotateWebhookSecret(id) });
+export const useRotateSecret = () =>
+  useMutation({ meta: { event: 'webhook_secret_rotated' }, mutationFn: (id: string) => rotateWebhookSecret(id) });
 
 export const useDeleteWebhook = () =>
   useAction(
+    { event: 'webhook_deleted' },
     (id: string) => deleteWebhook(id),
     () => [['webhooks'], ['alerts']],
   );
 
 export const useUpdateDomain = () =>
   useAction(
+    {
+      event: 'domain_tracking_changed',
+      props: (v: { open_tracking?: boolean; click_tracking?: boolean }) => ({
+        open_tracking: v.open_tracking,
+        click_tracking: v.click_tracking,
+      }),
+    },
     ({ id, ...body }: { id: string; open_tracking?: boolean; click_tracking?: boolean }) => updateDomain(id, body),
     (v) => [['domain', v.id], ['domains']],
   );
 
 export const useDeleteDomain = () =>
   useAction(
+    { event: 'domain_deleted' },
     (id: string) => deleteDomain(id),
     () => [['domains']],
   );
 
-export const useCreateContact = () => useAction(createContact, () => [['contacts'], ['segment-counts']]);
+export const useCreateContact = () =>
+  useAction(
+    { event: 'contact_created', props: (v: { segments?: unknown[] }) => ({ with_segment: !!v.segments?.length }) },
+    createContact,
+    () => [['contacts'], ['segment-counts']],
+  );
 export const useDeleteContact = () =>
   useAction(
+    { event: 'contact_deleted' },
     (id: string) => deleteContact(id),
     () => [['contacts'], ['segment-counts']],
   );
 export const useCreateSegment = () =>
   useAction(
+    { event: 'segment_created' },
     (name: string) => createSegment(name),
     () => [['segments']],
   );
-export const useCreateTopic = () => useAction(createTopic, () => [['topics']]);
+export const useCreateTopic = () => useAction({ event: 'topic_created' }, createTopic, () => [['topics']]);
 export const useAddSuppression = () =>
   useAction(
+    { event: 'suppression_added' },
     (email: string) => addSuppression(email),
     () => [['suppressions']],
   );
 
 export const useDuplicateBroadcast = () =>
   useAction(
+    { event: 'broadcast_duplicated' },
     (id: string) => duplicateBroadcast(id),
     () => [['broadcasts']],
   );
 export const useDeleteBroadcast = () =>
   useAction(
+    { event: 'broadcast_deleted' },
     (id: string) => deleteBroadcast(id),
     () => [['broadcasts']],
   );
 
 export const usePublishTemplate = () =>
   useAction(
+    { event: 'template_published' },
     (id: string) => publishTemplate(id),
     (id) => [['template', id], ['templates']],
   );
 export const useDuplicateTemplate = () =>
   useAction(
+    { event: 'template_duplicated' },
     (id: string) => duplicateTemplate(id),
     () => [['templates']],
   );
 export const useDeleteTemplate = () =>
   useAction(
+    { event: 'template_deleted' },
     (id: string) => deleteTemplate(id),
     () => [['templates']],
   );
 
 export const useReschedule = () =>
   useAction(
+    { event: 'email_rescheduled' },
     ({ id, at }: { id: string; at: string }) => rescheduleEmail(id, at),
     (v) => [['email', v.id], ['emails']],
   );

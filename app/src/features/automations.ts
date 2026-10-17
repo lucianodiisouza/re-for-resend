@@ -60,6 +60,7 @@ const touched = (id: string) => [['automation', id], ['automations']];
 
 export const useRenameAutomation = () =>
   useAction(
+    { event: 'automation_renamed' },
     ({ id, name }: { id: string; name: string }) => updateAutomation(id, { name }),
     (v) => touched(v.id),
   );
@@ -67,6 +68,7 @@ export const useRenameAutomation = () =>
 // Turning on goes through Update; turning off uses Stop, the endpoint Resend documents for halting it.
 export const useToggleAutomation = () =>
   useAction(
+    { event: 'automation_toggled', props: (v: { on: boolean }) => ({ on: v.on }) },
     ({ id, on }: { id: string; on: boolean }) =>
       on ? updateAutomation(id, { status: 'enabled' }) : stopAutomation(id),
     (v) => [...touched(v.id), ['automation-runs', v.id]],
@@ -74,12 +76,14 @@ export const useToggleAutomation = () =>
 
 export const useDuplicateAutomation = () =>
   useAction(
+    { event: 'automation_duplicated' },
     (id: string) => duplicateAutomation(id),
     () => [['automations']],
   );
 
 export const useDeleteAutomation = () =>
   useAction(
+    { event: 'automation_deleted' },
     (id: string) => deleteAutomation(id),
     () => [['automations']],
   );

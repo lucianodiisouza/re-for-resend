@@ -81,6 +81,7 @@ export function useBroadcast(id: string | undefined) {
 export function useCancelBroadcast() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'broadcast_canceled' },
     mutationFn: (id: string) => cancelBroadcast(id),
     onSettled: (_r, _e, id) => {
       qc.invalidateQueries({ queryKey: ['broadcast', id] });
@@ -171,6 +172,10 @@ export function useContactTopics(id: string | undefined) {
 export function useSetUnsubscribed() {
   const qc = useQueryClient();
   return useMutation({
+    meta: {
+      event: 'contact_unsubscribed_changed',
+      props: (v: { unsubscribed: boolean }) => ({ unsubscribed: v.unsubscribed }),
+    },
     mutationFn: ({ id, unsubscribed }: { id: string; unsubscribed: boolean }) => updateContact(id, { unsubscribed }),
     onSuccess: (_r, { id, unsubscribed }) => {
       qc.setQueryData<Contact>(['contact', id], (c) => (c ? { ...c, unsubscribed } : c));
@@ -200,6 +205,7 @@ export function useSuppressions() {
 export function useRemoveSuppression() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'suppression_removed' },
     mutationFn: (id: string) => removeSuppression(id),
     onSuccess: (_r, id) =>
       qc.setQueryData<InfiniteData<Page<Suppression>>>(['suppressions'], (d) =>

@@ -1,10 +1,11 @@
 import { Search, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { safeValue, track } from '@/lib/analytics';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
@@ -29,7 +30,10 @@ export function Chips<T extends string>({
             key={o.value}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(o.value)}
+            onPress={() => {
+              if (!on) track('filter_changed', { value: safeValue(o.value) });
+              onChange(o.value);
+            }}
             style={[styles.chip, { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border }]}>
             <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1}>
               {o.label}
@@ -69,12 +73,21 @@ export function SearchField({
 }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
+  // Once per screen visit, when the user starts typing: that search was used, never what was typed.
+  const used = useRef(false);
+  const change = (s: string) => {
+    if (s && !used.current) {
+      used.current = true;
+      track('search_used');
+    }
+    onChange(s);
+  };
   return (
     <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
       <Search size={18} color={t.muted} strokeWidth={2} />
       <TextInput
         value={value}
-        onChangeText={onChange}
+        onChangeText={change}
         placeholder={placeholder}
         placeholderTextColor={t.muted}
         accessibilityLabel={placeholder}

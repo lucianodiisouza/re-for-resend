@@ -42,6 +42,7 @@ import { guard } from '@/lib/biometric';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 const RUN_FILTERS: RunFilter[] = ['all', 'running', 'completed', 'failed', 'cancelled'];
 
@@ -200,7 +201,10 @@ export default function AutomationScreen() {
           </Group>
           <Pressable
             accessibilityRole="link"
-            onPress={() => WebBrowser.openBrowserAsync('https://resend.com/automations')}
+            onPress={() => {
+              track('link_opened', { target: 'resend_automations' });
+              WebBrowser.openBrowserAsync('https://resend.com/automations');
+            }}
             style={styles.link}>
             <Text variant="secondary" muted>
               {tr('automations.editInDashboard')}

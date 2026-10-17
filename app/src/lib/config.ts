@@ -24,3 +24,7 @@ export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://tryre.dev';
 
 // Public feedback board (fdbk.online): suggestions and bug reports, also embedded on tryre.dev.
 export const FEEDBACK_URL = 'https://fdbk.online/oprimo/re-for-resend';
+
+// Product analytics (src/lib/analytics.ts). The project token is write-only and meant for client apps.
+export const POSTHOG_KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '';
+export const POSTHOG_HOST = 'https://us.i.posthog.com';

@@ -13,6 +13,7 @@ import { Button, Segmented } from '@/components/ui';
 import { useCreateApiKey, useSenderDomains } from '@/features/create';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 const ALL = 'all';
 
@@ -104,6 +105,7 @@ function Created({ token, name, perm, domain }: { token: string; name: string; p
   const [saved, setSaved] = useState(false);
 
   const copy = async () => {
+    track('copied', { what: 'api_key' });
     await Clipboard.setStringAsync(token);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);

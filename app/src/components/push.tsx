@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { syncDevice } from '@/features/alerts';
 import { useLang } from '@/i18n';
+import { track } from '@/lib/analytics';
 
 // Alerts show as banners even with the app open: they are the reason the user turned push on.
 Notifications.setNotificationHandler({
@@ -19,6 +20,7 @@ type Data = { kind?: string; emailId?: string; domainId?: string };
 
 // Opens what the push was about: the email, the domain, the inbox, or the alerts screen.
 function open(data: Data) {
+  track('push_opened', { kind: data.kind ?? null, target: data.emailId ? 'email' : data.domainId ? 'domain' : null });
   if (data.emailId) return router.push({ pathname: '/email/[id]', params: { id: data.emailId } });
   if (data.domainId) return router.push({ pathname: '/domain/[id]', params: { id: data.domainId } });
   if (data.kind === 'received') return router.push('/inbox');

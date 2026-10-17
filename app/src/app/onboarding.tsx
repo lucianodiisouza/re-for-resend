@@ -21,6 +21,7 @@ import {
 import { noAccess, useInboxes } from '@/features/inbox';
 import { useDomains, useOverview } from '@/features/overview';
 import { ONBOARDING_KEY } from '@/features/onboarding';
+import { track } from '@/lib/analytics';
 import { fallbackPrice, TRIAL_DAYS, usePro } from '@/features/pro';
 import { useTeam } from '@/features/team';
 import { formatDay, formatNumber } from '@/lib/format';
@@ -33,8 +34,12 @@ export default function Onboarding() {
   const { t } = useTheme();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
-  const next = () => setStep((s) => s + 1);
+  const next = () => {
+    track('onboarding_step_done', { step });
+    setStep(step + 1);
+  };
   const done = () => {
+    track('onboarding_completed', { step });
     kv.set(ONBOARDING_KEY, '1');
     router.replace('/');
   };

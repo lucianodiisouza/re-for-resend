@@ -13,6 +13,7 @@ import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { fallbackPrice, hasPro, usePro } from '@/features/pro';
 import { setAlias, useTeamNames } from '@/features/team';
+import { track } from '@/lib/analytics';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
@@ -32,14 +33,19 @@ export default function Teams() {
 
   const pick = async (id: string) => {
     if (id === active) return router.back();
-    if (!pro) return setUpsell(true);
+    if (!pro) return showUpsell('switch');
     await switchTeam(id);
     router.back();
     toast(tr('teams.switched', { name: name(id) }));
   };
 
+  const showUpsell = (via: 'switch' | 'add') => {
+    track('teams_upsell_shown', { via });
+    setUpsell(true);
+  };
+
   const add = async () => {
-    if (!pro && teams.length >= 1) return setUpsell(true);
+    if (!pro && teams.length >= 1) return showUpsell('add');
     setAdding(true);
     const err = await signIn();
     setAdding(false);
@@ -163,7 +169,10 @@ export default function Teams() {
         action={tr('automations.save')}
         onClose={() => setRenaming(null)}
         onSubmit={(v) => {
-          if (renaming) setAlias(renaming, v);
+          if (renaming) {
+            setAlias(renaming, v);
+            track('team_renamed');
+          }
           setRenaming(null);
         }}
       />

@@ -20,6 +20,7 @@ import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 import { guard } from '@/lib/biometric';
+import { track } from '@/lib/analytics';
 
 // Plain-text preview: the text part when there is one, otherwise the HTML without tags.
 function previewOf(e: Email) {
@@ -65,6 +66,7 @@ export default function EmailDetail() {
   const e = q.data;
 
   async function copyId() {
+    track('copied', { what: 'email_id' });
     await Clipboard.setStringAsync(id);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
@@ -309,7 +311,10 @@ export default function EmailDetail() {
                 <Pressable
                   key={a.id}
                   accessibilityRole="link"
-                  onPress={() => WebBrowser.openBrowserAsync(a.download_url)}
+                  onPress={() => {
+                    track('link_opened', { target: 'attachment' });
+                    WebBrowser.openBrowserAsync(a.download_url);
+                  }}
                   style={[
                     styles.attachment,
                     n < attachments.data!.length - 1 && {

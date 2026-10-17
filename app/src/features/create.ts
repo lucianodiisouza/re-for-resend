@@ -10,12 +10,20 @@ import {
   type Domain,
 } from '@/api/resend';
 import { useDomains } from '@/features/overview';
+import { isRelayHook } from '@/lib/config';
 
 // Mutations behind the creation sheets. Each one refreshes the list it adds to.
 
 export function useCreateApiKey() {
   const qc = useQueryClient();
   return useMutation({
+    meta: {
+      event: 'api_key_created',
+      props: (v: { permission: string; domain_id?: string }) => ({
+        permission: v.permission,
+        domain_scoped: !!v.domain_id,
+      }),
+    },
     mutationFn: createApiKey,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['api-keys'] }),
   });
@@ -24,6 +32,7 @@ export function useCreateApiKey() {
 export function useCreateDomain() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'domain_created', props: (v: { region?: string }) => ({ region: v.region ?? null }) },
     mutationFn: createDomain,
     onSuccess: (d) => {
       qc.setQueryData(['domain', d.id], d);
@@ -35,6 +44,13 @@ export function useCreateDomain() {
 export function useCreateWebhook() {
   const qc = useQueryClient();
   return useMutation({
+    meta: {
+      event: 'webhook_created',
+      props: (v: { events: string[]; endpoint: string }) => ({
+        events: v.events.length,
+        relay: isRelayHook(v.endpoint),
+      }),
+    },
     mutationFn: createWebhook,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['webhooks'] }),
   });
@@ -42,12 +58,32 @@ export function useCreateWebhook() {
 
 export function useSendEmail() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: sendEmail, onSuccess: () => qc.invalidateQueries({ queryKey: ['emails'] }) });
+  return useMutation({
+    meta: {
+      event: 'email_sent',
+      props: (v: {
+        to: string[];
+        cc?: string[];
+        bcc?: string[];
+        scheduled_at?: string;
+        html?: string;
+        tags?: unknown[];
+      }) => ({
+        recipients: v.to.length + (v.cc?.length ?? 0) + (v.bcc?.length ?? 0),
+        scheduled: !!v.scheduled_at,
+        html: !!v.html,
+        tags: v.tags?.length ?? 0,
+      }),
+    },
+    mutationFn: sendEmail,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['emails'] }),
+  });
 }
 
 export function useCreateBroadcast() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'broadcast_created' },
     mutationFn: createBroadcast,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['broadcasts'] }),
   });
@@ -56,6 +92,7 @@ export function useCreateBroadcast() {
 export function useSendBroadcast() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'broadcast_sent', props: (v: { at?: string }) => ({ scheduled: !!v.at }) },
     mutationFn: ({ id, at }: { id: string; at?: string }) => sendBroadcast(id, at),
     onSettled: (_r, _e, { id }) => {
       qc.invalidateQueries({ queryKey: ['broadcast', id] });

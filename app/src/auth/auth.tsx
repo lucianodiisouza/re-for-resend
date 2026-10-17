@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { track } from '@/lib/analytics';
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
 import { readQuery, toQuery } from '@/lib/qs';
 import { createPkce } from './pkce';
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // A dead grant takes its team off this device; with no team left, the session ended on its own.
     setOnExpired(async () => {
       const index = await sync();
+      track('session_expired', { remaining_teams: index.teams.length });
       if (!index.active) {
         setExpired(true);
         setStatus('signedOut');
@@ -67,6 +69,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [sync]);
 
   const signIn = useCallback(async (): Promise<SignInError | null> => {
+    const before = (await listTeams()).teams.length;
+    track('sign_in_started', { team_count: before });
+    const failed = (reason: SignInError) => {
+      track('sign_in_failed', { reason, team_count: before });
+      return reason;
+    };
     const { verifier, challenge, state } = await createPkce();
     const redirect = redirectUri();
     const url = `${API_BASE}/oauth/authorize?${toQuery({
@@ -81,18 +89,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ASWebAuthenticationSession / Custom Tabs: the user sees Resend's own login and consent.
     const result = await WebBrowser.openAuthSessionAsync(url, redirect);
-    if (result.type !== 'success') return 'cancelled';
+    if (result.type !== 'success') return failed('cancelled');
 
     const params = readQuery(result.url);
-    if (params.error) return params.error === 'access_denied' ? 'denied' : 'network';
+    if (params.error) return failed(params.error === 'access_denied' ? 'denied' : 'network');
     const { code } = params;
-    if (!code || params.state !== state) return 'state';
+    if (!code || params.state !== state) return failed('state');
 
     try {
       await exchangeCode(code, verifier, redirect);
-      await sync();
+      const index = await sync();
+      track('sign_in_completed', {
+        scope: (await isLimited()) ? 'emails_send' : 'full_access',
+        team_count: index.teams.length,
+        new_team: index.teams.length > before,
+      });
     } catch (e) {
-      return e instanceof SessionExpiredError ? 'expired' : 'network';
+      return failed(e instanceof SessionExpiredError ? 'expired' : 'network');
     }
     setExpired(false);
     setStatus('signedIn');
@@ -102,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await revoke();
     const index = await sync();
+    track('sign_out', { remaining_teams: index.teams.length });
     setExpired(false);
     if (!index.active) setStatus('signedOut');
   }, [sync]);
@@ -109,7 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const switchTeam = useCallback(
     async (next: string) => {
       await setActiveTeam(next);
-      await sync();
+      const index = await sync();
+      track('team_switched', { team_count: index.teams.length });
     },
     [sync],
   );

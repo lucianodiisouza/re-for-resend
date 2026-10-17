@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, type RefreshControlProps, type
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/text';
+import { safeValue, track } from '@/lib/analytics';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
@@ -31,7 +32,12 @@ export function Card({ children, style, metric }: { children: ReactNode; style?:
   return (
     <View
       style={[
-        { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: metric ? radius.metric : radius.card },
+        {
+          backgroundColor: t.surface,
+          borderColor: t.border,
+          borderWidth: 1,
+          borderRadius: metric ? radius.metric : radius.card,
+        },
         style,
       ]}>
       {children}
@@ -85,7 +91,11 @@ export function Segmented<T extends string>({
   return (
     <View
       accessibilityRole="radiogroup"
-      style={[styles.segmented, { backgroundColor: t.surface, borderColor: t.border }, stretch && { alignSelf: 'stretch' }]}>
+      style={[
+        styles.segmented,
+        { backgroundColor: t.surface, borderColor: t.border },
+        stretch && { alignSelf: 'stretch' },
+      ]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -93,7 +103,10 @@ export function Segmented<T extends string>({
             key={o.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            onPress={() => onChange(o.value)}
+            onPress={() => {
+              if (!on) track('segment_changed', { value: safeValue(o.value) });
+              onChange(o.value);
+            }}
             hitSlop={6}
             style={[styles.segment, stretch && { flex: 1 }, on && { backgroundColor: t.selBg }]}>
             <Text variant="secondary" color={on ? t.selFg : t.muted} numberOfLines={1}>
@@ -107,7 +120,14 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  button: { flex: 1, minHeight: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
   segmented: { flexDirection: 'row', gap: 4, borderWidth: 1, borderRadius: 10, padding: 3 },
   segment: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, alignItems: 'center' },
 });

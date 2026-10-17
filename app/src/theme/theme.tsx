@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { track } from '@/lib/analytics';
 import { prefs } from '@/lib/storage';
 import { palettes, type Palette, type Scheme } from './tokens';
 
@@ -29,6 +30,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       scheme,
       pref,
       setPref: (p) => {
+        track('theme_changed', { value: p });
         prefs.set(KEY, p);
         setPrefState(p);
       },

@@ -1,6 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 import { PRO_SKU, setOwned } from '@/features/pro';
+import { track } from '@/lib/analytics';
 
 // Purchases through expo-iap (StoreKit 2 / Play Billing). The native module only exists in a
 // development or store build, so it is loaded on demand and Expo Go gets a clear "unavailable".
@@ -57,7 +58,7 @@ export async function proPrice(): Promise<string | null> {
 }
 
 // Resolves when the purchase is confirmed and finished, or rejects (cancelled or failed).
-export async function buyPro() {
+async function purchase() {
   const m = await connect();
   return new Promise<void>((resolve, reject) => {
     const ok = m.purchaseUpdatedListener(async (purchase) => {
@@ -89,11 +90,23 @@ export async function buyPro() {
   });
 }
 
+export async function buyPro() {
+  track('purchase_started');
+  try {
+    await purchase();
+    track('purchase_completed', { sku: PRO_SKU });
+  } catch (e) {
+    track('purchase_failed', { reason: e instanceof StoreError ? e.code : 'failed' });
+    throw e;
+  }
+}
+
 // "Restaurar compra": the store lists non-consumables the Apple ID / Google account already owns.
 export async function restorePro() {
   const m = await connect();
   const purchases = await m.getAvailablePurchases();
   const found = purchases.some((p) => p.productId === PRO_SKU);
+  track('purchase_restored', { found });
   if (found) await setOwned(true);
   return found;
 }

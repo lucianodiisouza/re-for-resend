@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth';
+import { track } from '@/lib/analytics';
 import { Pill } from '@/components/controls';
 import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
@@ -25,6 +26,7 @@ export default function Limited() {
 
   // The current grant is revoked first, so the consent screen asks again and full access can be picked.
   const upgrade = async () => {
+    track('limited_upgrade_tapped');
     setBusy(true);
     await signOut();
     const err = await signIn();

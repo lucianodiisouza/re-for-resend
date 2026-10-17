@@ -22,6 +22,7 @@ import { ApiError } from '@/api/client';
 import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
 import i18n from '@/i18n';
+import { track } from '@/lib/analytics';
 import { prefs as kv } from '@/lib/storage';
 
 // Alerts = push through the relay. The app does the parts that need the user's Resend token (creating
@@ -133,9 +134,13 @@ export function useAlerts() {
 export function useEnableAlerts() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'alerts_enabled' },
     mutationFn: async ({ label, prefs }: { label: string | null; prefs?: AlertPrefs }) => {
       let status = await permission();
-      if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+      if (status !== 'granted') {
+        status = (await Notifications.requestPermissionsAsync()).status;
+        track('push_permission', { granted: status === 'granted' });
+      }
       if (status !== 'granted') throw new AlertsError('denied');
       const token = await pushToken();
       if (await hasDevice()) await updateDevice({ pushToken: token, locale: i18n.language });
@@ -164,6 +169,7 @@ export function useEnableAlerts() {
 export function useUpdatePrefs() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'alerts_prefs_updated' },
     mutationFn: ({ id, prefs }: { id: string; prefs: AlertPrefs }) => updateSubscription(id, { prefs }),
     onMutate: async ({ prefs }) => {
       await qc.cancelQueries({ queryKey: ['alerts'] });
@@ -178,13 +184,14 @@ export function useUpdatePrefs() {
 }
 
 export function useTestAlert() {
-  return useMutation({ mutationFn: sendTest });
+  return useMutation({ meta: { event: 'alerts_test_sent' }, mutationFn: sendTest });
 }
 
 // Turns alerts off for this team on this device: the Resend webhook goes, then the relay side.
 export function useDisableAlerts() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'alerts_disabled' },
     mutationFn: async (sub: Subscription) => {
       if (sub.webhookId) await deleteWebhook(sub.webhookId).catch(() => {});
       await removeSubscription(sub.id);
@@ -200,6 +207,7 @@ export function useDisableAlerts() {
 export function useEraseRelayData() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'relay_data_erased' },
     mutationFn: async () => {
       if (await hasDevice()) {
         const team = await teamId();

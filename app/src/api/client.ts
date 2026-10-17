@@ -1,4 +1,5 @@
 import { getAccessToken } from '@/auth/tokens';
+import { pathTemplate, track } from '@/lib/analytics';
 import { API_BASE, USER_AGENT } from '@/lib/config';
 import { toQuery } from '@/lib/qs';
 
@@ -104,6 +105,7 @@ const netListeners = new Set<() => void>();
 function setNet(patch: Partial<NetState>) {
   const next = { ...net, ...patch };
   if (next.offline === net.offline && next.lastOk === net.lastOk && next.pausedUntil === net.pausedUntil) return;
+  if (next.offline !== net.offline) track(next.offline ? 'went_offline' : 'back_online');
   net = next;
   netListeners.forEach((fn) => fn());
 }
@@ -153,6 +155,7 @@ export async function api<T>(path: string, init: { method?: string; query?: Quer
     readLimits(res);
 
     if (res.status === 429 && attempt < MAX_RETRIES) {
+      if (attempt === 0) track('rate_limited', { method, path: pathTemplate(path) });
       const wait = Number(res.headers.get('retry-after')) || 1;
       pausedUntil = Math.max(pausedUntil, Date.now() + wait * 1000);
       setNet({ pausedUntil });
@@ -165,6 +168,7 @@ export async function api<T>(path: string, init: { method?: string; query?: Quer
 
     const json = await res.json().catch(() => null);
     if (!res.ok) {
+      track('api_error', { status: res.status, code: json?.name ?? 'error', method, path: pathTemplate(path) });
       throw new ApiError(res.status, json?.name ?? 'error', json?.message ?? `HTTP ${res.status}`, method, path);
     }
     return json as T;

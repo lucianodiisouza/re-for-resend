@@ -111,12 +111,13 @@ export function useEmail(id: string | undefined) {
 }
 
 export function useShareEmail() {
-  return useMutation({ mutationFn: (id: string) => shareEmail(id) });
+  return useMutation({ meta: { event: 'email_shared' }, mutationFn: (id: string) => shareEmail(id) });
 }
 
 export function useCancelEmail() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'email_canceled' },
     mutationFn: (id: string) => cancelEmail(id),
     onSuccess: (_r, id) => {
       qc.invalidateQueries({ queryKey: ['email', id] });
@@ -130,6 +131,7 @@ export function useCancelEmail() {
 export function useResendEmail() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'email_resent' },
     mutationFn: (e: Email) =>
       sendEmail({
         from: e.from,

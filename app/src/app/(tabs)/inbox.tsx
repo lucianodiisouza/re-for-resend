@@ -36,6 +36,7 @@ import {
 import { daysAgo, formatDay, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 // 'drafts' is not a thread folder: it lists the inbox's unsent drafts.
 type View_ = Folder | 'drafts';
@@ -411,7 +412,10 @@ function BetaGate() {
         <View style={{ flexDirection: 'row' }}>
           <Button
             label={tr('inbox.beta.cta')}
-            onPress={() => WebBrowser.openBrowserAsync('https://resend.com/settings/labs')}
+            onPress={() => {
+              track('link_opened', { target: 'resend_labs' });
+              WebBrowser.openBrowserAsync('https://resend.com/settings/labs');
+            }}
           />
         </View>
       </Card>

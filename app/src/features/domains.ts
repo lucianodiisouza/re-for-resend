@@ -35,6 +35,7 @@ export function useUnverifiedDetails(ids: string[]) {
 export function useVerifyDomain() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'domain_verify_requested' },
     mutationFn: (id: string) => verifyDomain(id),
     onSuccess: (_r, id) => {
       // Verification runs in the background at Resend; the new status shows up on the next fetch.

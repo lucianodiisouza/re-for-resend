@@ -9,6 +9,7 @@ import { Text } from '@/components/text';
 import licenses from '@/data/licenses.json';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 type Pkg = { name: string; version: string; license: string };
 
@@ -44,7 +45,10 @@ export default function Licenses() {
         renderItem={({ item, index }) => (
           <Pressable
             accessibilityRole="link"
-            onPress={() => Linking.openURL(`https://www.npmjs.com/package/${item.name}`)}
+            onPress={() => {
+              track('link_opened', { target: 'npm_package' });
+              Linking.openURL(`https://www.npmjs.com/package/${item.name}`);
+            }}
             style={({ pressed }) => [
               ...cardRow(t, index === 0, index === rows.length - 1),
               pressed && { backgroundColor: t.fill },

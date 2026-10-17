@@ -2,6 +2,7 @@ import { getLocales } from 'expo-localization';
 import i18n from 'i18next';
 import { initReactI18next, useTranslation } from 'react-i18next';
 
+import { track } from '@/lib/analytics';
 import { prefs } from '@/lib/storage';
 import { en, ptBR } from './locales';
 
@@ -40,6 +41,7 @@ i18n.use(initReactI18next).init({
 
 // Live switch: changeLanguage re-renders every component using useTranslation, no restart.
 export function setLanguage(pref: LangPref) {
+  track('language_changed', { value: pref });
   prefs.set(KEY, pref);
   i18n.changeLanguage(pref === 'system' ? systemLang() : pref);
 }

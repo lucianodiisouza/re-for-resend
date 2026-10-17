@@ -41,6 +41,7 @@ import { RELAY_URL } from '@/lib/config';
 import { formatAgo, formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 const relayHost = RELAY_URL.replace(/^https?:\/\//, '');
 const THRESHOLDS = ['off', '1', '2', '5', '10'] as const;
@@ -107,7 +108,13 @@ export default function Alerts() {
           <View style={{ gap: 16 }}>
             <Banner tone="warn" title={tr('alerts.deniedTitle')} body={tr('alerts.deniedBody')} />
             <View style={{ flexDirection: 'row' }}>
-              <Button label={tr('alerts.openSettings')} onPress={() => Linking.openSettings()} />
+              <Button
+                label={tr('alerts.openSettings')}
+                onPress={() => {
+                  track('link_opened', { target: 'os_settings' });
+                  Linking.openSettings();
+                }}
+              />
             </View>
             {s.sub && <Settings sub={s.sub} muted />}
           </View>

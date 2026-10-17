@@ -1,12 +1,13 @@
 import * as WebBrowser from 'expo-web-browser';
 import { CircleAlert, WifiOff } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { track } from '@/lib/analytics';
 import { formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -43,6 +44,10 @@ export function ErrorScreen({
             ? 'missing'
             : 'other';
   const Icon = kind === 'network' ? WifiOff : CircleAlert;
+  const status = e?.status ?? null;
+  useEffect(() => {
+    track('error_screen_viewed', { kind, status, inline: !!inline });
+  }, [kind, status, inline]);
   const body =
     kind === 'other' ? (error instanceof Error ? error.message : tr('errorScreen.other')) : tr(`errorScreen.${kind}`);
 
@@ -68,12 +73,21 @@ export function ErrorScreen({
         </View>
       )}
       <View style={{ gap: 10 }}>
-        <Button label={tr('errorScreen.retry')} onPress={onRetry} />
+        <Button
+          label={tr('errorScreen.retry')}
+          onPress={() => {
+            track('error_retry', { kind });
+            onRetry();
+          }}
+        />
         {(kind === 'server' || kind === 'rate') && (
           <Button
             label={tr('errorScreen.status')}
             kind="secondary"
-            onPress={() => WebBrowser.openBrowserAsync(STATUS_URL)}
+            onPress={() => {
+              track('link_opened', { target: 'resend_status' });
+              WebBrowser.openBrowserAsync(STATUS_URL);
+            }}
           />
         )}
       </View>

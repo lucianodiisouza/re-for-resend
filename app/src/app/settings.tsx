@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +18,7 @@ import { FEEDBACK_URL } from '@/lib/config';
 import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { useTheme, type ThemePref } from '@/theme/theme';
+import { analyticsStore, setAnalyticsEnabled, track } from '@/lib/analytics';
 
 export default function Settings() {
   const { t, pref, setPref } = useTheme();
@@ -72,6 +74,13 @@ export default function Settings() {
           <LockRow pref="lock.destructive" label={tr('settings.lockDestructive')} last />
         </Group>
 
+        <Group title={tr('settings.privacy')}>
+          <AnalyticsRow />
+        </Group>
+        <Text variant="secondary" muted style={styles.note}>
+          {tr('settings.analyticsSub')}
+        </Text>
+
         <Group title={tr('settings.account')}>
           <Row label={tr('settings.teams')} meta={String(teams.length)} mono onPress={() => router.push('/teams')} />
           <Row
@@ -87,7 +96,13 @@ export default function Settings() {
 
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono />
-          <Row label={tr('about.feedback')} onPress={() => WebBrowser.openBrowserAsync(FEEDBACK_URL)} />
+          <Row
+            label={tr('about.feedback')}
+            onPress={() => {
+              track('link_opened', { target: 'feedback' });
+              WebBrowser.openBrowserAsync(FEEDBACK_URL);
+            }}
+          />
           <Row label={tr('settings.aboutApp')} onPress={() => router.push('/about')} last />
         </Group>
 
@@ -105,6 +120,7 @@ export default function Settings() {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
+  note: { marginTop: -12, paddingHorizontal: 4, lineHeight: 18 },
 });
 
 function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: boolean }) {
@@ -128,6 +144,29 @@ function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: 
           accessibilityLabel={label}
           value={on}
           onValueChange={change}
+          trackColor={{ true: t.priBg, false: t.fill }}
+          thumbColor={on ? t.priFg : t.surface}
+          ios_backgroundColor={t.fill}
+        />
+      }
+    />
+  );
+}
+
+// Product analytics (PostHog and Google Analytics), never with email data. Off stops both at once.
+function AnalyticsRow() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const on = useSyncExternalStore(analyticsStore.subscribe, analyticsStore.get);
+  return (
+    <Row
+      label={tr('settings.analytics')}
+      last
+      right={
+        <Switch
+          accessibilityLabel={tr('settings.analytics')}
+          value={on}
+          onValueChange={setAnalyticsEnabled}
           trackColor={{ true: t.priBg, false: t.fill }}
           thumbColor={on ? t.priFg : t.surface}
           ios_backgroundColor={t.fill}

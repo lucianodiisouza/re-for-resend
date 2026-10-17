@@ -10,6 +10,7 @@ import { toast } from '@/components/toast';
 import { useEmail } from '@/features/emails';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 // The raw Retrieve Email response, for debugging what the API actually stored (reference: lt-EmailJSON).
 export default function EmailJson() {
@@ -33,7 +34,9 @@ export default function EmailJson() {
           accessibilityRole="button"
           accessibilityLabel={tr('newKey.copy')}
           onPress={() =>
-            Clipboard.setStringAsync(JSON.stringify(q.data, null, 2)).then(() => toast(tr('common.copied')))
+            (track('copied', { what: 'email_json' }), Clipboard.setStringAsync(JSON.stringify(q.data, null, 2))).then(
+              () => toast(tr('common.copied')),
+            )
           }
           style={styles.icon}>
           <Copy size={20} color={t.text} strokeWidth={2} />

@@ -78,6 +78,10 @@ function patchThread(qc: ReturnType<typeof useQueryClient>, inboxId: string, thr
 export function useUpdateThread(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: {
+      event: 'thread_updated',
+      props: (v: { read?: boolean; folder?: string }) => ({ read: v.read, folder: v.folder }),
+    },
     mutationFn: (v: { threadId: string; read?: boolean; folder?: Folder }) =>
       updateThread(inboxId, v.threadId, { read: v.read, folder: v.folder }),
     onMutate: (v) => {
@@ -93,6 +97,7 @@ export function useUpdateThread(inboxId: string) {
 export function useReply(inboxId: string, threadId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_reply_sent' },
     mutationFn: (v: { emailId: string; text: string }) => replyToEmail(inboxId, threadId, v.emailId, { text: v.text }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['thread', inboxId, threadId] });
@@ -181,6 +186,7 @@ async function saveDraft(inboxId: string, draftId: string | undefined, d: DraftI
 export function useSaveDraft(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_draft_saved', props: (v: { draftId?: string }) => ({ existing: !!v.draftId }) },
     mutationFn: ({ draftId, ...d }: DraftInput & { draftId?: string }) => saveDraft(inboxId, draftId, d),
     onSettled: () => qc.invalidateQueries({ queryKey: ['drafts', inboxId] }),
   });
@@ -189,6 +195,7 @@ export function useSaveDraft(inboxId: string) {
 export function useSendNew(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_email_sent', props: (v: { to: string[] }) => ({ recipients: v.to.length }) },
     mutationFn: async ({ draftId, ...d }: DraftInput & { draftId?: string }) =>
       sendDraft(inboxId, await saveDraft(inboxId, draftId, d)),
     onSettled: () => {
@@ -201,6 +208,7 @@ export function useSendNew(inboxId: string) {
 export function useDeleteDraft(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_draft_deleted' },
     mutationFn: (draftId: string) => deleteDraft(inboxId, draftId),
     onSettled: () => qc.invalidateQueries({ queryKey: ['drafts', inboxId] }),
   });
@@ -209,6 +217,10 @@ export function useDeleteDraft(inboxId: string) {
 export function useForward(inboxId: string, threadId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: {
+      event: 'inbox_forwarded',
+      props: (v: { to: string[]; text: string }) => ({ recipients: v.to.length, note: !!v.text }),
+    },
     mutationFn: ({ emailId, to, text }: { emailId: string; to: string[]; text: string }) =>
       forwardEmail(inboxId, threadId, emailId, { to, ...(text ? { text, html: textToHtml(text) } : {}) }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['thread', inboxId, threadId] }),
@@ -229,6 +241,7 @@ export function useSearchThreads(inboxId: string | undefined, query: string) {
 export function useTrashThread(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'thread_trashed' },
     mutationFn: (threadId: string) => trashThread(inboxId, threadId),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['threads', inboxId] });
@@ -249,6 +262,7 @@ export function useLabels(inboxId: string | undefined) {
 export function useCreateLabel(inboxId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_label_created' },
     mutationFn: (body: { name: string; color?: string }) => createLabel(inboxId, body),
     onSettled: () => qc.invalidateQueries({ queryKey: ['labels', inboxId] }),
   });
@@ -257,6 +271,7 @@ export function useCreateLabel(inboxId: string) {
 export function useToggleLabel(inboxId: string, threadId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { event: 'inbox_label_toggled', props: (v: { on: boolean }) => ({ on: v.on }) },
     mutationFn: ({ labelId, on }: { labelId: string; on: boolean }) =>
       on ? addThreadLabels(inboxId, threadId, [labelId]) : removeThreadLabel(inboxId, threadId, labelId),
     onSettled: () => qc.invalidateQueries({ queryKey: ['threads', inboxId] }),

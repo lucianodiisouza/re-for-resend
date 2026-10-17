@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { FEEDBACK_URL, WEB_URL } from '@/lib/config';
 import { useTheme } from '@/theme/theme';
 import { brand, fonts } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 // Reference: lt-About.
 export default function About() {
@@ -17,7 +18,10 @@ export default function About() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '—';
-  const web = (path: string) => () => WebBrowser.openBrowserAsync(`${WEB_URL}${path}`);
+  const web = (path: string) => () => {
+    track('link_opened', { target: `web${path}` });
+    WebBrowser.openBrowserAsync(`${WEB_URL}${path}`);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -40,7 +44,12 @@ export default function About() {
           </Text>
           <Text variant="secondary" muted>
             {tr('about.madeBy')}{' '}
-            <Text variant="secondary" onPress={() => WebBrowser.openBrowserAsync('https://oprimo.dev')}>
+            <Text
+              variant="secondary"
+              onPress={() => {
+                track('link_opened', { target: 'oprimo' });
+                WebBrowser.openBrowserAsync('https://oprimo.dev');
+              }}>
               oprimo.dev
             </Text>
           </Text>
@@ -50,7 +59,13 @@ export default function About() {
           <Row label={tr('about.terms')} onPress={web('/terms')} />
           <Row label={tr('about.privacy')} onPress={web('/privacy')} />
           <Row label={tr('about.support')} onPress={web('/support')} />
-          <Row label={tr('about.feedback')} onPress={() => WebBrowser.openBrowserAsync(FEEDBACK_URL)} />
+          <Row
+            label={tr('about.feedback')}
+            onPress={() => {
+              track('link_opened', { target: 'feedback' });
+              WebBrowser.openBrowserAsync(FEEDBACK_URL);
+            }}
+          />
           <Row label={tr('about.licenses')} onPress={() => router.push('/licenses')} last />
         </Group>
 
@@ -58,7 +73,10 @@ export default function About() {
           <Row
             label={tr('about.follow')}
             meta="@oprimodev"
-            onPress={() => Linking.openURL('https://x.com/oprimodev')}
+            onPress={() => {
+              track('link_opened', { target: 'x' });
+              Linking.openURL('https://x.com/oprimodev');
+            }}
             last
           />
         </Group>

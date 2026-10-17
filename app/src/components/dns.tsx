@@ -9,12 +9,14 @@ import { Text } from '@/components/text';
 import { domainColors } from '@/features/domains';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
+import { track } from '@/lib/analytics';
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null);
   return {
     copied,
     copy: async (key: string, value: string) => {
+      track('copied', { what: 'dns_record' });
       await Clipboard.setStringAsync(value);
       setCopied(key);
       setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
