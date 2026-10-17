@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -20,9 +19,10 @@ import { Group, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
 import { STEP_ICON } from '@/components/steps';
 import { ErrorScreen } from '@/components/error-screen';
-import { SkeletonDetail } from '@/components/skeleton';
+import { SkeletonDetail, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Card } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel, useSegments, useTemplates } from '@/features/audience';
 import {
   describeStep,
@@ -126,7 +126,7 @@ export default function AutomationScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          <PullRefresh onRefresh={() => q.refetch()} />
         }>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row' }}>
@@ -136,7 +136,7 @@ export default function AutomationScreen() {
             accessibilityRole="button"
             accessibilityHint={tr('automations.rename')}
             onPress={() => setRenaming(true)}>
-            <Text variant="detailTitle" accessibilityRole="header">
+            <Text variant="detailTitle" sensitive accessibilityRole="header">
               {a.name}
             </Text>
           </Pressable>
@@ -190,7 +190,7 @@ export default function AutomationScreen() {
                     )}
                     <Text>{tr(`automations.step.${f.step.type}`)}</Text>
                     {!!detail && (
-                      <Text variant="caption" muted numberOfLines={3} style={{ fontFamily: fonts.mono }}>
+                      <Text variant="caption" sensitive muted numberOfLines={3} style={{ fontFamily: fonts.mono }}>
                         {detail}
                       </Text>
                     )}
@@ -237,7 +237,6 @@ export default function AutomationScreen() {
 }
 
 function Runs({ id }: { id: string }) {
-  const { t } = useTheme();
   const { t: tr } = useTranslation();
   const [filter, setFilter] = useState<RunFilter>('all');
   const q = useRuns(id, filter);
@@ -252,7 +251,9 @@ function Runs({ id }: { id: string }) {
         options={RUN_FILTERS.map((f) => ({ value: f, label: tr(`automations.runFilter.${f}`) }))}
       />
       {q.isPending ? (
-        <ActivityIndicator color={t.muted} style={{ marginTop: 8 }} />
+        <Group>
+          <SkeletonRows rows={3} h={46} />
+        </Group>
       ) : q.isError ? (
         <Text muted>{tr('automations.runsError')}</Text>
       ) : runs.length === 0 ? (

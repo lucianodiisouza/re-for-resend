@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RunStep } from '@/api/resend';
@@ -10,6 +10,7 @@ import { STEP_ICON } from '@/components/steps';
 import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { formatDuration, runColors, useAutomation, useRun } from '@/features/automations';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime, formatTime } from '@/lib/format';
@@ -54,19 +55,19 @@ export default function RunScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          <PullRefresh onRefresh={() => q.refetch()} />
         }>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row' }}>
             <Pill label={tr(`automations.runStatus.${r.status}`)} fg={c.fg} bg={c.bg} />
           </View>
-          <Text variant="detailTitle" accessibilityRole="header">
+          <Text variant="detailTitle" sensitive accessibilityRole="header">
             {automation.data?.name ?? tr('automations.run')}
           </Text>
           <Text variant="secondary" muted style={{ fontFamily: fonts.mono }}>
             {[formatDateTime(start), took != null && formatDuration(took)].filter(Boolean).join(' · ')}
           </Text>
-          <Text variant="caption" muted selectable style={{ fontFamily: fonts.mono }}>
+          <Text variant="caption" sensitive muted selectable style={{ fontFamily: fonts.mono }}>
             {r.id}
           </Text>
         </View>
@@ -109,14 +110,14 @@ function StepRow({ step, last }: { step: RunStep; last: boolean }) {
         </Text>
         {step.error != null && (
           <View style={[styles.box, { backgroundColor: t.warnBg }]}>
-            <Text selectable color={t.warn} style={styles.mono}>
+            <Text sensitive selectable color={t.warn} style={styles.mono}>
               {text(step.error)}
             </Text>
           </View>
         )}
         {step.output != null && (
           <View style={[styles.box, { backgroundColor: t.fill }]}>
-            <Text selectable style={styles.mono}>
+            <Text sensitive selectable style={styles.mono}>
               {text(step.output).slice(0, 4000)}
             </Text>
           </View>

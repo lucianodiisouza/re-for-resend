@@ -16,7 +16,7 @@ import { radius } from '@/theme/tokens';
 // Placeholders shaped like the content that is coming (reference: lt-Skeleton). One shared pulse
 // per block group; static when the system asks for reduced motion.
 
-function Pulse({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Pulse({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
   const o = useSharedValue(1);
   useEffect(() => {
@@ -54,12 +54,14 @@ const W: [number, number, number][] = [
   [60, 58, 16],
 ];
 
-// `flush` drops the side margin for screens whose scroll view already pads the content.
-export function SkeletonList({ rows = 8, flush }: { rows?: number; flush?: boolean }) {
+// `flush` drops the side margin for screens whose scroll view already pads the content. `still` skips
+// the pulse, for a list inside a bigger placeholder that already pulses.
+export function SkeletonList({ rows = 8, flush, still }: { rows?: number; flush?: boolean; still?: boolean }) {
   const { t } = useTheme();
   const list = W.slice(0, rows);
+  const Wrap = still ? View : Pulse;
   return (
-    <Pulse
+    <Wrap
       style={[styles.card, flush && { marginHorizontal: 0 }, { backgroundColor: t.surface, borderColor: t.border }]}>
       {list.map(([a, b, c], n) => (
         <View
@@ -76,7 +78,53 @@ export function SkeletonList({ rows = 8, flush }: { rows?: number; flush?: boole
           <Bone w={`${c}%`} h={10} />
         </View>
       ))}
+    </Wrap>
+  );
+}
+
+// Rows as tall as list.tsx `Row` (or `h`), for a card the caller already draws: label, then a short
+// meta on the right; `dot` adds a leading swatch.
+export function SkeletonRows({ rows = 1, h = 48, dot }: { rows?: number; h?: number; dot?: boolean }) {
+  const { t } = useTheme();
+  return (
+    <Pulse>
+      {W.slice(0, rows).map(([a, , c], n) => (
+        <View
+          key={n}
+          style={[
+            styles.line,
+            { minHeight: h },
+            n < rows - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+          ]}>
+          {dot && <Bone w={12} h={12} r={6} />}
+          <View style={{ flex: 1 }}>
+            <Bone w={`${a}%`} />
+          </View>
+          <Bone w={`${c}%`} h={10} />
+        </View>
+      ))}
     </Pulse>
+  );
+}
+
+// A form field (section label over an input) while the values it will hold load. Goes inside a Pulse.
+export function SkeletonField({ h = 46 }: { h?: number }) {
+  const { t } = useTheme();
+  const tall = h > 46;
+  return (
+    <View style={{ gap: 6 }}>
+      <Bone w={72} h={10} style={{ marginVertical: 3 }} />
+      <View
+        style={[
+          styles.input,
+          { height: h, backgroundColor: t.surface, borderColor: t.border },
+          tall && { justifyContent: 'flex-start', paddingTop: 16 },
+        ]}>
+        <Bone w="55%" />
+        {tall && <Bone w="80%" />}
+        {tall && <Bone w="65%" />}
+      </View>
+    </View>
   );
 }
 
@@ -111,4 +159,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 14 },
   detail: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
   block: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 12 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  input: { borderWidth: 1, borderRadius: radius.input, paddingHorizontal: 14, justifyContent: 'center', gap: 10 },
 });

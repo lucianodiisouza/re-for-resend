@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Webhook } from '@/api/resend';
@@ -9,6 +9,7 @@ import { AddButton, TopBar } from '@/components/list';
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
+import { PullRefresh } from '@/components/pull-refresh';
 import { parseApiDate } from '@/features/emails';
 import { useDeleteWebhook, useRotateSecret } from '@/features/actions';
 import { useToggleWebhook, useWebhooks } from '@/features/ops';
@@ -34,7 +35,7 @@ export default function Webhooks() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={hooks.isRefetching} onRefresh={() => void hooks.refetch()} />
+          <PullRefresh onRefresh={() => hooks.refetch()} />
         }>
         <Text variant="screenTitle" accessibilityRole="header">
           {tr('webhooks.title')}
@@ -132,10 +133,10 @@ function HookCard({ item }: { item: Webhook }) {
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
       <View style={styles.head}>
         <View style={{ flex: 1, gap: 6 }}>
-          <Text variant="bodyMedium" numberOfLines={2}>
+          <Text variant="bodyMedium" sensitive numberOfLines={2}>
             {host(item.endpoint)}
           </Text>
-          <Text variant="caption" muted selectable style={{ fontFamily: fonts.mono }}>
+          <Text variant="caption" sensitive muted selectable style={{ fontFamily: fonts.mono }}>
             {item.endpoint}
           </Text>
         </View>

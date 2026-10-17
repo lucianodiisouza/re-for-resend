@@ -18,6 +18,7 @@ import { APP_ICONS, useAppIcon } from '@/lib/app-icon';
 import { FEEDBACK_URL } from '@/lib/config';
 import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
+import { setPrivacy, usePrivacy } from '@/lib/privacy';
 import { useTheme, type ThemePref } from '@/theme/theme';
 import { analyticsStore, setAnalyticsEnabled, track } from '@/lib/analytics';
 
@@ -79,10 +80,11 @@ export default function Settings() {
         </Group>
 
         <Group title={tr('settings.privacy')}>
+          <PrivacyRow />
           <AnalyticsRow />
         </Group>
         <Text variant="secondary" muted style={styles.note}>
-          {tr('settings.analyticsSub')}
+          {`${tr('settings.privacySub')}\n${tr('settings.analyticsSub')}`}
         </Text>
 
         <Group title={tr('settings.account')}>
@@ -158,6 +160,28 @@ function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: 
 }
 
 // Product analytics (PostHog and Google Analytics), never with email data. Off stops both at once.
+// Blurs addresses, names, subjects and domains for screenshots (lib/privacy). Also on the eye in the Visão geral.
+function PrivacyRow() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const on = usePrivacy();
+  return (
+    <Row
+      label={tr('privacy.toggle')}
+      right={
+        <Switch
+          accessibilityLabel={tr('privacy.toggle')}
+          value={on}
+          onValueChange={setPrivacy}
+          trackColor={{ true: t.priBg, false: t.fill }}
+          thumbColor={on ? t.priFg : t.surface}
+          ios_backgroundColor={t.fill}
+        />
+      }
+    />
+  );
+}
+
 function AnalyticsRow() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();

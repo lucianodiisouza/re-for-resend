@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BroadcastSummary } from '@/api/resend';
 import { Chips, ListState, Pill, Title, cardRow, divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import {
   broadcastColors,
   broadcastGroup,
@@ -62,11 +63,7 @@ export default function Broadcasts() {
         keyExtractor={(b) => b.id}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
-          />
+          <PullRefresh onRefresh={() => list.refetch()} />
         }
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
@@ -128,11 +125,11 @@ function Row({
             {broadcastWhen(item)}
           </Text>
         </View>
-        <Text variant="bodyMedium" numberOfLines={1}>
+        <Text variant="bodyMedium" sensitive numberOfLines={1}>
           {item.name || tr('broadcasts.untitled')}
         </Text>
         {!!segment && (
-          <Text variant="secondary" muted numberOfLines={1}>
+          <Text variant="secondary" sensitive muted numberOfLines={1}>
             {segment}
           </Text>
         )}

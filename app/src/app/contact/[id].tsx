@@ -1,20 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { ErrorScreen } from '@/components/error-screen';
-import { SkeletonDetail } from '@/components/skeleton';
+import { Bone, Pulse, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useDeleteContact } from '@/features/actions';
 import { contactName, useContact, useContactSegments, useContactTopics, useSetUnsubscribed } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
+import { radius } from '@/theme/tokens';
 import { guard } from '@/lib/biometric';
 
 export default function ContactScreen() {
@@ -41,7 +43,7 @@ export default function ContactScreen() {
             onRetry={() => q.refetch()}
           />
         ) : (
-          <SkeletonDetail />
+          <ContactSkeleton />
         )}
       </View>
     );
@@ -87,24 +89,16 @@ export default function ContactScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={q.isRefetching}
-            onRefresh={() => {
-              q.refetch();
-              segments.refetch();
-              topics.refetch();
-            }}
-          />
+          <PullRefresh onRefresh={() => Promise.all([q.refetch(), segments.refetch(), topics.refetch()])} />
         }>
         <View style={styles.head}>
           <Avatar name={name || c.email} seed={c.email} size={56} />
           <View style={{ flex: 1, gap: 4, alignItems: 'flex-start' }}>
-            <Text variant="detailTitle" accessibilityRole="header" numberOfLines={2}>
+            <Text variant="detailTitle" sensitive accessibilityRole="header" numberOfLines={2}>
               {name || c.email}
             </Text>
             {!!name && (
-              <Text variant="secondary" muted selectable>
+              <Text variant="secondary" sensitive muted selectable>
                 {c.email}
               </Text>
             )}
@@ -118,17 +112,19 @@ export default function ContactScreen() {
 
         <Group title={tr('contacts.segments')}>
           {segments.isPending ? (
-            <ActivityIndicator color={t.muted} style={{ paddingVertical: 14 }} />
+            <SkeletonRows />
           ) : !segments.data?.length ? (
             <Row label={tr('contacts.noSegments')} last />
           ) : (
-            segments.data.map((s, n) => <Row key={s.id} label={s.name} last={n === segments.data.length - 1} />)
+            segments.data.map((s, n) => (
+              <Row key={s.id} label={s.name} sensitive="label" last={n === segments.data.length - 1} />
+            ))
           )}
         </Group>
 
         <Group title={tr('contacts.topics')}>
           {topics.isPending ? (
-            <ActivityIndicator color={t.muted} style={{ paddingVertical: 14 }} />
+            <SkeletonRows />
           ) : !topics.data?.length ? (
             <Row label={tr('contacts.noTopics')} last />
           ) : (
@@ -136,6 +132,7 @@ export default function ContactScreen() {
               <Row
                 key={p.id}
                 label={p.name}
+                sensitive="label"
                 meta={p.subscription === 'opt_in' ? tr('contacts.optIn') : tr('contacts.optOut')}
                 metaColor={p.subscription === 'opt_in' ? t.ok : t.muted}
                 last={n === topics.data.length - 1}
@@ -146,7 +143,7 @@ export default function ContactScreen() {
 
         <Group title={tr('contacts.properties')}>
           {props.map(([k, p]) => (
-            <Row key={k} label={k} meta={String(p.value)} mono={p.type === 'number'} />
+            <Row key={k} label={k} meta={String(p.value)} mono={p.type === 'number'} sensitive="meta" />
           ))}
           <Row label={tr('contacts.created')} meta={formatDay(parseApiDate(c.created_at))} mono last />
         </Group>
@@ -169,6 +166,31 @@ export default function ContactScreen() {
           <Text color={t.warn}>{tr('contacts.delete')}</Text>
         </Pressable>
       </ScrollView>
+    </View>
+  );
+}
+
+// Same layout as the loaded contact: avatar and name, the three sections with their titles, the buttons.
+function ContactSkeleton() {
+  const { t: tr } = useTranslation();
+  return (
+    <View style={styles.body}>
+      <Pulse style={styles.head}>
+        <Bone w={56} h={56} r={28} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Bone w="70%" h={24} />
+          <Bone w={84} h={22} r={radius.chip} />
+        </View>
+      </Pulse>
+      {(['segments', 'topics', 'properties'] as const).map((k) => (
+        <Group key={k} title={tr(`contacts.${k}`)}>
+          <SkeletonRows />
+        </Group>
+      ))}
+      <Pulse style={{ flexDirection: 'row', gap: 10 }}>
+        <Bone w="auto" h={52} r={radius.button} style={{ flex: 1 }} />
+        <Bone w="auto" h={52} r={radius.button} style={{ flex: 1 }} />
+      </Pulse>
     </View>
   );
 }

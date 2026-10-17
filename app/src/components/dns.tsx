@@ -51,7 +51,7 @@ export function RecordRow({ r }: { r: DnsRecord }) {
         {r.type}
       </Text>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text variant="data" numberOfLines={1}>
+        <Text variant="data" numberOfLines={1} sensitive>
           {r.name}
           {r.type === 'TXT' && r.record !== 'DKIM' ? ` (${r.record})` : ''}
         </Text>
@@ -95,7 +95,7 @@ export function RecordCard({ r, last }: { r: DnsRecord; last?: boolean }) {
           <Text variant="caption" muted>
             {tr('domains.name')}
           </Text>
-          <Text variant="data" selectable>
+          <Text variant="data" selectable sensitive>
             {r.name}
           </Text>
         </View>
@@ -110,7 +110,7 @@ export function RecordCard({ r, last }: { r: DnsRecord; last?: boolean }) {
           <Text variant="caption" muted>
             {tr('domains.value')}
           </Text>
-          <Text variant="data" muted numberOfLines={3} selectable>
+          <Text variant="data" muted numberOfLines={3} selectable sensitive>
             {r.value}
           </Text>
         </View>

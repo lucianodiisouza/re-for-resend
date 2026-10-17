@@ -2,9 +2,10 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Copy, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Bone, Pulse } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { useEmail } from '@/features/emails';
@@ -51,16 +52,37 @@ export default function EmailJson() {
       </View>
       {q.data ? (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
-          <Text selectable style={{ fontFamily: fonts.mono, fontSize: 12, lineHeight: 18 }}>
+          <Text sensitive selectable style={{ fontFamily: fonts.mono, fontSize: 12, lineHeight: 18 }}>
             {json}
           </Text>
         </ScrollView>
       ) : (
-        <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+        <Pulse style={{ padding: 16 }}>
+          {LINES.map(([indent, w], n) => (
+            <Bone key={n} w={`${w}%`} h={10} style={{ marginVertical: 4, marginLeft: indent * 14 }} />
+          ))}
+        </Pulse>
       )}
     </View>
   );
 }
+
+// Indent level and width of each placeholder line, read as a pretty-printed object (18px lines, as the JSON).
+const LINES: [number, number][] = [
+  [0, 4],
+  [1, 52],
+  [1, 38],
+  [1, 60],
+  [1, 44],
+  [1, 30],
+  [2, 48],
+  [2, 36],
+  [1, 8],
+  [1, 56],
+  [1, 42],
+  [1, 34],
+  [0, 4],
+];
 
 const styles = StyleSheet.create({
   bar: {

@@ -74,7 +74,7 @@ export default function Language() {
         <Text variant="caption" muted>
           {tr('language.note')}{' '}
           <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-            {`${formatNumber(12480)} · ${formatPercent(0.986)}`}
+            {`${formatNumber(12480, lang)} · ${formatPercent(0.986, { locale: lang })}`}
           </Text>
         </Text>
       </ScrollView>

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth';
 import { Chips } from '@/components/controls';
@@ -9,13 +9,20 @@ import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { scheduleAt, textToHtml, useSendEmail, useSenderDomains, type When } from '@/features/create';
-import { formatDateTime } from '@/lib/format';
+import { useLocalDraft } from '@/features/local-drafts';
+import { formatAgo, formatDateTime } from '@/lib/format';
 import { prefs } from '@/lib/storage';
+import { useTheme } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 
 const FROM_KEY = 'compose.from';
 const WHEN: When[] = ['now', 'hour', 'tomorrow', 'monday'];
 
+type Draft = { fromName: string; to: string; replyTo: string; subject: string; body: string };
+const isEmpty = (d: Draft) => !d.to.trim() && !d.replyTo.trim() && !d.subject.trim() && !d.body.trim();
+
 export default function Compose() {
+  const { t } = useTheme();
   const { t: tr } = useTranslation();
   const params = useLocalSearchParams<{ to?: string; subject?: string }>();
   const { limited } = useAuth();
@@ -25,11 +32,15 @@ export default function Compose() {
   const last = prefs.get(FROM_KEY) ?? '';
   const [local, setLocal] = useState(last.split('@')[0] ?? '');
   const [pickedDomain, setDomain] = useState<string | undefined>(last.split('@')[1]);
-  const [fromName, setFromName] = useState('');
-  const [to, setTo] = useState(params.to ?? '');
-  const [replyTo, setReplyTo] = useState('');
-  const [subject, setSubject] = useState(params.subject ?? '');
-  const [body, setBody] = useState('');
+  // Opened for someone specific (a contact, a reply), the form starts from that instead of the draft.
+  const draft = useLocalDraft<Draft>(
+    'email',
+    { fromName: '', to: params.to ?? '', replyTo: '', subject: params.subject ?? '', body: '' },
+    isEmpty,
+    !!(params.to || params.subject),
+  );
+  const { fromName, to, replyTo, subject, body } = draft.value;
+  const field = (k: keyof Draft) => (v: string) => draft.set((d) => ({ ...d, [k]: v }));
   const [when, setWhen] = useState<When>('now');
 
   // Without full access the domain list is forbidden, so the sender is typed whole.
@@ -58,11 +69,12 @@ export default function Compose() {
       },
       {
         onSuccess: (r) => {
+          draft.clear();
           prefs.set(FROM_KEY, address);
           // Reading the email back needs full access; with sending only, the id is all there is.
           if (limited) {
             router.back();
-            toast(tr('limited.sent'), { mono: r.id });
+            toast(tr('limited.sent'), { mono: r.id, sensitive: true });
           } else router.replace({ pathname: '/email/[id]', params: { id: r.id } });
         },
         onError: (e) => Alert.alert(tr('compose.error'), e.message),
@@ -77,6 +89,18 @@ export default function Compose() {
       canAct={!!ready}
       busy={send.isPending}
       onAction={submit}>
+      {draft.restoredAt != null && (
+        <View style={styles.restored}>
+          <Text variant="secondary" muted style={{ flex: 1 }}>
+            {tr('compose.restored', { when: formatAgo(draft.restoredAt) })}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={draft.reset} hitSlop={8} style={styles.clear}>
+            <Text variant="secondary" color={t.text} style={{ fontFamily: fonts.medium }}>
+              {tr('compose.clearDraft')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
       {freeFrom ? (
         <Field
           label={tr('compose.from')}
@@ -105,7 +129,7 @@ export default function Compose() {
             <Chips
               value={domain ?? ''}
               onChange={setDomain}
-              options={domains.list.map((d) => ({ value: d.name, label: `@${d.name}` }))}
+              options={domains.list.map((d) => ({ value: d.name, label: `@${d.name}`, sensitive: true }))}
             />
           )}
         </View>
@@ -113,13 +137,13 @@ export default function Compose() {
       <Field
         label={tr('compose.fromName')}
         value={fromName}
-        onChangeText={setFromName}
+        onChangeText={field('fromName')}
         placeholder={tr('compose.fromNamePlaceholder')}
       />
       <Field
         label={tr('compose.to')}
         value={to}
-        onChangeText={setTo}
+        onChangeText={field('to')}
         placeholder="ana@empresa.com, joao@empresa.com"
         autoCapitalize="none"
         autoCorrect={false}
@@ -130,15 +154,15 @@ export default function Compose() {
       <Field
         label={tr('compose.replyTo')}
         value={replyTo}
-        onChangeText={setReplyTo}
+        onChangeText={field('replyTo')}
         placeholder={tr('compose.optional')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
         error={badReply ? tr('compose.invalidEmail', { email: badReply }) : null}
       />
-      <Field label={tr('compose.subject')} value={subject} onChangeText={setSubject} />
-      <Field label={tr('compose.message')} value={body} onChangeText={setBody} multiline />
+      <Field label={tr('compose.subject')} value={subject} onChangeText={field('subject')} />
+      <Field label={tr('compose.message')} value={body} onChangeText={field('body')} multiline />
       <View style={{ gap: 8 }}>
         <Text variant="section">{tr('compose.when')}</Text>
         <Chips
@@ -155,3 +179,8 @@ export default function Compose() {
     </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  restored: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: -8 },
+  clear: { minHeight: 44, justifyContent: 'center' },
+});

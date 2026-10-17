@@ -125,7 +125,7 @@ export function Choice<T extends string>({
   hint,
 }: {
   label: string;
-  options: readonly { value: T; label: string; meta?: string }[];
+  options: readonly { value: T; label: string; meta?: string; sensitive?: boolean }[]; // sensitive: blur the label
   value: T | undefined;
   onChange: (v: T) => void;
   hint?: string;
@@ -150,7 +150,7 @@ export function Choice<T extends string>({
               <View style={[styles.radio, { borderColor: on ? t.text : t.border }]}>
                 {on && <View style={[styles.radioDot, { backgroundColor: t.text }]} />}
               </View>
-              <Text style={{ flex: 1 }} numberOfLines={1}>
+              <Text style={{ flex: 1 }} numberOfLines={1} sensitive={o.sensitive}>
                 {o.label}
               </Text>
               {!!o.meta && (

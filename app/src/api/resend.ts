@@ -2,7 +2,18 @@ import { api } from './client';
 
 // Typed slices of the Resend API that the app uses. Field names follow the API as-is.
 
-export type MetricName = 'sent' | 'delivered' | 'bounced' | 'unique_opened';
+export type MetricName =
+  | 'sent'
+  | 'delivered'
+  | 'delivery_delayed'
+  | 'failed'
+  | 'suppressed'
+  | 'bounced'
+  | 'bounced_transient'
+  | 'bounced_permanent'
+  | 'unique_opened'
+  | 'unique_clicked'
+  | 'complained';
 
 export type MetricsResponse = {
   object: 'metrics';
@@ -10,7 +21,8 @@ export type MetricsResponse = {
   end_date: string;
   granularity: 'hourly' | 'daily' | 'weekly' | 'monthly';
   totals: Partial<Record<MetricName, number>>;
-  data?: ({ period: string } & Partial<Record<MetricName, number>>)[];
+  // `period` with the period dimension, `domain_id`/`domain_name` with the domain dimension.
+  data?: ({ period: string; domain_id?: string; domain_name?: string } & Partial<Record<MetricName, number>>)[];
 };
 
 export function getMetrics(q: {
@@ -19,15 +31,17 @@ export function getMetrics(q: {
   granularity?: 'hourly' | 'daily';
   metrics: MetricName[];
   byPeriod?: boolean;
+  byDomain?: boolean;
   timezone?: string;
 }) {
+  const dimensions = [q.byPeriod && 'period', q.byDomain && 'domain'].filter(Boolean) as string[];
   return api<MetricsResponse>('/emails/metrics', {
     query: {
       start_date: q.start_date,
       end_date: q.end_date,
       granularity: q.granularity,
       metrics: q.metrics,
-      dimensions: q.byPeriod ? ['period'] : undefined,
+      dimensions: dimensions.length ? dimensions : undefined,
       timezone: q.timezone,
     },
   });
@@ -70,6 +84,26 @@ export function getDomain(id: string) {
 
 export function verifyDomain(id: string) {
   return api<{ id: string }>(`/domains/${encodeURIComponent(id)}/verify`, { method: 'POST' });
+}
+
+// GET /usage: plan limits and what was used. `limit` is null where the plan has no cap (the daily email
+// quota on a paid plan, segments on a paid contacts plan, broadcasts always).
+export type Quota = { used: number; limit: number | null };
+export type EmailQuota = Quota & { sent: number; received: number; resets_at: string };
+export type Usage = {
+  object: 'usage';
+  emails: { daily: EmailQuota; monthly: EmailQuota };
+  contacts: Quota;
+  segments: Quota;
+  broadcasts: Quota;
+  ai_credits: Quota & { next_increase_at: string | null };
+  automation_runs: Quota & { resets_at: string };
+  domains: Quota;
+  rate_limit: { limit: number; duration: string };
+};
+
+export function getUsage() {
+  return api<Usage>('/usage');
 }
 
 export function listDomains() {

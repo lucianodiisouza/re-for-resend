@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Clock, ShieldAlert, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { Prompt } from '@/components/prompt';
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useRenameApiKey } from '@/features/actions';
 import { parseApiDate } from '@/features/emails';
 import { idleDays, useApiKeys, useRevokeApiKey } from '@/features/ops';
@@ -67,14 +68,14 @@ export default function ApiKeys() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={keys.isRefetching} onRefresh={() => void keys.refetch()} />
+          <PullRefresh onRefresh={() => keys.refetch()} />
         }>
         <View style={{ gap: 4 }}>
           <Text variant="screenTitle" accessibilityRole="header">
             {tr('keys.title')}
           </Text>
           {keys.data && (
-            <Text variant="secondary" muted>
+            <Text variant="secondary" sensitive muted>
               {tr('keys.count', { count: list.length, team: team.name })}
             </Text>
           )}
@@ -182,7 +183,7 @@ function KeyRow({
           !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
         ]}>
         <View style={styles.line}>
-          <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+          <Text variant="bodyMedium" sensitive numberOfLines={1} style={{ flex: 1 }}>
             {item.name}
           </Text>
           <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>

@@ -1,10 +1,11 @@
-import '@/i18n';
+// First import: i18n initializes before any screen module runs.
+import { LangScreen } from '@/i18n';
 
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
 import { GeistMono_400Regular, GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -62,11 +63,15 @@ function Root() {
   const { t, scheme } = useTheme();
   const { status, limited } = useAuth();
   const [splash, setSplash] = useState(true);
+  const segments = useSegments();
+  const inTabs = segments[0] === '(tabs)';
 
-  // First sign-in on this install: onboarding, once the splash has handed over.
+  // First sign-in on this install: onboarding, once the splash has handed over and the tabs are on screen.
+  // Right after signing in, the protected stack is still swapping the login screen for the tabs, and a
+  // push made in that same render is lost, so it waits for the tabs.
   useEffect(() => {
-    if (status === 'signedIn' && !limited && !splash && !onboardingDone()) router.push('/onboarding');
-  }, [status, limited, splash]);
+    if (status === 'signedIn' && !limited && !splash && inTabs && !onboardingDone()) router.push('/onboarding');
+  }, [status, limited, splash, inTabs]);
 
   // Signed out of every team: the widgets go back to "open re:".
   useEffect(() => {
@@ -78,7 +83,9 @@ function Root() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {status !== 'loading' && <AnalyticsBridge />}
       {status !== 'loading' && (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}
+          screenLayout={({ children }) => <LangScreen>{children}</LangScreen>}>
           <Stack.Protected guard={status === 'signedIn' && !limited}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="email/[id]" />
@@ -106,6 +113,8 @@ function Root() {
             <Stack.Screen name="new/domain" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
+            <Stack.Screen name="activity" />
+            <Stack.Screen name="bounces" />
             <Stack.Screen name="alerts" />
             <Stack.Screen
               name="teams"
@@ -116,6 +125,7 @@ function Root() {
             <Stack.Screen name="licenses" />
             <Stack.Screen name="whats-new" />
             <Stack.Screen name="app-icon" />
+            <Stack.Screen name="widgets" />
             <Stack.Screen name="inboxes" />
             <Stack.Screen name="new/inbox" options={{ presentation: 'modal' }} />
             <Stack.Screen name="relay" />

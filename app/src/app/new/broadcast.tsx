@@ -151,7 +151,7 @@ export default function NewBroadcast() {
           onChange={setSegment}
           options={(segments.data ?? []).map((s) => {
             const n = counts.data?.by[s.id];
-            return { value: s.id, label: s.name, meta: n != null ? formatNumber(n) : undefined };
+            return { value: s.id, label: s.name, sensitive: true, meta: n != null ? formatNumber(n) : undefined };
           })}
         />
       )}
@@ -162,7 +162,7 @@ export default function NewBroadcast() {
           onChange={setTopic}
           options={[
             { value: NONE, label: tr('newBroadcast.noTopic') },
-            ...topics.data.map((p) => ({ value: p.id, label: p.name })),
+            ...topics.data.map((p) => ({ value: p.id, label: p.name, sensitive: true })),
           ]}
         />
       )}

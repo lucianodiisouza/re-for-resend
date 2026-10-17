@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { getMetrics, listDomains, type MetricsResponse } from '@/api/resend';
+import { getMetrics, listDomains, type MetricName, type MetricsResponse } from '@/api/resend';
 
 export type Period = '24h' | '7d' | '30d';
 
@@ -24,19 +24,31 @@ function windowFor(period: Period, now: number) {
   return { start_date: localDate(now - (2 * days - 1) * DAY), granularity: 'daily' as const, buckets: days };
 }
 
-type Totals = { sent: number; delivered: number; bounced: number; opened: number };
+const METRICS: MetricName[] = [
+  'sent',
+  'delivered',
+  'delivery_delayed',
+  'failed',
+  'suppressed',
+  'bounced',
+  'bounced_permanent',
+  'bounced_transient',
+  'unique_opened',
+  'unique_clicked',
+  'complained',
+];
 
-function sum(rows: NonNullable<MetricsResponse['data']>): Totals {
-  return rows.reduce<Totals>(
-    (t, r) => ({
-      sent: t.sent + (r.sent ?? 0),
-      delivered: t.delivered + (r.delivered ?? 0),
-      bounced: t.bounced + (r.bounced ?? 0),
-      opened: t.opened + (r.unique_opened ?? 0),
-    }),
-    { sent: 0, delivered: 0, bounced: 0, opened: 0 },
-  );
+type Totals = Record<MetricName, number>;
+type Row = NonNullable<MetricsResponse['data']>[number];
+
+function sum(rows: Row[]): Totals {
+  const t = Object.fromEntries(METRICS.map((m) => [m, 0])) as Totals;
+  for (const r of rows) for (const m of METRICS) t[m] += r[m] ?? 0;
+  return t;
 }
+
+// One bar of the chart: its own numbers, so a tap on it can show that day or hour.
+export type Bucket = { period: string; sent: number; delivered: number; bounced: number; opened: number };
 
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
@@ -49,6 +61,7 @@ export function useOverview(period: Period) {
   const domains = useDomains();
   // Opens are only counted on domains with open tracking on. Without any, 0% would be misleading.
   const tracksOpens = domains.data?.some((d) => d.open_tracking) ?? true;
+  const tracksClicks = domains.data?.some((d) => d.click_tracking) ?? true;
   const q = useQuery({
     queryKey: ['overview', period],
     staleTime: 5 * 60_000,
@@ -57,7 +70,7 @@ export function useOverview(period: Period) {
       const res = await getMetrics({
         start_date: w.start_date,
         granularity: w.granularity,
-        metrics: ['sent', 'delivered', 'bounced', 'unique_opened'],
+        metrics: METRICS,
         byPeriod: true,
         timezone: tz,
       });
@@ -70,21 +83,77 @@ export function useOverview(period: Period) {
         sent: now.sent,
         sentDelta: before.sent > 0 ? (now.sent - before.sent) / before.sent : null,
         deliveryRate: ratio(now.delivered, now.sent),
-        openRate: ratio(now.opened, now.delivered),
+        openRate: ratio(now.unique_opened, now.delivered),
+        clickRate: ratio(now.unique_clicked, now.delivered),
         bounceRate: ratio(now.bounced, now.sent),
+        complaintRate: ratio(now.complained, now.delivered),
         bounced: now.bounced,
+        hardBounced: now.bounced_permanent,
+        softBounced: now.bounced_transient,
+        complained: now.complained,
+        failed: now.failed,
+        suppressed: now.suppressed,
+        delayed: now.delivery_delayed,
+        granularity: w.granularity,
+        buckets: current.map<Bucket>((r) => ({
+          period: r.period,
+          sent: r.sent ?? 0,
+          delivered: r.delivered ?? 0,
+          bounced: r.bounced ?? 0,
+          opened: r.unique_opened ?? 0,
+        })),
         bars: current.map((r) => r.sent ?? 0),
         // Bounce rate per bucket, for the widget sparkline.
         bounceBars: current.map((r) => ratio(r.bounced ?? 0, r.sent ?? 0) ?? 0),
       };
     },
   });
-  return { ...q, data: q.data && { ...q.data, openRate: tracksOpens ? q.data.openRate : null } };
+  return {
+    ...q,
+    data: q.data && {
+      ...q.data,
+      openRate: tracksOpens ? q.data.openRate : null,
+      clickRate: tracksClicks ? q.data.clickRate : null,
+    },
+  };
+}
+
+// Sent per sending domain over the period, largest first. A separate request (the domain dimension),
+// so the chart does not wait on it.
+export function useDomainBreakdown(period: Period) {
+  return useQuery({
+    queryKey: ['overview-domains', period],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const w = windowFor(period, Date.now());
+      // The window above is twice the period (for the delta); here only the period itself.
+      const start =
+        period === '24h'
+          ? new Date(Date.now() - DAY).toISOString()
+          : localDate(Date.now() - ((period === '7d' ? 7 : 30) - 1) * DAY);
+      const res = await getMetrics({
+        start_date: start,
+        granularity: w.granularity,
+        metrics: ['sent', 'bounced'],
+        byDomain: true,
+        timezone: tz,
+      });
+      return (res.data ?? [])
+        .map((r) => ({
+          id: r.domain_id ?? r.domain_name ?? '',
+          name: r.domain_name ?? r.domain_id ?? '—',
+          sent: r.sent ?? 0,
+          bounced: r.bounced ?? 0,
+        }))
+        .filter((r) => r.sent > 0)
+        .sort((a, b) => b.sent - a.sent);
+    },
+  });
 }
 
 export type AttentionItem =
   | { kind: 'bounces'; count: number }
-  | { kind: 'domain'; name: string; status: string };
+  | { kind: 'domain'; id: string; name: string; status: string };
 
 // "Needs attention": bounces in the last hour and domains that are not verified.
 export function useAttention() {
@@ -99,7 +168,7 @@ export function useAttention() {
   const count = bounces.data?.totals.bounced ?? 0;
   if (count > 0) items.push({ kind: 'bounces', count });
   for (const d of domains.data ?? []) {
-    if (d.status !== 'verified') items.push({ kind: 'domain', name: d.name, status: d.status });
+    if (d.status !== 'verified') items.push({ kind: 'domain', id: d.id, name: d.name, status: d.status });
   }
   return {
     data: ready ? items : undefined,

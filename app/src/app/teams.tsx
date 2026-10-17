@@ -119,13 +119,13 @@ export default function Teams() {
                 pressed && { opacity: 0.6 },
               ]}>
               <View style={[styles.avatar, { backgroundColor: on ? t.priBg : t.fill }]}>
-                <Text style={{ fontFamily: fonts.bold }} color={on ? t.priFg : t.text}>
+                <Text sensitive style={{ fontFamily: fonts.bold }} color={on ? t.priFg : t.text}>
                   {label.charAt(0).toUpperCase()}
                 </Text>
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1}>{label}</Text>
-                <Text variant="caption" muted numberOfLines={1} style={{ fontFamily: fonts.mono }}>
+                <Text sensitive numberOfLines={1}>{label}</Text>
+                <Text variant="caption" sensitive muted numberOfLines={1} style={{ fontFamily: fonts.mono }}>
                   {id}
                 </Text>
               </View>

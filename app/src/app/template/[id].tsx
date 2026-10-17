@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Pill } from '@/components/controls';
@@ -10,6 +10,7 @@ import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Segmented } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useDeleteTemplate, useDuplicateTemplate, usePublishTemplate } from '@/features/actions';
 import { editedLabel, useTemplate } from '@/features/audience';
 import { guard } from '@/lib/biometric';
@@ -87,7 +88,7 @@ export default function TemplateScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          <PullRefresh onRefresh={() => q.refetch()} />
         }>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -100,10 +101,10 @@ export default function TemplateScreen() {
               <Pill label={tr('templates.unpublished')} fg={t.warn} bg={t.warnBg} />
             )}
           </View>
-          <Text variant="detailTitle" accessibilityRole="header">
+          <Text variant="detailTitle" sensitive accessibilityRole="header">
             {x.name}
           </Text>
-          <Text variant="secondary" muted>
+          <Text variant="secondary" sensitive muted>
             {[x.alias, editedLabel(tr, x.updated_at)].filter(Boolean).join(' · ')}
           </Text>
         </View>
@@ -111,7 +112,13 @@ export default function TemplateScreen() {
         {info.length > 0 && (
           <Group>
             {info.map((i, n) => (
-              <Row key={i.label} label={i.label} meta={i.value ?? undefined} last={n === info.length - 1} />
+              <Row
+                key={i.label}
+                label={i.label}
+                meta={i.value ?? undefined}
+                sensitive="meta"
+                last={n === info.length - 1}
+              />
             ))}
           </Group>
         )}
@@ -144,7 +151,7 @@ export default function TemplateScreen() {
                     ]}>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ fontFamily: fonts.mono, fontSize: 13 }}>{`{{{${v.key}}}}`}</Text>
-                      <Text variant="caption" muted>
+                      <Text variant="caption" sensitive muted>
                         {v.fallback_value != null && v.fallback_value !== ''
                           ? tr('templates.fallback', { value: String(v.fallback_value) })
                           : tr('templates.noFallback')}
@@ -163,7 +170,7 @@ export default function TemplateScreen() {
           )
         ) : (
           <View style={[styles.code, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <Text selectable style={{ fontFamily: fonts.mono, fontSize: 11, lineHeight: 17 }}>
+            <Text sensitive selectable style={{ fontFamily: fonts.mono, fontSize: 11, lineHeight: 17 }}>
               {(x.html ?? '').slice(0, 20_000) || '—'}
             </Text>
           </View>

@@ -67,7 +67,7 @@ export function ErrorScreen({
       </View>
       {!!e && e.status > 0 && (
         <View style={[styles.code, { backgroundColor: t.surface, borderColor: t.border }]}>
-          <Text selectable variant="caption" muted style={{ fontFamily: fonts.mono }}>
+          <Text sensitive selectable variant="caption" muted style={{ fontFamily: fonts.mono }}>
             {[`${e.method} ${e.path}`, e.status, e.code].filter(Boolean).join(' · ')}
           </Text>
         </View>

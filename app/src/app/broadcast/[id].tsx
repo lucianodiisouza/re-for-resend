@@ -1,15 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chips, Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { ErrorScreen } from '@/components/error-screen';
-import { SkeletonDetail } from '@/components/skeleton';
+import { SkeletonDetail, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import {
   broadcastColors,
   broadcastGroup,
@@ -71,13 +72,14 @@ export default function BroadcastScreen() {
   const replyTo = Array.isArray(b.reply_to) ? b.reply_to.join(', ') : b.reply_to;
 
   const info = [
-    { label: tr('broadcasts.from'), value: b.from },
-    { label: tr('broadcasts.replyTo'), value: replyTo },
+    { label: tr('broadcasts.from'), value: b.from, sensitive: true },
+    { label: tr('broadcasts.replyTo'), value: replyTo, sensitive: true },
     {
       label: tr('broadcasts.segment'),
       value: segment ? [segment.name, total != null ? formatNumber(total) : null].filter(Boolean).join(' · ') : null,
+      sensitive: true,
     },
-    { label: tr('broadcasts.topic'), value: topic?.name },
+    { label: tr('broadcasts.topic'), value: topic?.name, sensitive: true },
     { label: tr('broadcasts.sentAt'), value: date(b.sent_at), mono: true },
     { label: tr('broadcasts.scheduledFor'), value: group === 'scheduled' ? date(b.scheduled_at) : null, mono: true },
     { label: tr('broadcasts.createdAt'), value: date(b.created_at), mono: true },
@@ -133,16 +135,16 @@ export default function BroadcastScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          <PullRefresh onRefresh={() => q.refetch()} />
         }>
         <View style={{ gap: 8, alignItems: 'flex-start' }}>
           <Pill label={tr(`broadcasts.status.${group}`)} fg={c.fg} bg={c.bg} caps />
-          <Text variant="detailTitle" accessibilityRole="header">
+          <Text variant="detailTitle" sensitive accessibilityRole="header">
             {b.name || tr('broadcasts.untitled')}
           </Text>
-          {!!b.subject && <Text muted>{b.subject}</Text>}
+          {!!b.subject && <Text sensitive muted>{b.subject}</Text>}
           {!!b.preview_text && (
-            <Text variant="secondary" muted numberOfLines={2}>
+            <Text variant="secondary" sensitive muted numberOfLines={2}>
               {b.preview_text}
             </Text>
           )}
@@ -150,7 +152,14 @@ export default function BroadcastScreen() {
 
         <Group>
           {info.map((i, n) => (
-            <Row key={i.label} label={i.label} meta={i.value ?? undefined} mono={i.mono} last={n === info.length - 1} />
+            <Row
+              key={i.label}
+              label={i.label}
+              meta={i.value ?? undefined}
+              mono={i.mono}
+              sensitive={i.sensitive && 'meta'}
+              last={n === info.length - 1}
+            />
           ))}
         </Group>
 
@@ -214,7 +223,7 @@ function Recipients({ id }: { id: string }) {
       />
       <View style={[styles.recCard, { backgroundColor: t.surface, borderColor: t.border }]}>
         {q.isPending ? (
-          <ActivityIndicator color={t.muted} style={{ paddingVertical: 16 }} />
+          <SkeletonRows rows={3} h={40} />
         ) : q.isError ? (
           <Text muted style={{ paddingVertical: 12 }}>
             {tr('broadcasts.recipientsError')}
@@ -234,7 +243,7 @@ function Recipients({ id }: { id: string }) {
                 styles.recRow,
                 n < rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
               ]}>
-              <Text style={{ flex: 1 }} numberOfLines={1}>
+              <Text sensitive style={{ flex: 1 }} numberOfLines={1}>
                 {r.email}
               </Text>
               {type === 'clicked' && r.count != null && (

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { KeyRound, Lock, Mail, Smartphone, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Group, Row, TopBar } from '@/components/list';
+import { Bone, Pulse } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { useAlerts } from '@/features/alerts';
 import { RELAY_URL } from '@/lib/config';
@@ -42,7 +43,9 @@ export default function Relay() {
 
         <View style={[styles.card, styles.status, { backgroundColor: t.surface, borderColor: t.border }]}>
           {alerts.isPending ? (
-            <ActivityIndicator color={t.muted} />
+            <Pulse>
+              <Bone w={10} h={10} r={5} />
+            </Pulse>
           ) : (
             <View style={[styles.dot, { backgroundColor: connected ? t.ok : state === 'off' ? t.neutral : t.warn }]} />
           )}

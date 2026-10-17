@@ -29,7 +29,7 @@ export default function Rendered() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
       <View style={[styles.bar, { borderColor: t.border }]}>
-        <Text variant="header" numberOfLines={1} style={{ flex: 1 }}>
+        <Text variant="header" numberOfLines={1} sensitive={!!data?.subject} style={{ flex: 1 }}>
           {data?.subject || tr('email.rendered')}
         </Text>
         <Pressable

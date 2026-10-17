@@ -87,7 +87,7 @@ export default function NewApiKey() {
           onChange={setDomain}
           options={[
             { value: ALL, label: tr('newKey.allDomains') },
-            ...domains.list.map((d) => ({ value: d.id, label: d.name })),
+            ...domains.list.map((d) => ({ value: d.id, label: d.name, sensitive: true })),
           ]}
         />
       )}
@@ -112,9 +112,11 @@ function Created({ token, name, perm, domain }: { token: string; name: string; p
   };
 
   const rows = [
-    { label: tr('newKey.name'), value: name, mono: true },
+    { label: tr('newKey.name'), value: name, mono: true, sensitive: true },
     { label: tr('newKey.permission'), value: perm === 'full_access' ? tr('newKey.full') : tr('newKey.send') },
-    ...(perm === 'sending_access' ? [{ label: tr('newKey.domain'), value: domain ?? tr('newKey.allDomains') }] : []),
+    ...(perm === 'sending_access'
+      ? [{ label: tr('newKey.domain'), value: domain ?? tr('newKey.allDomains'), sensitive: !!domain }]
+      : []),
   ];
 
   return (
@@ -131,7 +133,7 @@ function Created({ token, name, perm, domain }: { token: string; name: string; p
       }>
       <Text muted>{tr('newKey.copyNow')}</Text>
       <View style={[styles.token, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Text selectable style={{ fontFamily: fonts.mono, fontSize: 15, lineHeight: 22 }}>
+        <Text selectable sensitive style={{ fontFamily: fonts.mono, fontSize: 15, lineHeight: 22 }}>
           {token}
         </Text>
       </View>
@@ -156,7 +158,14 @@ function Created({ token, name, perm, domain }: { token: string; name: string; p
       </View>
       <Group>
         {rows.map((r, n) => (
-          <Row key={r.label} label={r.label} meta={r.value} mono={r.mono} last={n === rows.length - 1} />
+          <Row
+            key={r.label}
+            label={r.label}
+            meta={r.value}
+            mono={r.mono}
+            sensitive={r.sensitive && 'meta'}
+            last={n === rows.length - 1}
+          />
         ))}
       </Group>
       <Pressable

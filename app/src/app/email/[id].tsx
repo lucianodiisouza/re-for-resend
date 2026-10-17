@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Email } from '@/api/resend';
 import { ErrorScreen } from '@/components/error-screen';
-import { SkeletonDetail } from '@/components/skeleton';
+import { Bone, Pulse, SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Card } from '@/components/ui';
@@ -181,7 +181,7 @@ export default function EmailDetail() {
               {status}
             </Text>
           </View>
-          <Text variant="detailTitle" accessibilityRole="header" style={{ lineHeight: 29 }}>
+          <Text variant="detailTitle" sensitive accessibilityRole="header" style={{ lineHeight: 29 }}>
             {e.subject || '—'}
           </Text>
           <Pressable
@@ -191,7 +191,7 @@ export default function EmailDetail() {
             onPress={copyId}
             hitSlop={8}
             style={{ alignSelf: 'flex-start' }}>
-            <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+            <Text variant="caption" muted sensitive={!copied} style={{ fontFamily: fonts.mono }}>
               {copied ? tr('email.copied') : e.id}
             </Text>
           </Pressable>
@@ -210,7 +210,7 @@ export default function EmailDetail() {
                 <View style={styles.tags}>
                   {e.tags.map((tag) => (
                     <View key={tag.name} style={[styles.tag, { backgroundColor: t.fill }]}>
-                      <Text variant="caption" style={{ fontFamily: fonts.mono }}>
+                      <Text variant="caption" sensitive style={{ fontFamily: fonts.mono }}>
                         {tag.value ? `${tag.name}:${tag.value}` : tag.name}
                       </Text>
                     </View>
@@ -273,11 +273,20 @@ export default function EmailDetail() {
           <Text variant="section">{tr('email.preview')}</Text>
           <Card style={{ padding: 16, gap: 12 }}>
             {full ? (
-              <Text variant="secondary" muted={!preview} numberOfLines={6}>
+              <Text variant="secondary" muted={!preview} sensitive={!!preview} numberOfLines={6}>
                 {preview || tr('email.noContent')}
               </Text>
             ) : (
-              <ActivityIndicator color={t.muted} />
+              // The preview shows up to 6 lines (each 10px bone plus margins is a 17px line), and most
+              // emails have HTML, so the "Ver renderizado" button is held too.
+              <Pulse style={{ gap: 12 }}>
+                <View>
+                  {[92, 84, 88, 90, 86, 56].map((w) => (
+                    <Bone key={w} w={`${w}%`} h={10} style={{ marginVertical: 3.5 }} />
+                  ))}
+                </View>
+                <Bone w={128} h={36} r={10} style={{ alignSelf: 'flex-end' }} />
+              </Pulse>
             )}
             {!!e.html && (
               <Pressable
@@ -323,7 +332,7 @@ export default function EmailDetail() {
                     },
                   ]}>
                   <Paperclip size={16} color={t.muted} strokeWidth={2} />
-                  <Text style={{ flex: 1 }} numberOfLines={1}>
+                  <Text sensitive style={{ flex: 1 }} numberOfLines={1}>
                     {a.filename}
                   </Text>
                   <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
@@ -391,7 +400,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
         {label}
       </Text>
       {typeof children === 'string' ? (
-        <Text variant="secondary" style={{ fontSize: 14, flexShrink: 1, textAlign: 'right' }} selectable>
+        <Text variant="secondary" sensitive style={{ fontSize: 14, flexShrink: 1, textAlign: 'right' }} selectable>
           {children}
         </Text>
       ) : (

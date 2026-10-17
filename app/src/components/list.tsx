@@ -29,6 +29,7 @@ export function Row({
   last,
   onPress,
   right,
+  sensitive,
 }: {
   label: string;
   icon?: LucideIcon;
@@ -38,6 +39,8 @@ export function Row({
   last?: boolean;
   onPress?: () => void;
   right?: ReactNode;
+  // Blurred in privacy mode: the label, the meta, or both (true).
+  sensitive?: boolean | 'label' | 'meta';
 }) {
   const { t } = useTheme();
   return (
@@ -56,7 +59,7 @@ export function Row({
           <Icon size={16} color={t.text} strokeWidth={2} />
         </View>
       )}
-      <Text style={{ flex: 1 }} numberOfLines={1}>
+      <Text style={{ flex: 1 }} numberOfLines={1} sensitive={sensitive === true || sensitive === 'label'}>
         {label}
       </Text>
       {!!meta && (
@@ -64,6 +67,7 @@ export function Row({
           variant={mono ? 'caption' : 'secondary'}
           color={metaColor ?? t.muted}
           numberOfLines={1}
+          sensitive={sensitive === true || sensitive === 'meta'}
           style={mono && { fontFamily: fonts.mono }}>
           {meta}
         </Text>
@@ -84,7 +88,8 @@ export function TopBar({ children }: { children?: ReactNode }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={tr('common.back')}
-        onPress={() => router.back()}
+        // Opened by a deep link there is nothing under the screen: back goes to the Overview.
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         style={styles.back}>
         <ChevronLeft size={24} color={t.text} strokeWidth={2} />
       </Pressable>

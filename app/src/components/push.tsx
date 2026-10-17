@@ -19,18 +19,25 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Opens what the push was about: the thread, the email, the domain, the inbox, or the alerts screen.
+// Opens what the push was about: the thread, the email, the domain, the inbox, or the activity feed.
 function open(r: Notifications.NotificationResponse) {
   if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return; // buttons: push-actions.ts
   const data = r.notification.request.content.data as PushData;
   if (data.kind === 'action_result') return;
-  track('push_opened', { kind: data.kind ?? null, target: data.emailId ? 'email' : data.domainId ? 'domain' : null });
+  // Several bounces or complaints in one push land on Bounces agrupados instead of the last email.
+  const group = Array.isArray(data.emailIds) && data.emailIds.length > 1 ? data.emailIds : null;
+  track('push_opened', {
+    kind: data.kind ?? null,
+    target: group ? 'bounces' : data.emailId ? 'email' : data.domainId ? 'domain' : null,
+  });
+  if (data.kind === 'received' && !(data.inboxId && data.threadId)) return router.push('/inbox');
+  // Activity goes under the target, so back from a push lands on the feed (lt-PushLanding).
+  router.push('/activity');
   if (data.kind === 'received' && data.inboxId && data.threadId)
     return router.push({ pathname: '/thread/[id]', params: { id: data.threadId, inbox: data.inboxId } });
+  if (group) return router.push({ pathname: '/bounces', params: { ids: group.join(',') } });
   if (data.emailId) return router.push({ pathname: '/email/[id]', params: { id: data.emailId } });
   if (data.domainId) return router.push({ pathname: '/domain/[id]', params: { id: data.domainId } });
-  if (data.kind === 'received') return router.push('/inbox');
-  return router.push('/alerts');
 }
 
 export function PushBridge() {

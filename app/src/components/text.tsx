@@ -1,5 +1,6 @@
 import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
 
+import { usePrivacy } from '@/lib/privacy';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 
@@ -21,16 +22,26 @@ const variants = {
 
 export type TextVariant = keyof typeof variants;
 
-type Props = TextProps & { variant?: TextVariant; color?: string; muted?: boolean };
+// `sensitive`: blurred while privacy mode is on (lib/privacy).
+type Props = TextProps & { variant?: TextVariant; color?: string; muted?: boolean; sensitive?: boolean };
 
-export function Text({ variant = 'body', color, muted, style, ...rest }: Props) {
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+
+export function Text({ variant = 'body', color, muted, sensitive, style, ...rest }: Props) {
   const { t } = useTheme();
+  const privacy = usePrivacy();
   const isSection = variant === 'section';
-  return (
-    <RNText
-      {...rest}
-      maxFontSizeMultiplier={1.6}
-      style={[variants[variant], { color: color ?? (muted || isSection ? t.muted : t.text) }, style]}
-    />
-  );
+  const fg = color ?? (muted || isSection ? t.muted : t.text);
+  const blur = privacy && (sensitive || (typeof rest.children === 'string' && EMAIL.test(rest.children)));
+  const base = [variants[variant], { color: fg }, style];
+  if (blur) {
+    // Redacted: an inner span paints a bar exactly as long as the text, and the glyphs go transparent,
+    // so the layout does not move.
+    return (
+      <RNText {...rest} maxFontSizeMultiplier={1.6} style={[base, { color: 'transparent' }]}>
+        <RNText style={{ backgroundColor: t.fill }}>{rest.children}</RNText>
+      </RNText>
+    );
+  }
+  return <RNText {...rest} maxFontSizeMultiplier={1.6} style={base} />;
 }

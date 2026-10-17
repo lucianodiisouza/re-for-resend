@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Globe, Inbox, Send, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Globe, Inbox, Send, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -75,7 +75,7 @@ function Found({ onNext }: { onNext: () => void }) {
   const verified = list.filter((d) => d.status === 'verified').length;
   const pending = list.filter((d) => d.status !== 'verified');
 
-  const rows: { icon: LucideIcon; label: string; sub: string; value: string }[] = [
+  const rows: { icon: LucideIcon; label: string; sub: string; value: string; sensitive?: boolean }[] = [
     {
       icon: Globe,
       label: tr('onboarding.domains'),
@@ -94,6 +94,7 @@ function Found({ onNext }: { onNext: () => void }) {
       icon: Inbox,
       label: tr('onboarding.inbox'),
       sub: inboxes.data[0]?.email_address ?? tr('onboarding.noInbox'),
+      sensitive: !!inboxes.data[0],
       value: String(inboxes.data.length),
     });
   }
@@ -101,7 +102,7 @@ function Found({ onNext }: { onNext: () => void }) {
   return (
     <>
       <View style={{ gap: 6 }}>
-        <Text variant="screenTitle" accessibilityRole="header">
+        <Text variant="screenTitle" sensitive accessibilityRole="header">
           {tr('onboarding.hello', { team: team.name })}
         </Text>
         <Text muted>{tr('onboarding.found')}</Text>
@@ -119,7 +120,7 @@ function Found({ onNext }: { onNext: () => void }) {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="bodyMedium">{r.label}</Text>
-              <Text variant="secondary" muted numberOfLines={1}>
+              <Text variant="secondary" muted numberOfLines={1} sensitive={r.sensitive}>
                 {r.sub}
               </Text>
             </View>
@@ -128,7 +129,7 @@ function Found({ onNext }: { onNext: () => void }) {
         ))}
       </Group>
       {pending[0] && (
-        <Text variant="secondary" muted>
+        <Text variant="secondary" sensitive muted>
           {tr('onboarding.pendingNote', { name: pending[0].name })}
         </Text>
       )}
@@ -302,11 +303,12 @@ function Ready({ onDone }: { onDone: () => void }) {
   const daysLeft = pro.kind === 'trial' ? pro.daysLeft : TRIAL_DAYS;
   const [fallbackEnd] = useState(() => Date.now() + TRIAL_DAYS * 86_400_000);
   const endsAt = pro.kind === 'trial' ? pro.endsAt : fallbackEnd;
-  const tries = [
-    { key: 'rules', soon: false },
-    { key: 'widgets', soon: true },
-    { key: 'teams', soon: true },
-  ];
+  const tries = ['rules', 'widgets', 'teams'];
+  // The widgets have to be added from the home screen, so the tour says how.
+  const openWidgets = () => {
+    onDone();
+    router.push('/widgets');
+  };
   return (
     <>
       <View style={{ gap: 6 }}>
@@ -325,20 +327,29 @@ function Ready({ onDone }: { onDone: () => void }) {
       </View>
       <Group title={tr('onboarding.tryPro')}>
         {tries.map((x, n) => (
-          <View
-            key={x.key}
-            style={[
+          <Pressable
+            key={x}
+            accessibilityRole={x === 'widgets' ? 'button' : undefined}
+            disabled={x !== 'widgets'}
+            onPress={openWidgets}
+            style={({ pressed }) => [
               styles.row,
               n < tries.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+              pressed && { opacity: 0.6 },
             ]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="bodyMedium">{tr(`paywall.feature.${x.key}.title`)}</Text>
+              <Text variant="bodyMedium">{tr(`paywall.feature.${x}.title`)}</Text>
               <Text variant="secondary" muted>
-                {tr(`paywall.feature.${x.key}.sub`)}
+                {tr(`paywall.feature.${x}.sub`)}
               </Text>
+              {x === 'widgets' && (
+                <Text variant="secondary" style={{ fontFamily: fonts.medium, marginTop: 2 }}>
+                  {tr('onboarding.howWidgets')}
+                </Text>
+              )}
             </View>
-            {x.soon && <Pill label={tr('more.soon')} fg={t.neutral} bg={t.fill} />}
-          </View>
+            {x === 'widgets' && <ChevronRight size={16} color={t.muted} strokeWidth={2} />}
+          </Pressable>
         ))}
       </Group>
       <View style={{ gap: 10 }}>

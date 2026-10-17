@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'r
 
 import type { Inbox } from '@/api/inboxes';
 import { Field, isEmail, Sheet } from '@/components/form';
+import { Bone, Pulse, SkeletonField } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { useCreateInbox, useDeleteInbox, useInbox, useUpdateInbox } from '@/features/inbox';
@@ -19,13 +20,39 @@ import { fonts, radius } from '@/theme/tokens';
 export default function InboxForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const inbox = useInbox(id);
-  const { t } = useTheme();
   const { t: tr } = useTranslation();
   if (!id) return <Create />;
-  if (!inbox.data) {
+  if (inbox.isError) {
     return (
       <Sheet title={tr('inboxes.edit')}>
-        {inbox.isError ? <Text muted>{tr('inbox.loadError')}</Text> : <ActivityIndicator color={t.muted} />}
+        <Text muted>{tr('inbox.loadError')}</Text>
+      </Sheet>
+    );
+  }
+  // Same sheet as Edit while the inbox loads: address, then the two name fields with their hints.
+  if (!inbox.data) {
+    return (
+      <Sheet
+        title={tr('inboxes.edit')}
+        action={tr('inboxes.save')}
+        canAct={false}
+        footer={
+          <View style={styles.delete}>
+            <Bone w={110} />
+          </View>
+        }>
+        <Pulse style={{ gap: 20 }}>
+          <View style={{ gap: 6 }}>
+            <Bone w={72} h={10} style={{ marginVertical: 3 }} />
+            <Bone w="60%" h={12} style={{ marginVertical: 3 }} />
+          </View>
+          {[0, 1].map((n) => (
+            <View key={n} style={{ gap: 6 }}>
+              <SkeletonField />
+              <Bone w="70%" h={10} style={{ marginVertical: 3 }} />
+            </View>
+          ))}
+        </Pulse>
       </Sheet>
     );
   }
@@ -170,7 +197,7 @@ function Edit({ inbox }: { inbox: Inbox }) {
       }>
       <View style={{ gap: 6 }}>
         <Text variant="section">{tr('inboxes.address')}</Text>
-        <Text variant="data" selectable>
+        <Text variant="data" selectable sensitive>
           {inbox.email_address}
         </Text>
       </View>
@@ -185,7 +212,7 @@ function Edit({ inbox }: { inbox: Inbox }) {
         <View style={{ gap: 6 }}>
           <Text variant="section">{tr('inboxes.receiving')}</Text>
           <View style={[styles.card, styles.copyRow, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <Text variant="data" selectable style={{ flex: 1 }}>
+            <Text variant="data" sensitive selectable style={{ flex: 1 }}>
               {inbox.receiving_address}
             </Text>
             <Pressable

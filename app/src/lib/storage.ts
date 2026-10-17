@@ -17,4 +17,11 @@ export const prefs = {
       // preferences are a convenience; failing to persist must not break the app
     }
   },
+  remove(key: string) {
+    try {
+      Storage.removeItemSync(key);
+    } catch {
+      // same as set
+    }
+  },
 };

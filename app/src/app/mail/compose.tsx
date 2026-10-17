@@ -1,30 +1,26 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
+import { Bone, Pulse, SkeletonField } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
+import { useLocalDraft } from '@/features/local-drafts';
 import { plainBody, useDeleteDraft, useDraft, useInboxes, useSaveDraft, useSendNew } from '@/features/inbox';
 import { guard } from '@/lib/biometric';
 import { useTheme } from '@/theme/theme';
+import { radius } from '@/theme/tokens';
 
 // New email from an inbox address, kept as a Resend draft: "Salvar" stores it, "Enviar" saves and
 // sends it. Opening an existing draft (`draft` param) edits it.
 export default function InboxCompose() {
-  const { t } = useTheme();
   const params = useLocalSearchParams<{ inbox: string; draft?: string; to?: string }>();
   const draft = useDraft(params.inbox, params.draft);
   // An existing draft fills the form once, when it arrives; the form then owns the fields.
-  if (params.draft && !draft.data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center' }}>
-        <ActivityIndicator color={t.muted} />
-      </View>
-    );
-  }
+  if (params.draft && !draft.data) return <DraftSkeleton />;
   const d = draft.data;
   return (
     <ComposeForm
@@ -36,6 +32,25 @@ export default function InboxCompose() {
         body: d ? plainBody(d.html ?? null, d.text ?? null) : '',
       }}
     />
+  );
+}
+
+// The draft's form while it loads: same sheet, fields shaped like the ones coming.
+function DraftSkeleton() {
+  const { t: tr } = useTranslation();
+  return (
+    <Sheet
+      title={tr('mail.draftTitle')}
+      action={tr('compose.send')}
+      canAct={false}
+      footer={<Bone w={150} h={52} r={radius.button} />}>
+      <Pulse style={{ gap: 20 }}>
+        <Bone w="60%" h={10} style={{ marginVertical: 3 }} />
+        <SkeletonField />
+        <SkeletonField />
+        <SkeletonField h={140} />
+      </Pulse>
+    </Sheet>
   );
 }
 
@@ -56,9 +71,17 @@ function ComposeForm({
   const send = useSendNew(inboxId);
   const del = useDeleteDraft(inboxId);
   const [draftId, setDraftId] = useState(savedId);
-  const [to, setTo] = useState(initial.to);
-  const [subject, setSubject] = useState(initial.subject);
-  const [body, setBody] = useState(initial.body);
+  // Typing is kept on the device between saves, so closing without "Salvar" loses nothing.
+  const local = useLocalDraft(
+    `inbox.${inboxId}.${savedId ?? 'new'}`,
+    initial,
+    (d) => !d.to.trim() && !d.subject.trim() && !d.body.trim(),
+    !savedId && !!initial.to,
+  );
+  const { to, subject, body } = local.value;
+  const setTo = (v: string) => local.set((d) => ({ ...d, to: v }));
+  const setSubject = (v: string) => local.set((d) => ({ ...d, subject: v }));
+  const setBody = (v: string) => local.set((d) => ({ ...d, body: v }));
   const recipients = splitEmails(to);
   const bad = recipients.find((r) => !isEmail(r));
   const canSend = recipients.length > 0 && !bad && body.trim().length > 0;
@@ -67,6 +90,7 @@ function ComposeForm({
   const onSend = () =>
     send.mutate(input, {
       onSuccess: () => {
+        local.clear();
         router.back();
         toast(tr('toast.sent'));
       },
@@ -76,6 +100,7 @@ function ComposeForm({
   const onSave = () =>
     save.mutate(input, {
       onSuccess: (id) => {
+        local.clear();
         setDraftId(id);
         router.back();
         toast(tr('toast.draftSaved'));
@@ -90,8 +115,17 @@ function ComposeForm({
         text: tr('mail.discard'),
         style: 'destructive',
         onPress: async () => {
-          if (!draftId) return router.back();
-          if (await guard(tr('lock.confirm'))) del.mutate(draftId, { onSuccess: () => router.back() });
+          if (!draftId) {
+            local.clear();
+            return router.back();
+          }
+          if (await guard(tr('lock.confirm')))
+            del.mutate(draftId, {
+              onSuccess: () => {
+                local.clear();
+                router.back();
+              },
+            });
         },
       },
     ]);
@@ -120,7 +154,7 @@ function ComposeForm({
         </View>
       }>
       {!!inbox && (
-        <Text variant="secondary" muted>
+        <Text variant="secondary" sensitive muted>
           {tr('mail.from', { address: inbox.email_address })}
         </Text>
       )}

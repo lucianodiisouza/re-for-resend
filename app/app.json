@@ -27,6 +27,7 @@
     },
     "android": {
       "package": "dev.oprimo.re",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#111113",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -32,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Thread, ThreadEmail } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
-import { SkeletonList } from '@/components/skeleton';
+import { SkeletonList, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Prompt } from '@/components/prompt';
@@ -48,6 +48,7 @@ import {
   useTrashThread,
   useUpdateThread,
 } from '@/features/inbox';
+import { useLocalDraft } from '@/features/local-drafts';
 import { daysAgo, formatDay, formatNumber, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -73,7 +74,10 @@ export default function ThreadScreen() {
   const emails = useThreadEmails(inboxId, id);
   const update = useUpdateThread(inboxId);
   const reply = useReply(inboxId, id);
-  const [draft, setDraft] = useState('');
+  // An unsent reply stays on the device per thread until it is sent.
+  const local = useLocalDraft(`reply.${id}`, '', (v) => !v.trim());
+  const draft = local.value;
+  const setDraft = local.set;
   const [labelsOpen, setLabelsOpen] = useState(false);
   const trash = useTrashThread(inboxId);
 
@@ -192,10 +196,10 @@ export default function ThreadScreen() {
               ))}
             </View>
           )}
-          <Text variant="detailTitle" accessibilityRole="header" style={{ lineHeight: 29 }}>
+          <Text variant="detailTitle" sensitive accessibilityRole="header" style={{ lineHeight: 29 }}>
             {subject || '—'}
           </Text>
-          <Text variant="secondary" muted>
+          <Text variant="secondary" muted sensitive={!!inbox}>
             {tr('inbox.messages', { count: msgs.length || thread?.email_count || 0 })}
             {inbox ? ` · ${inbox.email_address}` : ''}
           </Text>
@@ -280,7 +284,7 @@ function LabelSheet({
             {tr('mail.labels')}
           </Text>
           {labels.isPending ? (
-            <ActivityIndicator color={t.muted} style={{ paddingVertical: 16 }} />
+            <SkeletonRows rows={3} dot />
           ) : (
             (labels.data ?? []).map((l) => {
               const checked = on.includes(l.id);
@@ -340,10 +344,10 @@ function Message({ m }: { m: ThreadEmail }) {
       <View style={styles.msgHead}>
         <Avatar name={who.name} seed={who.address} size={32} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="bodyMedium" numberOfLines={1}>
+          <Text variant="bodyMedium" numberOfLines={1} sensitive={!mine}>
             {mine ? tr('inbox.you') : who.name}
           </Text>
-          <Text variant="caption" muted numberOfLines={1}>
+          <Text variant="caption" sensitive muted numberOfLines={1}>
             {who.address}
           </Text>
         </View>
@@ -351,13 +355,13 @@ function Message({ m }: { m: ThreadEmail }) {
           {time}
         </Text>
       </View>
-      <Text variant="body" selectable style={{ lineHeight: 22 }}>
+      <Text variant="body" sensitive selectable style={{ lineHeight: 22 }}>
         {plainBody(m.html, m.text)}
       </Text>
       {m.attachments?.map((a) => (
         <View key={a.id} style={[styles.file, { borderColor: t.border, backgroundColor: t.bg }]}>
           <Paperclip size={16} color={t.muted} strokeWidth={2} />
-          <Text variant="secondary" numberOfLines={1} style={{ flex: 1 }}>
+          <Text variant="secondary" sensitive numberOfLines={1} style={{ flex: 1 }}>
             {a.filename}
           </Text>
           <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>

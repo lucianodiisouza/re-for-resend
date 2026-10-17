@@ -1,6 +1,6 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -21,6 +21,16 @@ import { brand, fonts } from '@/theme/tokens';
 
 // Same as the native splash background (app.json, expo-splash-screen).
 const SPLASH_BG = '#0B0B0C';
+
+// Geist Bold metrics (units per em): ascent 1005, descent 295; the ":" dots span 0–163 and 346–509 above
+// the baseline. The clip line goes through the middle of the gap between them, and each dot pulses around
+// its own center.
+const SIZE = 44;
+const em = (units: number) => (units / 1000) * SIZE;
+const BASELINE = em(1005);
+const SPLIT = BASELINE - em(255);
+const UPPER_CENTER = BASELINE - em(427);
+const LOWER_CENTER = BASELINE - em(82);
 
 const out = Easing.bezier(0.2, 0.8, 0.2, 1);
 const springy = Easing.bezier(0.3, 1.4, 0.5, 1);
@@ -91,9 +101,16 @@ export function AnimatedSplash({ onDone }: { onDone: () => void }) {
       style={[StyleSheet.absoluteFill, styles.center, overlayStyle]}>
       <Animated.View style={[styles.mark, iconStyle]}>
         <Animated.Text style={[styles.word, wordStyle]}>re</Animated.Text>
-        <View style={styles.dots}>
-          <Animated.View style={[styles.dot, dot1Style]} />
-          <Animated.View style={[styles.dot, dot2Style]} />
+        {/* The dots are the font's own ":" so they sit on the same baseline as "re", like every other
+            wordmark in the app. Two copies, each clipped to one dot, so they can drop separately. */}
+        <View>
+          <Text style={[styles.word, styles.colon, { opacity: 0 }]}>:</Text>
+          <Animated.View style={[styles.upper, dot1Style]}>
+            <Text style={[styles.word, styles.colon]}>:</Text>
+          </Animated.View>
+          <Animated.View style={[styles.lower, dot2Style]}>
+            <Text style={[styles.word, styles.colon, { marginTop: -SPLIT }]}>:</Text>
+          </Animated.View>
         </View>
       </Animated.View>
     </Animated.View>
@@ -102,25 +119,32 @@ export function AnimatedSplash({ onDone }: { onDone: () => void }) {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', zIndex: 10, backgroundColor: SPLASH_BG },
-  mark: {
-    width: 112,
-    height: 112,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    paddingBottom: 38,
-    gap: 3,
-  },
+  mark: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
+  // Natural line height (no lineHeight), so both texts share the font's own box and baseline.
   word: {
     fontFamily: fonts.bold,
-    fontSize: 44,
-    lineHeight: 36,
-    letterSpacing: -2.2,
+    fontSize: SIZE,
+    letterSpacing: -0.05 * SIZE,
     color: brand.white,
     includeFontPadding: false,
   },
-  // RN places the glyphs higher in a line box shorter than the font than CSS does: the baseline sits ~14pt
-  // above the box bottom, so the dots are lifted to rest on it, as in lt-SplashAnim.
-  dots: { gap: 15, paddingBottom: 14 },
-  dot: { width: 8, height: 8, borderRadius: 2, backgroundColor: brand.lime },
+  colon: { color: brand.lime, letterSpacing: 0 },
+  upper: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: SPLIT,
+    overflow: 'hidden',
+    transformOrigin: ['50%', UPPER_CENTER, 0],
+  },
+  lower: {
+    position: 'absolute',
+    top: SPLIT,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+    transformOrigin: ['50%', LOWER_CENTER - SPLIT, 0],
+  },
 });

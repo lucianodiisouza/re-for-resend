@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
-  RefreshControl,
   ScrollView,
   SectionList,
   StyleSheet,
@@ -19,6 +18,7 @@ import type { EmailSummary } from '@/api/resend';
 import { AddButton } from '@/components/list';
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import {
   looksLikeId,
   matchesFilter,
@@ -52,7 +52,6 @@ export default function Emails() {
     if (isFilter(linked)) setFilter(linked);
   }
   const [query, setQuery] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
   const emails = useEmails();
 
   const loaded = useMemo<Row[]>(
@@ -87,12 +86,10 @@ export default function Emails() {
 
   // Refresh only the first page: refetching every loaded page would spend the team's rate limit.
   async function refresh() {
-    setRefreshing(true);
     qc.setQueryData<InfiniteData<unknown, string | undefined>>(['emails'], (d) =>
       d ? { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) } : d,
     );
     await emails.refetch();
-    setRefreshing(false);
   }
 
   const loadMore = () => {
@@ -181,7 +178,7 @@ export default function Emails() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
-        refreshControl={<RefreshControl tintColor={t.muted} refreshing={refreshing} onRefresh={refresh} />}
+        refreshControl={<PullRefresh onRefresh={refresh} />}
         onEndReached={narrowed ? undefined : loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={empty}
@@ -240,7 +237,7 @@ function EmailRow({ item, first, last, onPress }: { item: Row; first: boolean; l
         <View style={[styles.dot, { backgroundColor: c.fg }]} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={styles.line}>
-            <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+            <Text variant="bodyMedium" sensitive numberOfLines={1} style={{ flex: 1 }}>
               {item.subject || '—'}
             </Text>
             <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
@@ -248,7 +245,7 @@ function EmailRow({ item, first, last, onPress }: { item: Row; first: boolean; l
             </Text>
           </View>
           <View style={styles.line}>
-            <Text variant="secondary" muted numberOfLines={1} style={{ flex: 1 }}>
+            <Text variant="secondary" sensitive muted numberOfLines={1} style={{ flex: 1 }}>
               {item.to.join(', ')}
             </Text>
             <Text variant="caption" color={c.fg} style={{ fontFamily: fonts.medium }}>

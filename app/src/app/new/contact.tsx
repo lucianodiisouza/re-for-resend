@@ -66,7 +66,7 @@ export default function NewContact() {
           onChange={setSegment}
           options={[
             { value: NONE, label: tr('newContact.noSegment') },
-            ...segments.data.map((s) => ({ value: s.id, label: s.name })),
+            ...segments.data.map((s) => ({ value: s.id, label: s.name, sensitive: true })),
           ]}
         />
       )}

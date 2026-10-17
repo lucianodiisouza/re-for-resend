@@ -172,7 +172,7 @@ function Created({ secret }: { secret: string }) {
       }>
       <Text muted>{tr('newHook.secretCopy')}</Text>
       <View style={[styles.secret, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Text selectable style={{ fontFamily: fonts.mono, fontSize: 14, lineHeight: 21 }}>
+        <Text sensitive selectable style={{ fontFamily: fonts.mono, fontSize: 14, lineHeight: 21 }}>
           {secret}
         </Text>
       </View>

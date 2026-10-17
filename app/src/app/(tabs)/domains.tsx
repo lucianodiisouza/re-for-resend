@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Domain, DomainDetail } from '@/api/resend';
 import { RecordRow, StatusPill } from '@/components/dns';
 import { AddButton } from '@/components/list';
 import { ErrorScreen } from '@/components/error-screen';
-import { SkeletonList } from '@/components/skeleton';
+import { Bone, Pulse, SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useDomains, useUnverifiedDetails, useVerifyDomain } from '@/features/domains';
 import { useTheme } from '@/theme/theme';
 
@@ -27,14 +28,7 @@ export default function Domains() {
   return (
     <Screen
       refreshControl={
-        <RefreshControl
-          tintColor={t.muted}
-          refreshing={domains.isRefetching}
-          onRefresh={() => {
-            domains.refetch();
-            details.forEach((d) => d.refetch());
-          }}
-        />
+        <PullRefresh onRefresh={() => Promise.all([domains.refetch(), ...details.map((d) => d.refetch())])} />
       }>
       <View style={styles.titleRow}>
         <Text variant="screenTitle" accessibilityRole="header">
@@ -71,7 +65,7 @@ export default function Domains() {
                 onPress={() => open(d.id)}
                 style={({ pressed }) => [styles.item, { borderColor: t.divider }, pressed && { opacity: 0.6 }]}>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text variant="bodyMedium" numberOfLines={1}>
+                  <Text variant="bodyMedium" sensitive numberOfLines={1}>
                     {d.name}
                   </Text>
                   <Text variant="caption" muted numberOfLines={1}>
@@ -102,7 +96,7 @@ function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail
     <Card style={{ padding: 16, gap: 14, borderColor: domain.status === 'not_started' ? t.border : t.warn }}>
       <Pressable accessibilityRole="button" onPress={() => open(domain.id)} style={styles.pendingHead}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text variant="bodyMedium" numberOfLines={1}>
+          <Text variant="bodyMedium" sensitive numberOfLines={1}>
             {domain.name}
           </Text>
           <Text variant="caption" muted>
@@ -118,7 +112,7 @@ function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail
           ))}
         </View>
       ) : (
-        <ActivityIndicator color={t.muted} />
+        <RecordsSkeleton />
       )}
       <View style={{ flexDirection: 'row' }}>
         <Button
@@ -130,9 +124,29 @@ function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail
   );
 }
 
+// Shaped like RecordRow, for the three records a new domain starts with (MX, SPF, DKIM).
+function RecordsSkeleton() {
+  const { t } = useTheme();
+  return (
+    <Pulse>
+      {[58, 46, 64].map((w) => (
+        <View key={w} style={[styles.record, { borderColor: t.divider }]}>
+          <Bone w={28} h={10} style={{ marginRight: 16 }} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <Bone w={`${w}%`} />
+            <Bone w={56} h={10} />
+          </View>
+          <Bone w={40} h={40} r={10} />
+        </View>
+      ))}
+    </Pulse>
+  );
+}
+
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderBottomWidth: 1 },
   pendingHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  record: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1 },
   empty: { alignItems: 'center', gap: 12, paddingTop: 24 },
 });

@@ -7,7 +7,6 @@ import {
   Alert,
   Linking,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -22,6 +21,8 @@ import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
+import { Bone, Pulse, SkeletonList } from '@/components/skeleton';
 import {
   ALERT_EVENTS,
   AlertsError,
@@ -75,12 +76,12 @@ export default function Alerts() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          <PullRefresh onRefresh={() => q.refetch()} />
         }>
         <Title title={tr('alerts.title')} subtitle={tr('alerts.via', { host: relayHost })} />
 
         {q.isPending ? (
-          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+          <SettingsSkeleton />
         ) : q.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('alerts.relayDown')}</Text>
@@ -138,6 +139,35 @@ export default function Alerts() {
         ) : null}
       </ScrollView>
     </View>
+  );
+}
+
+// Shaped like the connected state (status card, then the event switches), the usual landing.
+function SettingsSkeleton() {
+  const { t } = useTheme();
+  const stat = (
+    <View style={{ flex: 1, gap: 6 }}>
+      <Bone w="60%" h={10} />
+      <Bone w={56} h={22} />
+    </View>
+  );
+  return (
+    <Pulse style={{ gap: 20 }}>
+      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+        <View style={styles.between}>
+          <Bone w="40%" h={14} />
+          <Bone w="25%" h={10} />
+        </View>
+        <View style={styles.stats}>
+          {stat}
+          {stat}
+        </View>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Bone w={90} h={10} />
+        <SkeletonList rows={ALERT_EVENTS.length} flush still />
+      </View>
+    </Pulse>
   );
 }
 

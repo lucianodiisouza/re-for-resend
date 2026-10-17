@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AutomationSummary } from '@/api/resend';
 import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel } from '@/features/audience';
 import { useAutomations, type AutomationFilter } from '@/features/automations';
 import { useTheme } from '@/theme/theme';
@@ -51,11 +52,7 @@ export default function Automations() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
-          />
+          <PullRefresh onRefresh={() => list.refetch()} />
         }
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
@@ -86,7 +83,7 @@ function Row({ item, first, last }: { item: AutomationSummary; first: boolean; l
       onPress={() => router.push({ pathname: '/automation/[id]', params: { id: item.id } })}
       style={({ pressed }) => [...cardRow(t, first, last), pressed && { backgroundColor: t.fill }]}>
       <View style={[styles.row, divider(t, last)]}>
-        <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="bodyMedium" sensitive numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
           {item.name}
         </Text>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>

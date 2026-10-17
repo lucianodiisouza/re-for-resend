@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TemplateSummary } from '@/api/resend';
 import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel, useTemplates, type TemplateFilter } from '@/features/audience';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -53,11 +54,7 @@ export default function Templates() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
-          />
+          <PullRefresh onRefresh={() => list.refetch()} />
         }
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
@@ -89,11 +86,11 @@ function Row({ item, first, last }: { item: TemplateSummary; first: boolean; las
       style={({ pressed }) => [...cardRow(t, first, last), pressed && { backgroundColor: t.fill }]}>
       <View style={[styles.row, divider(t, last)]}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text variant="bodyMedium" numberOfLines={1}>
+          <Text variant="bodyMedium" sensitive numberOfLines={1}>
             {item.name}
           </Text>
           {!!item.alias && (
-            <Text variant="caption" muted numberOfLines={1} style={{ fontFamily: fonts.mono }}>
+            <Text variant="caption" sensitive muted numberOfLines={1} style={{ fontFamily: fonts.mono }}>
               {item.alias}
             </Text>
           )}

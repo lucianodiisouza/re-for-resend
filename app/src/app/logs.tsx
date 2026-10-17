@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LogEntry } from '@/api/resend';
 import { TopBar } from '@/components/list';
-import { SkeletonList } from '@/components/skeleton';
+import { Bone, Pulse, SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { parseApiDate } from '@/features/emails';
 import { matchesLog, useLog, useLogs, type LogFilter } from '@/features/ops';
 import { daysAgo, formatDay, formatNumber } from '@/lib/format';
@@ -78,11 +79,7 @@ export default function Logs() {
         keyExtractor={(l) => l.id}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={logs.isRefetching && !logs.isFetchingNextPage}
-            onRefresh={() => void logs.refetch()}
-          />
+          <PullRefresh onRefresh={() => logs.refetch()} />
         }
         onEndReached={filter === 'all' ? loadMore : undefined}
         onEndReachedThreshold={0.5}
@@ -168,7 +165,7 @@ function LogRow({
             <Text style={styles.methodText}>{item.method}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={{ fontFamily: fonts.mono, fontSize: 13 }} numberOfLines={1}>
+            <Text sensitive style={{ fontFamily: fonts.mono, fontSize: 13 }} numberOfLines={1}>
               {item.endpoint}
             </Text>
             <Text variant="caption" muted style={{ fontFamily: fonts.mono, fontSize: 11 }}>
@@ -205,7 +202,15 @@ function LogDetail({ item }: { item: LogEntry }) {
   return (
     <View style={styles.detail}>
       {q.isPending ? (
-        <ActivityIndicator color={t.muted} />
+        // Shaped like the request block that usually comes.
+        <Pulse style={{ gap: 6 }}>
+          <Bone w={56} h={10} style={{ marginVertical: 3 }} />
+          <View style={[styles.box, { backgroundColor: t.bg }]}>
+            {[30, 62, 48, 24].map((w) => (
+              <Bone key={w} w={`${w}%`} h={10} style={{ marginVertical: 4 }} />
+            ))}
+          </View>
+        </Pulse>
       ) : q.isError ? (
         <Text variant="secondary" muted>
           {tr('logs.detailError')}
@@ -219,7 +224,7 @@ function LogDetail({ item }: { item: LogEntry }) {
                   {res.name}
                 </Text>
               )}
-              {!!res?.message && <Text style={styles.mono}>{res.message}</Text>}
+              {!!res?.message && <Text sensitive style={styles.mono}>{res.message}</Text>}
             </View>
           )}
           {!!req && <Block label={tr('logs.request')} text={req} />}
@@ -248,7 +253,7 @@ function Block({ label, text }: { label: string; text: string }) {
         {label}
       </Text>
       <View style={[styles.box, { backgroundColor: t.bg }]}>
-        <Text selectable style={[styles.mono, { fontSize: 11 }]}>
+        <Text sensitive selectable style={[styles.mono, { fontSize: 11 }]}>
           {text}
         </Text>
       </View>

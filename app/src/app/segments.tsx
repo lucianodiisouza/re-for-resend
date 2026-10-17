@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListState, Pill, Title } from '@/components/controls';
 import { AddButton, Group, Row, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
+import { Bone, Pulse } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Segmented } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useCreateSegment, useCreateTopic } from '@/features/actions';
 import { useSegmentCounts, useSegments, useTopics } from '@/features/audience';
 import { formatNumber } from '@/lib/format';
@@ -43,11 +46,10 @@ export default function Segments() {
     ]);
   };
 
-  const refresh = () => {
-    segments.refetch();
-    counts.refetch();
-    topics.refetch();
-  };
+  // Counts come from a slower query: a bone holds their place in each row meanwhile.
+  const counting = counts.isFetching && !counts.data;
+
+  const refresh = () => Promise.all([segments.refetch(), counts.refetch(), topics.refetch()]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -60,11 +62,7 @@ export default function Segments() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={segments.isRefetching || topics.isRefetching}
-            onRefresh={refresh}
-          />
+          <PullRefresh onRefresh={refresh} />
         }>
         <Title title={tr('segments.title')} />
         <Segmented<Tab>
@@ -95,10 +93,21 @@ export default function Segments() {
                   <Row
                     key={s.id}
                     label={s.name}
+                    sensitive="label"
                     meta={c != null ? tr('segments.contacts', { count: c, n: formatNumber(c) }) : undefined}
                     mono
                     last={n === segments.data!.length - 1}
                     onPress={() => router.push({ pathname: '/contacts', params: { segment: s.id } })}
+                    right={
+                      counting ? (
+                        <>
+                          <Pulse>
+                            <Bone w={72} h={10} />
+                          </Pulse>
+                          <ChevronRight size={16} color={t.muted} strokeWidth={2} />
+                        </>
+                      ) : undefined
+                    }
                   />
                 );
               })}
@@ -128,7 +137,7 @@ export default function Segments() {
                     },
                   ]}>
                   <View style={styles.line}>
-                    <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+                    <Text variant="bodyMedium" sensitive numberOfLines={1} style={{ flex: 1 }}>
                       {p.name}
                     </Text>
                     <Pill
@@ -138,7 +147,7 @@ export default function Segments() {
                     />
                   </View>
                   {!!p.description && (
-                    <Text variant="secondary" muted>
+                    <Text variant="secondary" sensitive muted>
                       {p.description}
                     </Text>
                   )}
@@ -155,7 +164,6 @@ export default function Segments() {
             </Text>
           </View>
         )}
-        {counts.isFetching && tab === 'segments' && !counts.data && <ActivityIndicator color={t.muted} />}
       </ScrollView>
       <Prompt
         visible={creating}

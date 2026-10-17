@@ -16,7 +16,7 @@ export function Chips<T extends string>({
   value,
   onChange,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; sensitive?: boolean }[]; // sensitive: blur the label
   value: T;
   onChange: (v: T) => void;
 }) {
@@ -35,7 +35,7 @@ export function Chips<T extends string>({
               onChange(o.value);
             }}
             style={[styles.chip, { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border }]}>
-            <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1}>
+            <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1} sensitive={o.sensitive}>
               {o.label}
             </Text>
           </Pressable>

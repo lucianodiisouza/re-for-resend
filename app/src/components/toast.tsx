@@ -17,6 +17,7 @@ type Toast = {
   id: number;
   text: string;
   mono?: string; // a code or value shown in Geist Mono after the text, e.g. "422"
+  sensitive?: boolean; // the mono value identifies something (an id): blurred in privacy mode
   kind: 'ok' | 'warn';
   icon?: LucideIcon;
   action?: { label: string; onPress: () => void };
@@ -91,7 +92,9 @@ function ToastView({ x }: { x: Toast }) {
         </View>
         <Text variant="secondary" style={{ flex: 1 }}>
           {x.text}
-          {!!x.mono && <Text variant="secondary" style={{ fontFamily: fonts.mono }}>{` ${x.mono}`}</Text>}
+          {!!x.mono && (
+            <Text variant="secondary" sensitive={x.sensitive} style={{ fontFamily: fonts.mono }}>{` ${x.mono}`}</Text>
+          )}
         </Text>
         {!!x.action && (
           <Pressable

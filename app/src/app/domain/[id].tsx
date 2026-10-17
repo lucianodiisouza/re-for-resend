@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecordCard, StatusPill } from '@/components/dns';
@@ -9,6 +9,7 @@ import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useDeleteDomain, useUpdateDomain } from '@/features/actions';
 import { useDomain, useVerifyDomain } from '@/features/domains';
 import { guard } from '@/lib/biometric';
@@ -80,11 +81,16 @@ export default function DomainScreen() {
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
           refreshControl={
-            <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+            <PullRefresh onRefresh={() => q.refetch()} />
           }>
           <View style={{ gap: 6 }}>
             <View style={styles.titleRow}>
-              <Text variant="detailTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+              <Text
+                variant="detailTitle"
+                accessibilityRole="header"
+                numberOfLines={1}
+                sensitive
+                style={{ flexShrink: 1 }}>
                 {d.name}
               </Text>
               <StatusPill status={d.status} />
@@ -114,7 +120,7 @@ export default function DomainScreen() {
           {d.status !== 'verified' && (
             <>
               <View style={[styles.banner, { backgroundColor: t.infoBg }]}>
-                <Text variant="secondary" style={{ lineHeight: 19 }}>
+                <Text variant="secondary" sensitive style={{ lineHeight: 19 }}>
                   {tr('domains.suffixNote', { domain: d.name })}
                 </Text>
               </View>

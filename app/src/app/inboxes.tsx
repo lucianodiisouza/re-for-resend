@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Inbox as InboxIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Inbox } from '@/api/inboxes';
@@ -9,6 +9,7 @@ import { divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useInboxes } from '@/features/inbox';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -29,11 +30,7 @@ export default function Inboxes() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={inboxes.isRefetching}
-            onRefresh={() => void inboxes.refetch()}
-          />
+          <PullRefresh onRefresh={() => inboxes.refetch()} />
         }>
         <View style={{ gap: 6 }}>
           <Text variant="screenTitle" accessibilityRole="header">
@@ -85,11 +82,11 @@ function InboxRow({ item, last }: { item: Inbox; last: boolean }) {
         <InboxIcon size={18} color={t.text} strokeWidth={2} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyMedium" numberOfLines={1}>
+        <Text variant="bodyMedium" sensitive numberOfLines={1}>
           {item.email_address}
         </Text>
         {!!sub && (
-          <Text variant="secondary" muted numberOfLines={1}>
+          <Text variant="secondary" sensitive muted numberOfLines={1}>
             {sub}
           </Text>
         )}

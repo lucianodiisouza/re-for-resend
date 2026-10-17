@@ -38,7 +38,7 @@ export default function Forward() {
       busy={forward.isPending}
       onAction={submit}>
       {!!params.subject && (
-        <Text variant="secondary" muted numberOfLines={2}>
+        <Text variant="secondary" sensitive muted numberOfLines={2}>
           {params.subject}
         </Text>
       )}

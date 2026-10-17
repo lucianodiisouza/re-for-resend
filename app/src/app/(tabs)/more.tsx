@@ -6,6 +6,7 @@ import {
   Gauge,
   KeyRound,
   Layers,
+  LayoutGrid,
   LayoutTemplate,
   Megaphone,
   SlidersHorizontal,
@@ -56,6 +57,10 @@ const GROUPS: { key: string; items: Item[] }[] = [
       { key: 'alerts', icon: Bell, href: '/alerts' },
     ],
   },
+  {
+    key: 'device',
+    items: [{ key: 'widgets', icon: LayoutGrid, href: '/widgets' }],
+  },
 ];
 
 export default function More() {
@@ -82,11 +87,11 @@ export default function More() {
             accessibilityLabel={tr('home.switchTeam')}
             style={[styles.team, { backgroundColor: t.surface, borderColor: t.border }]}>
             <View style={[styles.badge, { backgroundColor: t.priBg }]}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 13 }} color={t.priFg}>
+              <Text sensitive style={{ fontFamily: fonts.bold, fontSize: 13 }} color={t.priFg}>
                 {team.initial}
               </Text>
             </View>
-            <Text variant="secondary" style={{ fontFamily: fonts.medium, maxWidth: 120 }} numberOfLines={1}>
+            <Text variant="secondary" sensitive style={{ fontFamily: fonts.medium, maxWidth: 120 }} numberOfLines={1}>
               {team.name}
             </Text>
             <ChevronDown size={14} color={t.muted} strokeWidth={2} />

@@ -26,12 +26,13 @@ import { brand, fonts, radius } from '@/theme/tokens';
 // What Pro adds. `soon` marks what is not built yet, so the paywall never sells something missing.
 const FEATURES: { key: string; icon: LucideIcon; soon?: boolean }[] = [
   { key: 'rules', icon: BellRing },
-  { key: 'teams', icon: Users, soon: true },
-  { key: 'widgets', icon: LayoutGrid, soon: true },
-  { key: 'actions', icon: MessageSquareReply, soon: true },
-  { key: 'siri', icon: Mic, soon: true },
-  { key: 'icons', icon: Smartphone, soon: true },
-];
+  { key: 'teams', icon: Users },
+  { key: 'widgets', icon: LayoutGrid },
+  { key: 'actions', icon: MessageSquareReply },
+  { key: 'siri', icon: Mic },
+  { key: 'icons', icon: Smartphone },
+  // Siri and Shortcuts are iOS only.
+].filter((f) => f.key !== 'siri' || Platform.OS === 'ios');
 
 export default function Paywall() {
   const { t } = useTheme();

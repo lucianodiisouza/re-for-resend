@@ -16,7 +16,6 @@ import {
   FlatList,
   Modal,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -31,6 +30,7 @@ import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
 import { cardRow, divider, SearchField } from '@/components/controls';
 import { AddButton } from '@/components/list';
+import { PullRefresh } from '@/components/pull-refresh';
 import {
   noAccess,
   parseAddress,
@@ -54,7 +54,6 @@ const FOLDERS: View_[] = ['inbox', 'drafts', 'sent', 'archive', 'spam'];
 const named = (i: Inbox) => !!i.name && i.name !== i.email_address;
 
 export default function InboxTab() {
-  const { t } = useTheme();
   const { t: tr } = useTranslation();
   const inboxes = useInboxes();
 
@@ -90,11 +89,7 @@ export default function InboxTab() {
     return (
       <Screen
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={inboxes.isRefetching}
-            onRefresh={() => void inboxes.refetch()}
-          />
+          <PullRefresh onRefresh={() => inboxes.refetch()} />
         }>
         <Text variant="screenTitle" accessibilityRole="header">
           {tr('inbox.title')}
@@ -144,12 +139,17 @@ function InboxView() {
           onPress={() => setPicker(true)}
           style={{ alignSelf: 'stretch', gap: 2, paddingRight: 52 }}>
           <View style={styles.titleRow}>
-            <Text variant="screenTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+            <Text
+              variant="screenTitle"
+              accessibilityRole="header"
+              numberOfLines={1}
+              sensitive={named(inbox)}
+              style={{ flexShrink: 1 }}>
               {named(inbox) ? inbox.name : tr('inbox.title')}
             </Text>
             <ChevronDown size={20} color={t.muted} strokeWidth={2} />
           </View>
-          <Text variant="secondary" muted numberOfLines={1}>
+          <Text variant="secondary" sensitive muted numberOfLines={1}>
             {inbox.email_address}
             {inbox.unread > 0 ? ` · ${tr('inbox.unread', { count: inbox.unread })}` : ''}
           </Text>
@@ -188,11 +188,7 @@ function InboxView() {
           keyExtractor={(d) => d.id}
           contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
           refreshControl={
-            <RefreshControl
-              tintColor={t.muted}
-              refreshing={drafts.isRefetching}
-              onRefresh={() => void drafts.refetch()}
-            />
+            <PullRefresh onRefresh={() => drafts.refetch()} />
           }
           ListEmptyComponent={
             drafts.isPending ? (
@@ -213,18 +209,18 @@ function InboxView() {
               ]}>
               <View style={[{ paddingVertical: 12, gap: 3 }, divider(t, index === (drafts.data?.length ?? 0) - 1)]}>
                 <View style={styles.draftLine}>
-                  <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+                  <Text variant="bodyMedium" sensitive numberOfLines={1} style={{ flex: 1 }}>
                     {item.to.join(', ') || tr('mail.noRecipient')}
                   </Text>
                   <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
                     {when(Date.parse(item.updated_at), tr('emails.yesterday'))}
                   </Text>
                 </View>
-                <Text variant="secondary" numberOfLines={1}>
+                <Text variant="secondary" sensitive numberOfLines={1}>
                   {item.subject || tr('mail.noSubject')}
                 </Text>
                 {!!item.snippet && (
-                  <Text variant="caption" muted numberOfLines={1}>
+                  <Text variant="caption" sensitive muted numberOfLines={1}>
                     {item.snippet}
                   </Text>
                 )}
@@ -238,14 +234,7 @@ function InboxView() {
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
           refreshControl={
-            <RefreshControl
-              tintColor={t.muted}
-              refreshing={threads.isRefetching && !threads.isFetchingNextPage}
-              onRefresh={() => {
-                threads.refetch();
-                inboxes.refetch();
-              }}
-            />
+            <PullRefresh onRefresh={() => Promise.all([threads.refetch(), inboxes.refetch()])} />
           }
           onEndReached={() => threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()}
           onEndReachedThreshold={0.5}
@@ -309,11 +298,11 @@ function InboxView() {
                       <InboxIcon size={18} color={on ? t.priFg : t.text} strokeWidth={2} />
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text variant="bodyMedium" numberOfLines={1}>
+                      <Text variant="bodyMedium" sensitive numberOfLines={1}>
                         {i.email_address}
                       </Text>
                       {named(i) && (
-                        <Text variant="secondary" muted numberOfLines={1}>
+                        <Text variant="secondary" sensitive muted numberOfLines={1}>
                           {i.name}
                         </Text>
                       )}
@@ -396,7 +385,7 @@ function ThreadRow({
         <Avatar name={who.name} seed={who.address} unread={unread} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={styles.line}>
-            <Text variant="body" numberOfLines={1} style={{ flex: 1, fontFamily: weight }}>
+            <Text variant="body" sensitive numberOfLines={1} style={{ flex: 1, fontFamily: weight }}>
               {who.name}
               {item.email_count > 1 ? <Text muted>{`  ${item.email_count}`}</Text> : null}
             </Text>
@@ -405,7 +394,7 @@ function ThreadRow({
             </Text>
           </View>
           <View style={styles.line}>
-            <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontFamily: weight }}>
+            <Text sensitive numberOfLines={1} style={{ flex: 1, fontSize: 14, fontFamily: weight }}>
               {item.subject || '—'}
             </Text>
             {item.labels.slice(0, 1).map((l) => (

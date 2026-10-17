@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Contact } from '@/api/resend';
@@ -9,6 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { PullRefresh } from '@/components/pull-refresh';
 import { contactName, useContacts, useSegmentCounts, useSegments } from '@/features/audience';
 import { formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -62,7 +63,7 @@ export default function Contacts() {
             onChange={setSegment}
             options={[
               { value: ALL, label: tr('contacts.allSegments') },
-              ...(segments.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+              ...(segments.data ?? []).map((s) => ({ value: s.id, label: s.name, sensitive: true })),
             ]}
           />
         )}
@@ -74,11 +75,7 @@ export default function Contacts() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
-          />
+          <PullRefresh onRefresh={() => list.refetch()} />
         }
         onEndReached={query ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
@@ -122,11 +119,11 @@ function Row({ item, first, last }: { item: Contact; first: boolean; last: boole
       <View style={[styles.row, divider(t, last)]}>
         <Avatar name={name || item.email} seed={item.email} size={36} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text variant="bodyMedium" numberOfLines={1}>
+          <Text variant="bodyMedium" sensitive numberOfLines={1}>
             {name || item.email}
           </Text>
           {!!name && (
-            <Text variant="secondary" muted numberOfLines={1}>
+            <Text variant="secondary" sensitive muted numberOfLines={1}>
               {item.email}
             </Text>
           )}

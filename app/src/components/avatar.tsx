@@ -26,7 +26,9 @@ export function Avatar({
         styles.avatar,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: tones[toneIndex(seed, tones.length)] },
       ]}>
-      <Text style={{ fontFamily: fonts.semibold, fontSize: size * 0.38 }}>{initial}</Text>
+      <Text sensitive style={{ fontFamily: fonts.semibold, fontSize: size * 0.38 }}>
+        {initial}
+      </Text>
       {unread && <View style={[styles.dot, { backgroundColor: t.hi, borderColor: t.surface }]} />}
     </View>
   );

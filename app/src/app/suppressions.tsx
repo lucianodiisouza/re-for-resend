@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Suppression } from '@/api/resend';
@@ -12,6 +12,7 @@ import { isEmail } from '@/components/form';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { useAddSuppression } from '@/features/actions';
 import { useRemoveSuppression, useSuppressions, type SuppressionFilter } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
@@ -68,11 +69,7 @@ export default function Suppressions() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
-          />
+          <PullRefresh onRefresh={() => list.refetch()} />
         }
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
@@ -169,7 +166,7 @@ function Row({
           onPress={onPress}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text variant="bodyMedium" numberOfLines={1}>
+            <Text variant="bodyMedium" sensitive numberOfLines={1}>
               {item.email}
             </Text>
             <Text variant="caption" color={color} style={{ fontFamily: fonts.medium }}>
