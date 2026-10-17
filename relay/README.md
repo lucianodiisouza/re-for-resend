@@ -34,7 +34,7 @@ All `/v1` calls except registration take `Authorization: Bearer <deviceId>.<devi
 | POST | `/v1/purchases/google` | verify a Play purchase token |
 | POST | `/v1/purchases/restore` | verify and link everything the store returned |
 | POST | `/v1/store/apple/notifications` | App Store Server Notifications v2 (refunds) |
-| POST | `/v1/store/google/rtdn?token=` | Play real-time developer notifications via Pub/Sub push |
+| POST | `/v1/store/google/rtdn` | Play real-time developer notifications via Pub/Sub push (ID token of the service account, or `?token=`) |
 | POST | `/hook/:hookId` | Resend webhook target |
 | GET | `/health` | database + signature + Apple root check (Railway healthcheck) |
 

@@ -1,4 +1,4 @@
-import { verify as verifySig, X509Certificate } from 'node:crypto';
+import { createPublicKey, verify as verifySig, X509Certificate } from 'node:crypto';
 
 // Apple signs StoreKit transactions and App Store Server Notifications as JWS (ES256) with the
 // certificate chain in the "x5c" header: leaf, Apple's WWDR intermediate, Apple Root CA - G3. We pin
@@ -67,4 +67,39 @@ export function verifyAppleJws<T = Record<string, unknown>>(jws: string, root = 
   } catch {
     throw new JwsError('malformed payload');
   }
+}
+
+// Google-signed ID tokens (RS256), as Pub/Sub push sends them when the subscription has authentication
+// on. Keys come from Google's JWKS (fetched by the caller); we check signature, issuer, audience,
+// expiry and the service account the token was minted for.
+export type Jwk = { kid: string; kty: string; n: string; e: string; alg?: string };
+
+export function verifyGoogleIdToken(
+  token: string,
+  keys: Jwk[],
+  want: { audience: string; email: string },
+  now = new Date(),
+) {
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new JwsError('malformed');
+  const [h, p, s] = parts as [string, string, string];
+  let header: { alg?: string; kid?: string };
+  let claims: { iss?: string; aud?: string; exp?: number; iat?: number; email?: string; email_verified?: boolean };
+  try {
+    header = JSON.parse(b64url(h).toString('utf8'));
+    claims = JSON.parse(b64url(p).toString('utf8'));
+  } catch {
+    throw new JwsError('malformed');
+  }
+  if (header.alg !== 'RS256') throw new JwsError('alg');
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new JwsError('unknown key');
+  const key = createPublicKey({ key: { kty: jwk.kty, n: jwk.n, e: jwk.e }, format: 'jwk' });
+  if (!verifySig('sha256', Buffer.from(`${h}.${p}`), key, b64url(s))) throw new JwsError('signature');
+  if (claims.iss !== 'https://accounts.google.com' && claims.iss !== 'accounts.google.com') throw new JwsError('issuer');
+  if (claims.aud !== want.audience) throw new JwsError('audience');
+  const t = now.getTime() / 1000;
+  if (!claims.exp || claims.exp < t - 60 || (claims.iat ?? 0) > t + 60) throw new JwsError('expired');
+  if (claims.email !== want.email || claims.email_verified !== true) throw new JwsError('email');
+  return claims;
 }

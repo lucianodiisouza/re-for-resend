@@ -27,7 +27,9 @@ const schema = z.object({
   GOOGLE_PACKAGE_NAME: z.string().default('dev.oprimo.re'),
   // Play Developer API service account JSON. Without it Google purchases answer 503.
   GOOGLE_SERVICE_ACCOUNT: blob,
-  // Shared secret in the Pub/Sub push URL for Play real-time developer notifications.
+  // Play real-time developer notifications come by Pub/Sub push, authenticated either by an ID token
+  // for this service account (default: the one in GOOGLE_SERVICE_ACCOUNT) or by this secret in the URL.
+  GOOGLE_RTDN_SERVICE_ACCOUNT: z.string().optional(),
   GOOGLE_RTDN_TOKEN: z.string().optional(),
 });
 

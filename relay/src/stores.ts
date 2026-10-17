@@ -1,7 +1,7 @@
 import { createPrivateKey, sign } from 'node:crypto';
 
 import { env } from './env.ts';
-import { verifyAppleJws } from './jws.ts';
+import { verifyAppleJws, verifyGoogleIdToken, type Jwk } from './jws.ts';
 import {
   fromAppleTransaction,
   fromGooglePurchase,
@@ -123,4 +123,40 @@ export async function verifyGoogle(purchaseToken: string, productId: string): Pr
     if (!ack.ok) console.error('play acknowledge', ack.status);
   }
   return purchase;
+}
+
+// Pub/Sub push authentication: the subscription signs each push with an ID token for a service account
+// (by default the one in GOOGLE_SERVICE_ACCOUNT) and the endpoint URL as audience.
+let jwks: { keys: Jwk[]; until: number } | null = null;
+
+async function googleKeys(force = false) {
+  if (!force && jwks && jwks.until > Date.now()) return jwks.keys;
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+  if (!res.ok) throw new PurchaseError('store_unavailable', 503);
+  const { keys } = (await res.json()) as { keys: Jwk[] };
+  jwks = { keys, until: Date.now() + 3_600_000 };
+  return keys;
+}
+
+export function rtdnServiceAccount() {
+  if (env.GOOGLE_RTDN_SERVICE_ACCOUNT) return env.GOOGLE_RTDN_SERVICE_ACCOUNT;
+  if (!env.GOOGLE_SERVICE_ACCOUNT) return null;
+  return (JSON.parse(env.GOOGLE_SERVICE_ACCOUNT) as { client_email?: string }).client_email ?? null;
+}
+
+export async function verifyPubSubPush(authorization: string | undefined) {
+  const token = authorization?.replace(/^Bearer\s+/i, '');
+  const email = rtdnServiceAccount();
+  if (!token || !email) return false;
+  const want = { audience: `${env.PUBLIC_URL}/v1/store/google/rtdn`, email };
+  for (const force of [false, true]) {
+    try {
+      verifyGoogleIdToken(token, await googleKeys(force), want);
+      return true;
+    } catch (e) {
+      // A key rotation shows up as an unknown kid: refresh the key set once.
+      if (!(e instanceof Error) || e.message !== 'unknown key' || force) return false;
+    }
+  }
+  return false;
 }

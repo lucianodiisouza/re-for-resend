@@ -7,7 +7,7 @@ import { entitlement, installOf, registerInstall, savePurchase, setRevoked } fro
 import { env } from '../env.ts';
 import { JwsError, verifyAppleJws } from '../jws.ts';
 import { appleNotificationAction, hashId, PurchaseError, rtdnAction, type Rtdn, type StorePurchase } from '../pro.ts';
-import { appleTransaction, verifyApple, verifyGoogle } from '../stores.ts';
+import { appleTransaction, verifyApple, verifyGoogle, verifyPubSubPush } from '../stores.ts';
 
 // re: Pro for the app: register the install (starts or resumes the trial), verify and restore
 // purchases. And the stores' server notifications, which is how refunds reach us.
@@ -115,12 +115,19 @@ pro.post('/v1/store/apple/notifications', async (c) => {
   return c.json({ ok: true });
 });
 
-// Play real-time developer notifications, pushed by Pub/Sub to ?token=<GOOGLE_RTDN_TOKEN>. Voided
-// purchases (refunds, chargebacks) are revoked; other one-time product events re-read the purchase.
+// Play real-time developer notifications, pushed by Pub/Sub with an ID token (subscription
+// authentication) or to ?token=<GOOGLE_RTDN_TOKEN>. Voided purchases (refunds, chargebacks) are
+// revoked; other one-time product events re-read the purchase.
+const tokenMatches = (given: string | undefined) => {
+  const a = Buffer.from(given ?? '');
+  const b = Buffer.from(env.GOOGLE_RTDN_TOKEN ?? '');
+  return b.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+};
+
 pro.post('/v1/store/google/rtdn', async (c) => {
-  const given = Buffer.from(c.req.query('token') ?? '');
-  const want = Buffer.from(env.GOOGLE_RTDN_TOKEN ?? '');
-  if (!want.length || given.length !== want.length || !timingSafeEqual(given, want)) return c.json({ error: 'unauthorized' }, 401);
+  if (!tokenMatches(c.req.query('token')) && !(await verifyPubSubPush(c.req.header('authorization')))) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
   const msg = z.object({ message: z.object({ data: z.string() }) }).safeParse(await c.req.json().catch(() => null));
   if (!msg.success) return c.json({ ok: true, ignored: 'shape' }); // 2xx so Pub/Sub does not retry junk.
   let n: Rtdn;

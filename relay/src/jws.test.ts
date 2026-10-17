@@ -69,3 +69,32 @@ test('rejects expired certificates and garbage', () => {
 test('the pinned Apple root parses', () => {
   assert.match(APPLE_ROOT_G3, /BEGIN CERTIFICATE/);
 });
+
+import { generateKeyPairSync } from 'node:crypto';
+import { verifyGoogleIdToken } from './jws.ts';
+
+const g = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...(g.publicKey.export({ format: 'jwk' }) as { kty: string; n: string; e: string }), kid: 'k1' };
+const want = { audience: 'https://relay.tryre.dev/v1/store/google/rtdn', email: 're-pro@re-for-resend.iam.gserviceaccount.com' };
+const t0 = Math.floor(Date.now() / 1000);
+const good = { iss: 'https://accounts.google.com', aud: want.audience, email: want.email, email_verified: true, iat: t0, exp: t0 + 3600 };
+function idToken(claims: object, kid = 'k1', key = g.privateKey) {
+  const h = Buffer.from(JSON.stringify({ alg: 'RS256', kid })).toString('base64url');
+  const p = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  return `${h}.${p}.${sign('sha256', Buffer.from(`${h}.${p}`), key).toString('base64url')}`;
+}
+
+test('google id token: accepts Pub/Sub push tokens for our audience and service account', () => {
+  assert.equal(verifyGoogleIdToken(idToken(good), [jwk], want).email, want.email);
+});
+
+test('google id token: rejects other keys, audiences, accounts and expired tokens', () => {
+  const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+  assert.throws(() => verifyGoogleIdToken(idToken(good, 'k1', other), [jwk], want), /signature/);
+  assert.throws(() => verifyGoogleIdToken(idToken(good, 'k2'), [jwk], want), /unknown key/);
+  assert.throws(() => verifyGoogleIdToken(idToken({ ...good, aud: 'https://evil' }), [jwk], want), /audience/);
+  assert.throws(() => verifyGoogleIdToken(idToken({ ...good, email: 'x@y.iam.gserviceaccount.com' }), [jwk], want), /email/);
+  assert.throws(() => verifyGoogleIdToken(idToken({ ...good, email_verified: false }), [jwk], want), /email/);
+  assert.throws(() => verifyGoogleIdToken(idToken({ ...good, exp: t0 - 600 }), [jwk], want), /expired/);
+  assert.throws(() => verifyGoogleIdToken(idToken({ ...good, iss: 'https://evil' }), [jwk], want), /issuer/);
+});
