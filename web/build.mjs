@@ -211,7 +211,7 @@ function landing(L) {
     <div class="hero-grid" id="download">
       <div class="hero-copy">
         <span class="pill"><i class="live"></i>${x.pill}</span>
-        <h1>${x.h1}<span class="caret" aria-hidden="true"></span></h1>
+        <h1>${x.h1.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h1>
         <p class="lede">${x.lede}</p>
         <div class="stores">${x.stores.map(store).join('')}</div>
         <div class="disclaimer">${x.disclaimer}</div>
