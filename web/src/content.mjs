@@ -12,7 +12,7 @@ const ICONS = {
 
 export const pt = (c) => ({
   lang: 'pt-BR',
-  nav: { features: 'Recursos', pricing: 'Preço', support: 'Suporte', download: 'Baixar', theme: 'Tema', skip: 'Pular para o conteúdo' },
+  nav: { features: 'Recursos', pricing: 'Preço', support: 'Suporte', docs: 'Docs', download: 'Baixar', theme: 'Tema', skip: 'Pular para o conteúdo' },
   footer: {
     tagline: 'Feito no Brasil, pra quem responde pelo envio. re: não é afiliado à Resend.',
     otherLang: 'In English',
@@ -63,6 +63,14 @@ export const pt = (c) => ({
     faqKicker: 'Perguntas',
     faqH: 'Antes de instalar',
     faqMore: 'Mais respostas no suporte',
+    midCta: { t: 'Pronto pra largar o dashboard no celular?', b: 'Grátis pra sempre com 1 time. Pro completo nos 7 primeiros dias.', a: 'Quero o re:', docs: 'Ver a documentação' },
+    final: {
+      kicker: 'Em breve',
+      h: 'Pare de abrir o dashboard pra saber se deu bounce.',
+      p: 'O re: avisa quando importa, mostra o porquê e deixa você agir dali mesmo. Chega na App Store e no Google Play em breve.',
+      follow: 'Acompanhar o lançamento no X',
+      docs: 'Ler a documentação',
+    },
     faq: [
       { q: 'É oficial da Resend?', a: 'Não. O re: é independente. Usa a API pública e o login OAuth da Resend, sem relação comercial com a empresa.' },
       { q: 'O que o re: guarda?', a: 'No celular, o token OAuth, no armazenamento seguro do sistema. No relay de push, só o token de push do aparelho, suas preferências de alerta e o signing secret do webhook. Conteúdo de email não é armazenado.' },
@@ -109,7 +117,7 @@ export const pt = (c) => ({
       { id: 'compras', t: 'Compras', p: ['O re: Pro é vendido pela App Store e pelo Google Play. O pagamento é processado pela Apple ou pelo Google. Recebemos só a confirmação da compra (ID da transação e produto), validada pelo relay junto à loja, pra liberar o Pro. Não temos acesso a dados de cartão.'] },
       { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics e os relatórios de falha com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se analytics/falhas forem opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
         ['Acesso e portabilidade', 'Peça uma cópia dos dados do relay ligados ao seu aparelho.'],
-        ['Correção e exclusão', 'Em Ajustes, toque em Apagar dados do relay. A exclusão é imediata. Desinstalar o app apaga o token e o cache local.'],
+        ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay. A exclusão é imediata. Desinstalar o app apaga o token e o cache local.'],
         ['Prazo de resposta', 'Pedidos por email respondidos em até 15 dias.'],
       ] },
       { id: 'contato', t: 'Contato', p: [`Dúvidas sobre esta política ou pedidos sobre seus dados: ${mail(c)}. Controlador: ${v(c.ownerName)}, pessoa física. Encarregado pelo tratamento de dados: ${v(c.dpoName)}.`, 'Se esta política mudar de forma relevante, avisamos no app antes de a mudança valer.'] },
@@ -146,7 +154,7 @@ export const pt = (c) => ({
     status: { name: 'Relay de notificações', ok: 'Operacional', p: 'Se as notificações atrasarem, confira se os alertas estão ligados em Mais, Alertas.', link: 'Ver página de status' },
     faqH: 'Perguntas frequentes',
     faq: [
-      { q: 'Não recebo notificações de bounce', a: 'Abra Mais, Alertas e confira se o evento está ligado. Se aparecer Alertas desconectados, toque em Reparar: o app recria o webhook na sua conta Resend. Confira também se as notificações do re: estão permitidas nos ajustes do sistema.' },
+      { q: 'Não recebo notificações de bounce', a: 'Abra Mais, Alertas e confira se o evento está ligado. Se aparecer Alertas desconectados, toque em Reconectar: o app recria o webhook na sua conta Resend. Confira também se as notificações do re: estão permitidas nos ajustes do sistema.' },
       { q: 'Minha sessão expirou', a: 'O acesso renova sozinho. Se a Resend recusar a renovação, por exemplo porque o acesso do re: foi revogado no painel, a sessão expira e é preciso entrar de novo com a Resend. Seus alertas e preferências continuam salvos.' },
       { q: 'Por que não aparece a Inbox?', a: 'Inboxes está em beta privado na Resend. Peça acesso pelo app em Inbox, Pedir acesso. Assim que a Resend liberar pro seu time, a Inbox aparece sem atualizar o app.' },
       { q: 'Como restauro o re: Pro em outro aparelho?', a: 'Em Ajustes, re: Pro, toque em Restaurar compra usando a mesma conta Apple ou Google da compra original.' },
@@ -162,11 +170,18 @@ export const pt = (c) => ({
     data: 'Pedidos sobre seus dados (LGPD)',
     resendHelp: 'Problemas com a sua conta Resend em si: <a href="https://resend.com/help">resend.com/help</a>',
   },
+
+  docsUi: {
+    menu: 'Menu da documentação', onPage: 'Nesta página', prev: 'Anterior', next: 'Próximo',
+    search: 'Buscar na documentação', searchPh: 'Buscar…', searchEmpty: 'Nada encontrado.', copy: 'Copiar', copied: 'Copiado',
+    helpful: 'Faltou algo nesta página?', helpfulLink: 'Conte no quadro de feedback',
+    cta: { t: 're: chega em breve', b: 'iOS e Android, grátis com Pro opcional.', a: 'Ver o app' },
+  },
 });
 
 export const en = (c) => ({
   lang: 'en',
-  nav: { features: 'Features', pricing: 'Pricing', support: 'Support', download: 'Download', theme: 'Theme', skip: 'Skip to content' },
+  nav: { features: 'Features', pricing: 'Pricing', support: 'Support', docs: 'Docs', download: 'Download', theme: 'Theme', skip: 'Skip to content' },
   footer: {
     tagline: 'Made in Brazil, for whoever answers for deliverability. re: is not affiliated with Resend.',
     otherLang: 'Em português',
@@ -217,6 +232,14 @@ export const en = (c) => ({
     faqKicker: 'Questions',
     faqH: 'Before you install',
     faqMore: 'More answers in support',
+    midCta: { t: 'Ready to stop opening the dashboard on your phone?', b: 'Free forever with 1 team. Full Pro for your first 7 days.', a: 'Get re:', docs: 'Read the docs' },
+    final: {
+      kicker: 'Coming soon',
+      h: 'Stop opening the dashboard to find out if something bounced.',
+      p: 're: tells you when it matters, shows you why and lets you act right there. Landing on the App Store and Google Play soon.',
+      follow: 'Follow the launch on X',
+      docs: 'Read the docs',
+    },
     faq: [
       { q: 'Is it official?', a: 'No. re: is independent. It uses Resend’s public API and OAuth sign-in, with no commercial relationship with the company.' },
       { q: 'What does re: store?', a: 'On your phone, the OAuth token, in the system’s secure storage. On the push relay, only the device push token, your alert preferences and the webhook signing secret. Email content is never stored.' },
@@ -263,7 +286,7 @@ export const en = (c) => ({
       { id: 'purchases', t: 'Purchases', p: ['re: Pro is sold through the App Store and Google Play. Apple or Google processes the payment. We only receive the purchase confirmation (transaction and product IDs), validated by the relay with the store, to unlock Pro. We have no access to card data.'] },
       { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics and crash reports under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics/crash reports are opt-in, switch the basis to consent -->'], list: [
         ['Access and portability', 'Ask for a copy of the relay data tied to your device.'],
-        ['Correction and deletion', 'In Settings, tap Delete relay data. Deletion is immediate. Uninstalling the app removes the token and local cache.'],
+        ['Correction and deletion', 'In More, Alerts, tap Erase my relay data. Deletion is immediate. Uninstalling the app removes the token and local cache.'],
         ['Response time', 'Email requests are answered within 15 days.'],
       ] },
       { id: 'contact', t: 'Contact', p: [`Questions about this policy or requests about your data: ${mail(c)}. Controller: ${v(c.ownerName)}, an individual. Data protection officer: ${v(c.dpoName)}.`, 'If this policy changes materially, we will tell you in the app before the change takes effect.'] },
@@ -300,7 +323,7 @@ export const en = (c) => ({
     status: { name: 'Notification relay', ok: 'Operational', p: 'If notifications are late, check that alerts are on in More, Alerts.', link: 'View status page' },
     faqH: 'Frequently asked questions',
     faq: [
-      { q: 'I don’t get bounce notifications', a: 'Open More, Alerts and check that the event is on. If you see Alerts disconnected, tap Repair: the app recreates the webhook in your Resend account. Also check that notifications for re: are allowed in system settings.' },
+      { q: 'I don’t get bounce notifications', a: 'Open More, Alerts and check that the event is on. If you see Alerts disconnected, tap Reconnect: the app recreates the webhook in your Resend account. Also check that notifications for re: are allowed in system settings.' },
       { q: 'My session expired', a: 'Access renews on its own. If Resend refuses the renewal, for example because re:’s access was revoked in the dashboard, the session expires and you need to sign in with Resend again. Your alerts and preferences stay saved.' },
       { q: 'Why don’t I see the Inbox?', a: 'Inboxes is in private beta at Resend. Request access in the app under Inbox, Request access. As soon as Resend enables it for your team, the Inbox shows up without an app update.' },
       { q: 'How do I restore re: Pro on another device?', a: 'In Settings, re: Pro, tap Restore purchase using the same Apple or Google account as the original purchase.' },
@@ -315,5 +338,12 @@ export const en = (c) => ({
     boardSmall: 'public board',
     data: 'Requests about your data (LGPD/GDPR)',
     resendHelp: 'Problems with your Resend account itself: <a href="https://resend.com/help">resend.com/help</a>',
+  },
+
+  docsUi: {
+    menu: 'Docs menu', onPage: 'On this page', prev: 'Previous', next: 'Next',
+    search: 'Search the docs', searchPh: 'Search…', searchEmpty: 'No results.', copy: 'Copy', copied: 'Copied',
+    helpful: 'Missing something on this page?', helpfulLink: 'Tell us on the feedback board',
+    cta: { t: 're: is coming soon', b: 'iOS and Android, free with optional Pro.', a: 'See the app' },
   },
 });

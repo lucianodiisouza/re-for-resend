@@ -47,6 +47,106 @@
     });
   });
 
+  // Easter egg: type "re" (outside a field) and every "re" on the page lights up for a moment.
+  var lastKey = '', reTimer;
+  addEventListener('keydown', function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key.toLowerCase();
+    if (lastKey === 'r' && k === 'e') {
+      root.classList.add('re-on'); clearTimeout(reTimer);
+      reTimer = setTimeout(function () { root.classList.remove('re-on'); }, 2200);
+    }
+    lastKey = k;
+  });
+
+  // ---- Docs ----
+  var docsNav = document.querySelector('.docs-nav');
+  if (docsNav && matchMedia('(max-width: 820px)').matches) docsNav.open = false;
+
+  // Copy button on code blocks.
+  document.querySelectorAll('.prose .code').forEach(function (box) {
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'copy'; btn.textContent = root.lang === 'en' ? 'Copy' : 'Copiar';
+    btn.addEventListener('click', function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        btn.textContent = root.lang === 'en' ? 'Copied' : 'Copiado'; btn.classList.add('ok');
+        setTimeout(function () { btn.textContent = root.lang === 'en' ? 'Copy' : 'Copiar'; btn.classList.remove('ok'); }, 1600);
+      });
+    });
+    box.appendChild(btn);
+  });
+
+  // "On this page": highlight the section in view.
+  var tocLinks = [].slice.call(document.querySelectorAll('.docs-toc ol a'));
+  if (tocLinks.length) {
+    var heads = tocLinks.map(function (a) { return document.getElementById(a.hash.slice(1)); }).filter(Boolean), ticking = false;
+    var spy = function () {
+      ticking = false;
+      var current = heads[0];
+      heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+      tocLinks.forEach(function (a) { a.classList.toggle('active', a.hash === '#' + current.id); });
+    };
+    spy();
+    addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  }
+
+  // Search (⌘K, Ctrl+K or "/"): fetches the language's index on first open.
+  var sBtn = document.querySelector('[data-search]'), dlg = document.getElementById('search-dlg');
+  if (sBtn && dlg && dlg.showModal) {
+    var input = dlg.querySelector('input'), list = dlg.querySelector('.search-res'), empty = dlg.querySelector('.search-empty');
+    var index = null, sel = 0;
+    var norm = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    var escH = function (t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var mark = function (t, q) {
+      if (!q) return escH(t);
+      var i = norm(t).indexOf(q);
+      return i < 0 ? escH(t) : escH(t.slice(0, i)) + '<mark>' + escH(t.slice(i, i + q.length)) + '</mark>' + escH(t.slice(i + q.length));
+    };
+    var snippet = function (t, q) { var i = norm(t).indexOf(q); return i > 40 ? '…' + t.slice(i - 30) : t; };
+    var render = function () {
+      if (!index) return;
+      var q = norm(input.value.trim()), terms = q.split(/\s+/).filter(Boolean);
+      var hits = index.map(function (e) {
+        var hay = norm(e.p + ' ' + e.h + ' ' + e.x), score = 0;
+        for (var k = 0; k < terms.length; k++) {
+          if (hay.indexOf(terms[k]) < 0) return null;
+          score += (norm(e.h).indexOf(terms[k]) > -1 ? 3 : 0) + (norm(e.p).indexOf(terms[k]) > -1 ? 2 : 0) + 1;
+        }
+        return { e: e, s: score };
+      }).filter(Boolean).sort(function (a, b) { return b.s - a.s; }).slice(0, q ? 12 : 8);
+      sel = 0;
+      list.innerHTML = hits.map(function (h, k) {
+        var e = h.e, first = terms[0] || '';
+        return '<li><a href="' + e.u + '" role="option" aria-selected="' + (k === 0) + '"><small>' + escH(e.p) + '</small><b>' + mark(e.h || e.p, first) + '</b><span>' + mark(snippet(e.x, first), first) + '</span></a></li>';
+      }).join('');
+      empty.hidden = hits.length > 0;
+    };
+    var move = function (d) {
+      var items = list.querySelectorAll('a'); if (!items.length) return;
+      items[sel].setAttribute('aria-selected', 'false');
+      sel = (sel + d + items.length) % items.length;
+      items[sel].setAttribute('aria-selected', 'true'); items[sel].scrollIntoView({ block: 'nearest' });
+    };
+    var open = function () {
+      dlg.showModal(); input.value = ''; input.focus();
+      if (index) return render();
+      fetch(sBtn.dataset.search).then(function (r) { return r.json(); }).then(function (d) { index = d; render(); });
+    };
+    sBtn.addEventListener('click', open);
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (e.key === 'Enter') { var a = list.querySelectorAll('a')[sel]; if (a) { dlg.close(); location.href = a.href; } }
+    });
+    list.addEventListener('click', function (e) { if (e.target.closest('a')) dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    addEventListener('keydown', function (e) {
+      var typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) { e.preventDefault(); dlg.open ? dlg.close() : open(); }
+    });
+  }
+
   if (reduced) return;
 
   // Hero phone: count the metric up and tilt toward the cursor.

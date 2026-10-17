@@ -1,6 +1,6 @@
 # re-web
 
-Site of **re:** at `tryre.dev`: landing, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
+Site of **re:** at `tryre.dev`: landing, docs, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
 
 Small static site with no dependencies, deployed on **Vercel**. `build.mjs` writes `dist/`, and Vercel serves it as static files (`vercel.json`). `serve.mjs` is only for local preview and mimics the same clean URLs and headers.
 
@@ -16,8 +16,10 @@ Opens on http://localhost:3000 (`PORT` overrides it).
 |---|---|
 | `site.config.mjs` | Name, contact email, dates, store links, relay host, OAuth data. **Every `TODO` lives here.** |
 | `src/content.mjs` | All copy, PT-BR and EN. |
+| `src/docs.mjs` | Documentation copy, PT-BR and EN (same slugs and h2 ids in both). |
+| `scripts/og.mjs` | Generates the Open Graph images (`npm run og`, needs Chrome). |
 | `build.mjs` | Layout, pages, CIMD, sitemap. |
-| `public/` | CSS and icons. Copied as-is to `dist/`. |
+| `public/` | CSS, `site.js`, icons and `og/` images. Copied as-is to `dist/`. |
 | `vercel.json` | Vercel build (`node build.mjs` → `dist`), `cleanUrls`, and the `/oauth/client.json` headers. |
 | `serve.mjs` | Local preview: clean URLs, no redirects. |
 
@@ -26,11 +28,20 @@ Routes:
 | URL | Page |
 |---|---|
 | `/`, `/privacy`, `/terms`, `/support` | PT-BR (the URLs the app opens) |
-| `/en/`, `/en/privacy`, `/en/terms`, `/en/support` | English |
+| `/docs`, `/docs/<slug>` | Docs, PT-BR. `/docs/search.json` is the ⌘K search index |
+| `/en/…` | English versions of all of the above |
 | `/oauth/client.json` | CIMD (`application/json`, `cache-control: max-age=300`) |
 | `/brand/logo.png` | `logo_uri` for Resend's consent screen (256 px, from the app icon) |
 
 Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. The PT · EN switch in the header saves the choice and overrides that. The theme is dark by default, and the moon button toggles light (saved in `localStorage`). The fdbk.online widget is on every page, and the support page links the public board.
+
+## SEO
+
+- Every page: canonical, `hreflang` pt-BR/en/x-default, Open Graph (`og:locale`, site name, 1200×630 image) and `summary_large_image` Twitter card.
+- OG images live in `public/og/<pt|en>/<page>.png` (docs pages are `docs-<slug>.png`). After changing a title, run `npm run og` and commit the PNGs. Vercel doesn't generate them. A page without its own image uses its language's landing image.
+- JSON-LD: `MobileApplication` + `WebSite` + `FAQPage` on the landing, `FAQPage` on support, `TechArticle` + `BreadcrumbList` on docs.
+- `sitemap.xml` lists every page with its hreflang twin and `lastmod`. `404.html` is `noindex`. `site.webmanifest` for install metadata.
+- When `appStoreUrl` is set, pages get the `apple-itunes-app` smart banner meta.
 
 ## Before going live (TODOs)
 
@@ -61,7 +72,7 @@ It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the 
 
 ## Deploy (Vercel)
 
-Nothing has been created or deployed. `vercel.json` already has everything the project needs:
+The Vercel project `re-web` is linked to `github.com/lucianodiisouza/re-web`: every push to `main` deploys to production at tryre.dev. `vercel.json` has everything the project needs:
 
 - `framework: null`, no install step, `buildCommand: node build.mjs`, `outputDirectory: dist`.
 - `cleanUrls: true`: `privacy.html` answers at `/privacy` (same for `/terms`, `/support`, `/en/…`). Visiting `/privacy.html` redirects 308 to `/privacy`. The app doesn't use `.html`, so that's fine. `trailingSlash` is left at its default, so `/en` and `/en/` both work.
@@ -91,7 +102,7 @@ In the project: Settings → Domains → Add `tryre.dev` (or `npx vercel@latest 
 
 ## DNS for tryre.dev (Namecheap → Domain List → Manage → Advanced DNS)
 
-For whoever sets up the domain. Nothing has been changed. Namecheap keeps the DNS. You don't need to move nameservers.
+Set up on 2026-10-17 (apex A and `www` CNAME below, plus the relay records). Namecheap keeps the DNS. You don't need to move nameservers.
 
 | Type | Host | Value | Note |
 |---|---|---|---|

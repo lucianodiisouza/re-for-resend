@@ -2,12 +2,14 @@
 // PT-BR lives at /, English at /en/. Pages are written as <name>.html; Vercel's cleanUrls (and
 // serve.mjs locally) answer /privacy without a redirect.
 
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cfg from './site.config.mjs';
 import { pt, en } from './src/content.mjs';
+
+const docsCopy = existsSync(new URL('./src/docs.mjs', import.meta.url)) ? (await import('./src/docs.mjs')).default(cfg) : null;
 
 const root = dirname(fileURLToPath(import.meta.url));
 const out = join(root, 'dist');
@@ -16,9 +18,23 @@ const cssVersion = hashOf('styles.css');
 const jsVersion = hashOf('site.js');
 
 const LOCALES = [
-  { t: pt(cfg), prefix: '', other: '/en' },
-  { t: en(cfg), prefix: '/en', other: '' },
+  { t: pt(cfg), prefix: '', other: '/en', key: 'pt', og: 'pt_BR' },
+  { t: en(cfg), prefix: '/en', other: '', key: 'en', og: 'en_US' },
 ];
+const SITE_NAME = 're: for Resend';
+const BUILT = new Date().toISOString().slice(0, 10);
+
+// OG images live in public/og/<pt|en>/<page>.png (1200×630, made by `npm run og`). Fall back to the
+// language's landing image, then to the app icon.
+const ogKey = (page) => (page === '' ? 'index' : page.replace(/\//g, '-'));
+function ogImage(L, page) {
+  for (const k of [ogKey(page), 'index']) {
+    if (existsSync(join(root, 'public/og', L.key, `${k}.png`))) return { url: `${cfg.siteUrl}/og/${L.key}/${k}.png`, w: 1200, h: 630 };
+  }
+  return { url: `${cfg.siteUrl}/brand/icon-512.png`, w: 512, h: 512 };
+}
+const PUBLISHER = { '@type': 'Person', name: 'OPrimoDev', url: 'https://oprimo.dev', sameAs: ['https://x.com/oprimodev', 'https://youtube.com/@oprimodev', 'https://github.com/lucianodiisouza', 'https://linkedin.com/in/lucianodiisouza'] };
+const faqLd = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map((q) => ({ '@type': 'Question', name: q.q.replace(/<[^>]+>/g, ''), acceptedAnswer: { '@type': 'Answer', text: q.a.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '') } })) });
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const strip = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '');
@@ -81,16 +97,18 @@ function layout(opts) {
   return subliminal(layoutRaw(opts));
 }
 
-function layoutRaw({ L, page, title, description, body, hero = false }) {
+function layoutRaw({ L, page, title, description, body, hero = false, ld = [], type = 'website', docs = false }) {
   const { t, prefix, other } = L;
   const isPt = prefix === '';
   const url = cfg.siteUrl + path(prefix, page);
+  const og = ogImage(L, page);
   const nav = `
     <a class="wordmark" href="${path(prefix, '')}" aria-label="re:">re<span class="colon">:</span></a>
     <nav class="nav" aria-label="${isPt ? 'Principal' : 'Main'}">
       <a class="nav-wide" href="${path(prefix, '')}#features">${t.nav.features}</a>
       <a class="nav-wide" href="${path(prefix, '')}#pricing">${t.nav.pricing}</a>
-      <a${hero ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
+      <a${hero ? ' class="nav-wide"' : ''} href="${path(prefix, 'docs')}"${docs ? ' aria-current="page"' : ''}>${t.nav.docs}</a>
+      <a${hero || docs ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
       <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'English' : 'Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
       <button id="theme" type="button" aria-label="${t.nav.theme}"><span class="i-sun">${icon('M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41', 18)}</span><span class="i-moon">${icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 18)}</span></button>
       ${hero ? `<a class="btn btn-primary" href="#download">${t.nav.download}</a>` : ''}
@@ -108,6 +126,7 @@ function layoutRaw({ L, page, title, description, body, hero = false }) {
     <nav aria-label="${f.product}"><h2>${f.product}</h2><ul>
       <li><a href="${path(prefix, '')}#features">${f.features}</a></li>
       <li><a href="${path(prefix, '')}#pricing">${f.pricing}</a></li>
+      <li><a href="${path(prefix, 'docs')}">${t.nav.docs}</a></li>
       <li><a href="${path(prefix, 'support')}"${cur('support')}>${f.support}</a></li>
       <li><a href="${cfg.feedbackBoardUrl}" target="_blank" rel="noopener">${f.feedback}</a></li>
     </ul></nav>
@@ -135,21 +154,36 @@ function layoutRaw({ L, page, title, description, body, hero = false }) {
 <link rel="alternate" hreflang="pt-BR" href="${cfg.siteUrl + path('', page)}">
 <link rel="alternate" hreflang="en" href="${cfg.siteUrl + path('/en', page)}">
 <link rel="alternate" hreflang="x-default" href="${cfg.siteUrl + path('', page)}">
-<meta name="theme-color" content="#0B0B0C">
-<meta property="og:type" content="website">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F5F5F2" media="(prefers-color-scheme: light)">
+<meta name="author" content="OPrimoDev">
+<meta property="og:site_name" content="${SITE_NAME}">
+<meta property="og:type" content="${type}">
+<meta property="og:locale" content="${L.og}">
+<meta property="og:locale:alternate" content="${isPt ? 'en_US' : 'pt_BR'}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${cfg.siteUrl}/brand/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${og.url}">
+<meta property="og:image:width" content="${og.w}">
+<meta property="og:image:height" content="${og.h}">
+<meta property="og:image:alt" content="${esc(title)}">
+<meta name="twitter:card" content="${og.w > og.h ? 'summary_large_image' : 'summary'}">
 <meta name="twitter:site" content="@oprimodev">
-<link rel="icon" href="/favicon.png" type="image/png">
+<meta name="twitter:creator" content="@oprimodev">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${og.url}">
+${cfg.appStoreUrl ? `<meta name="apple-itunes-app" content="app-id=${cfg.appStoreUrl.match(/id(\d+)/)?.[1] ?? ''}">\n` : ''}<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+${ld.map((d) => `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/styles.css?v=${cssVersion}">
-${headScript(isPt, page)}
+${headScript(isPt && page !== '404', page)}
 </head>
 <body>
 <a class="skip" href="#main">${t.nav.skip}</a>
@@ -244,6 +278,11 @@ function landing(L) {
   </div>
 </div></section>
 
+<section class="mid-cta"><div class="wrap"><div class="mid-cta-in" data-reveal>
+  <div><b>${x.midCta.t}</b><span>${x.midCta.b}</span></div>
+  <div class="mid-cta-actions"><a class="btn btn-primary" href="#download">${x.midCta.a}</a><a class="btn btn-ghost" href="${path(L.prefix, 'docs')}">${x.midCta.docs}</a></div>
+</div></div></section>
+
 <section class="push"><div class="wrap"><div class="push-grid">
   <div class="push-copy" data-reveal>
     <h2 class="section">${x.pushH}</h2><p class="lede">${x.pushP}</p>
@@ -276,7 +315,23 @@ function landing(L) {
   <div class="faq-side" data-reveal><div class="kicker">${x.faqKicker}</div><h2 class="section">${x.faqH}</h2><a class="btn btn-secondary" href="${path(L.prefix, 'support')}">${x.faqMore}</a></div>
   <div class="faq-list">${x.faq.map((q) => `<div><h3>${q.q}</h3><p>${q.a}</p></div>`).join('')}</div>
 </div></div></section>`;
-  return layout({ L, page: '', title: x.title, description: x.description, body, hero: true });
+  const final = `
+<section class="final" id="get"><div class="final-bg" aria-hidden="true"></div><div class="wrap final-in" data-reveal>
+  <span class="pill"><i class="live"></i>${x.final.kicker}</span>
+  <h2>${x.final.h.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h2>
+  <p class="lede">${x.final.p}</p>
+  <div class="stores">${x.stores.map(store).join('')}</div>
+  <div class="final-links"><a href="${cfg.twitter}" target="_blank" rel="noopener">${icon('M4 4l16 16 M20 4 4 20', 16)}<span>${x.final.follow}</span></a><a href="${path(L.prefix, 'docs')}">${icon('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20', 16)}<span>${x.final.docs}</span></a></div>
+</div></section>`;
+  const url = cfg.siteUrl + path(L.prefix, '');
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'MobileApplication', name: SITE_NAME, alternateName: 're:', url, description: x.description, inLanguage: L.t.lang,
+      operatingSystem: 'iOS, Android', applicationCategory: 'DeveloperApplication', image: `${cfg.siteUrl}/brand/icon-512.png`,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: isPt ? 'BRL' : 'USD' }, author: PUBLISHER, publisher: PUBLISHER },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: cfg.siteUrl + path(L.prefix, ''), inLanguage: L.t.lang, publisher: PUBLISHER },
+    faqLd(x.faq),
+  ];
+  return layout({ L, page: '', title: x.title, description: x.description, body: body + final, hero: true, ld });
 }
 
 function legal(L, page) {
@@ -345,7 +400,84 @@ function support(L) {
 var norm=function(s){return s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()};
 q.addEventListener('input',function(){var v=norm(q.value.trim()),n=0;items.forEach(function(d){var hit=!v||norm(d.textContent).indexOf(v)>-1;d.hidden=!hit;if(hit)n++;if(v&&hit)d.open=true});empty.hidden=n>0;});})();
 </script>`;
-  return layout({ L, page: 'support', title: x.title, description: x.description, body });
+  return layout({ L, page: 'support', title: x.title, description: x.description, body, ld: [faqLd(x.faq)] });
+}
+
+// ---- docs ----
+// Copy lives in src/docs.mjs. Each page: sidebar (groups), article, "on this page" (from h2 ids), prev/next.
+const docsPath = (L, slug) => path(L.prefix, slug === 'index' ? 'docs' : `docs/${slug}`);
+const h2s = (html) => [...html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1], t: strip(m[2]) }));
+
+function docsPage(L, slug) {
+  const d = docsCopy[L.key], ui = L.t.docsUi, pg = d.pages[slug];
+  const order = d.groups.flatMap((g) => g.pages);
+  const i = order.indexOf(slug), prev = order[i - 1], next = order[i + 1];
+  const group = d.groups.find((g) => g.pages.includes(slug));
+  const toc = h2s(pg.body);
+  const body = pg.body
+    .replace(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g, '<h2 id="$1"><a class="anchor" href="#$1" aria-hidden="true" tabindex="-1">#</a>$2</h2>')
+    .replace(/<pre( data-title="[^"]*")?>/g, (m, t) => `<div class="code"${t ?? ''}><pre>`).replace(/<\/pre>/g, '</pre></div>');
+  const side = `<nav class="docs-nav-list" aria-label="${d.label}">${d.groups.map((g) => `<div class="docs-group"><div class="kicker">${g.t}</div><ul>${g.pages.map((s) =>
+    `<li><a href="${docsPath(L, s)}"${s === slug ? ' aria-current="page"' : ''}>${d.pages[s].title}</a></li>`).join('')}</ul></div>`).join('')}</nav>`;
+  const search = `<button class="docs-search-btn" type="button" data-search="${path(L.prefix, 'docs/search.json')}">${icon('M21 21l-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z', 16)}<span>${ui.searchPh}</span><kbd>⌘K</kbd></button>`;
+  const html = `<div class="wrap docs-wrap">
+  <aside class="docs-side">
+    ${search}
+    <details class="docs-nav" open><summary>${ui.menu}</summary>${side}</details>
+  </aside>
+  <article class="docs-article">
+    <div class="crumbs"><a href="${docsPath(L, 'index')}">Docs</a><span>/</span><span>${group.t}</span></div>
+    <h1>${pg.title}</h1>
+    <p class="docs-lead">${pg.lead}</p>
+    <div class="prose">${body}</div>
+    <p class="docs-help">${ui.helpful} <a href="${cfg.feedbackBoardUrl}" target="_blank" rel="noopener">${ui.helpfulLink}</a></p>
+    <nav class="pager" aria-label="${ui.prev} / ${ui.next}">
+      ${prev ? `<a class="prev" href="${docsPath(L, prev)}"><small>${ui.prev}</small><b>${d.pages[prev].title}</b></a>` : '<span></span>'}
+      ${next ? `<a class="next" href="${docsPath(L, next)}"><small>${ui.next}</small><b>${d.pages[next].title}</b></a>` : '<span></span>'}
+    </nav>
+  </article>
+  <aside class="docs-toc">
+    ${toc.length ? `<div class="kicker">${ui.onPage}</div><ol>${toc.map((h) => `<li><a href="#${h.id}">${h.t}</a></li>`).join('')}</ol>` : ''}
+    <div class="docs-cta"><span class="app-ico">re<i>:</i></span><b>${ui.cta.t}</b><span>${ui.cta.b}</span><a class="btn btn-primary" href="${path(L.prefix, '')}#download">${ui.cta.a}</a></div>
+  </aside>
+</div>
+<dialog class="search-dlg" id="search-dlg" aria-label="${ui.search}">
+  <label class="search">${icon('M21 21l-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z', 18)}<input type="search" placeholder="${esc(ui.searchPh)}" autocomplete="off" aria-label="${esc(ui.search)}"><kbd>esc</kbd></label>
+  <ul class="search-res" role="listbox"></ul>
+  <p class="search-empty" hidden>${ui.searchEmpty}</p>
+</dialog>`;
+  const url = cfg.siteUrl + docsPath(L, slug);
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'TechArticle', headline: pg.title, description: pg.description, inLanguage: L.t.lang, url, dateModified: BUILT, author: PUBLISHER, publisher: PUBLISHER, isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: cfg.siteUrl } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: cfg.siteUrl + path(L.prefix, '') },
+      { '@type': 'ListItem', position: 2, name: d.label, item: cfg.siteUrl + docsPath(L, 'index') },
+      ...(slug === 'index' ? [] : [{ '@type': 'ListItem', position: 3, name: pg.title, item: url }]),
+    ] },
+  ];
+  const page = slug === 'index' ? 'docs' : `docs/${slug}`;
+  return layout({ L, page, title: `${pg.title} · ${d.label} · re:`, description: pg.description, body: html, ld, type: 'article', docs: true });
+}
+
+// Search index: one entry per page intro and per h2 section. Loaded on demand by site.js.
+function docsIndex(L) {
+  const d = docsCopy[L.key];
+  return JSON.stringify(Object.entries(d.pages).flatMap(([slug, pg]) => {
+    const parts = pg.body.split(/(?=<h2 id=")/);
+    return parts.map((part) => {
+      const m = part.match(/^<h2 id="([^"]+)">([\s\S]*?)<\/h2>/);
+      const text = strip(m ? part.slice(m[0].length) : part).replace(/\s+/g, ' ').trim();
+      return { p: pg.title, h: m ? strip(m[2]) : '', u: docsPath(L, slug) + (m ? `#${m[1]}` : ''), x: (m ? '' : pg.lead + ' ') + text };
+    }).filter((e) => e.h || e.x);
+  }));
+}
+
+function notFound() {
+  const body = `<div class="wrap nf"><div class="kicker">404</div><h1><span class="wordmark">re<span class="colon">:</span></span> 404<span class="caret" aria-hidden="true"></span></h1>
+  <p class="lede">Essa página não existe. <span lang="en">This page doesn’t exist.</span></p>
+  <div class="nf-links"><a class="btn btn-primary" href="/">tryre.dev</a><a class="btn btn-secondary" href="/docs">Docs</a><a class="btn btn-secondary" href="/en/">English</a></div></div>`;
+  return layout({ L: LOCALES[0], page: '404', title: '404 · re:', description: 'Página não encontrada.', body })
+    .replace('<meta name="robots" content="index, follow, max-image-preview:large">', '<meta name="robots" content="noindex">');
 }
 
 // CIMD: https://resend.com/docs/guides/building-a-resend-oauth-client.md
@@ -384,9 +516,28 @@ for (const L of LOCALES) {
   write(join(dir, 'privacy.html'), legal(L, 'privacy'));
   write(join(dir, 'terms.html'), legal(L, 'terms'));
   write(join(dir, 'support.html'), support(L));
+  if (docsCopy) {
+    for (const slug of Object.keys(docsCopy[L.key].pages)) write(join(dir, slug === 'index' ? 'docs/index.html' : `docs/${slug}.html`), docsPage(L, slug));
+    write(join(dir, 'docs/search.json'), docsIndex(L));
+  }
 }
+write('404.html', notFound());
+write('site.webmanifest', JSON.stringify({
+  name: SITE_NAME, short_name: 're:', start_url: '/', display: 'standalone', background_color: '#0B0B0C', theme_color: '#0B0B0C',
+  icons: [{ src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png' }],
+}, null, 2));
 write(cfg.cimdPath.slice(1), cimd());
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${cfg.siteUrl}/sitemap.xml\n`);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${LOCALES.flatMap((L) => ['', 'privacy', 'terms', 'support'].map((p) => `  <url><loc>${cfg.siteUrl + path(L.prefix, p)}</loc></url>`)).join('\n')}\n</urlset>\n`);
+// Sitemap with hreflang alternates, so Google pairs each PT page with its English twin.
+const sitemapPages = ['', 'privacy', 'terms', 'support', ...(docsCopy ? Object.keys(docsCopy.pt.pages).map((s) => (s === 'index' ? 'docs' : `docs/${s}`)) : [])];
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${LOCALES.flatMap((L) => sitemapPages.map((p) => `  <url><loc>${cfg.siteUrl + path(L.prefix, p)}</loc><lastmod>${BUILT}</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="${cfg.siteUrl + path('', p)}"/>
+    <xhtml:link rel="alternate" hreflang="en" href="${cfg.siteUrl + path('/en', p)}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${cfg.siteUrl + path('', p)}"/>
+  </url>`)).join('\n')}
+</urlset>
+`);
 
 console.log(`Built dist/ · CIMD ${statSync(join(out, cfg.cimdPath)).size} bytes at ${cfg.siteUrl + cfg.cimdPath}`);
