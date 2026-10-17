@@ -484,3 +484,88 @@ export type Attachment = {
 export function listEmailAttachments(id: string) {
   return api<List<Attachment>>(`/emails/${enc(id)}/attachments`);
 }
+
+// ---- Automations: event-triggered workflows. The graph is read-only here; it is built in the dashboard.
+
+export type AutomationStatus = 'enabled' | 'disabled';
+
+export type AutomationSummary = {
+  id: string;
+  name: string;
+  status: AutomationStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StepType =
+  | 'trigger'
+  | 'condition'
+  | 'delay'
+  | 'wait_for_event'
+  | 'send_email'
+  | 'add_to_segment'
+  | 'contact_update'
+  | 'contact_delete';
+
+export type AutomationStep = { key: string; type: StepType; config: Record<string, unknown> };
+
+export type ConnectionType = 'default' | 'condition_met' | 'condition_not_met' | 'timeout' | 'event_received';
+
+export type AutomationConnection = { from: string; to: string; type?: ConnectionType };
+
+export type Automation = AutomationSummary & { steps: AutomationStep[]; connections: AutomationConnection[] };
+
+export type RunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped';
+
+export type RunSummary = {
+  id: string;
+  status: RunStatus;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type RunStep = {
+  key: string;
+  type: StepType;
+  status: RunStatus;
+  started_at: string | null;
+  completed_at: string | null;
+  output: unknown;
+  error: unknown;
+  created_at: string;
+};
+
+export type Run = RunSummary & { steps: RunStep[] };
+
+export function listAutomations(q: { limit?: number; after?: string; status?: AutomationStatus } = {}) {
+  return api<List<AutomationSummary>>('/automations', { query: q });
+}
+
+export function getAutomation(id: string) {
+  return api<Automation>(`/automations/${enc(id)}`);
+}
+
+export function updateAutomation(id: string, body: { name?: string; status?: AutomationStatus }) {
+  return api<{ id: string }>(`/automations/${enc(id)}`, { method: 'PATCH', body });
+}
+
+export function stopAutomation(id: string) {
+  return api<{ id: string }>(`/automations/${enc(id)}/stop`, { method: 'POST' });
+}
+
+export function duplicateAutomation(id: string) {
+  return api<{ id: string }>(`/automations/${enc(id)}/duplicate`, { method: 'POST' });
+}
+
+export function deleteAutomation(id: string) {
+  return api<unknown>(`/automations/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function listAutomationRuns(id: string, q: { limit?: number; after?: string; status?: string } = {}) {
+  return api<List<RunSummary>>(`/automations/${enc(id)}/runs`, { query: q });
+}
+
+export function getAutomationRun(id: string, runId: string) {
+  return api<Run>(`/automations/${enc(id)}/runs/${enc(runId)}`);
+}

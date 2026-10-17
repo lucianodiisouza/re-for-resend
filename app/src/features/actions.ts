@@ -26,7 +26,7 @@ import {
 // Edits, deletes and creations on screens that already list things. Each mutation refreshes the
 // lists it touches; screens decide about confirmation and Face ID.
 
-function useAction<V, R>(fn: (v: V) => Promise<R>, keys: (v: V, r?: R) => QueryKey[]) {
+export function useAction<V, R>(fn: (v: V) => Promise<R>, keys: (v: V, r?: R) => QueryKey[]) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,

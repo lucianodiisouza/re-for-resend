@@ -12,6 +12,7 @@ import {
   SquareTerminal,
   Users,
   Webhook,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ const GROUPS: { key: string; items: Item[] }[] = [
     items: [
       { key: 'broadcasts', icon: Megaphone, href: '/broadcasts' },
       { key: 'templates', icon: LayoutTemplate, href: '/templates' },
+      { key: 'automations', icon: Workflow, href: '/automations' },
     ],
   },
   {

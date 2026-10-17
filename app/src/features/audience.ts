@@ -29,7 +29,7 @@ import type { Palette } from '@/theme/tokens';
 type Page<T> = { has_more: boolean; data: T[] };
 
 // Cursor pagination is the same everywhere: the next page starts after the last id.
-function useCursorList<T extends { id: string }>(key: unknown[], fetch: (after?: string) => Promise<Page<T>>) {
+export function useCursorList<T extends { id: string }>(key: unknown[], fetch: (after?: string) => Promise<Page<T>>) {
   const q = useInfiniteQuery({
     queryKey: key,
     staleTime: 60_000,
