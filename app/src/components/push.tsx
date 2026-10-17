@@ -3,8 +3,10 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { syncDevice } from '@/features/alerts';
+import { registerCategories, type PushData } from '@/features/push-actions';
 import { useLang } from '@/i18n';
 import { track } from '@/lib/analytics';
+import { useLockPref } from '@/lib/biometric';
 
 // Alerts show as banners even with the app open: they are the reason the user turned push on.
 Notifications.setNotificationHandler({
@@ -16,11 +18,14 @@ Notifications.setNotificationHandler({
   }),
 });
 
-type Data = { kind?: string; emailId?: string; domainId?: string };
-
-// Opens what the push was about: the email, the domain, the inbox, or the alerts screen.
-function open(data: Data) {
+// Opens what the push was about: the thread, the email, the domain, the inbox, or the alerts screen.
+function open(r: Notifications.NotificationResponse) {
+  if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return; // buttons: push-actions.ts
+  const data = r.notification.request.content.data as PushData;
+  if (data.kind === 'action_result') return;
   track('push_opened', { kind: data.kind ?? null, target: data.emailId ? 'email' : data.domainId ? 'domain' : null });
+  if (data.kind === 'received' && data.inboxId && data.threadId)
+    return router.push({ pathname: '/thread/[id]', params: { id: data.threadId, inbox: data.inboxId } });
   if (data.emailId) return router.push({ pathname: '/email/[id]', params: { id: data.emailId } });
   if (data.domainId) return router.push({ pathname: '/domain/[id]', params: { id: data.domainId } });
   if (data.kind === 'received') return router.push('/inbox');
@@ -29,18 +34,23 @@ function open(data: Data) {
 
 export function PushBridge() {
   const lang = useLang();
+  const lockOpen = useLockPref('lock.open');
+  const lockDestructive = useLockPref('lock.destructive');
 
   // The relay writes pushes in the device language, so it hears about every switch.
   useEffect(() => {
     void syncDevice();
   }, [lang]);
 
+  // Button titles follow the language; Face ID on the buttons follows the switches in Ajustes.
+  useEffect(() => {
+    void registerCategories();
+  }, [lang, lockOpen, lockDestructive]);
+
   useEffect(() => {
     const last = Notifications.getLastNotificationResponse();
-    if (last) open(last.notification.request.content.data as Data);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) =>
-      open(r.notification.request.content.data as Data),
-    );
+    if (last) open(last);
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, []);
 

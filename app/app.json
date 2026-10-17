@@ -11,7 +11,10 @@
       "bundleIdentifier": "dev.oprimo.re",
       "supportsTablet": true,
       "infoPlist": {},
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
     },
     "android": {
       "package": "dev.oprimo.re",

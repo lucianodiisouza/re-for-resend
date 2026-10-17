@@ -75,10 +75,12 @@ export function replyToEmail(
   threadId: string,
   emailId: string,
   body: { text: string; reply_all?: boolean },
+  team?: string,
 ) {
   return api<{ id: string }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/emails/${enc(emailId)}/reply`, {
     method: 'POST',
     body,
+    team,
   });
 }
 

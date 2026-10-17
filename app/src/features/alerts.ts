@@ -6,10 +6,10 @@ import { Platform } from 'react-native';
 
 import {
   connectWebhook,
+  ensureDevice,
   forgetDevice,
   hasDevice,
   listSubscriptions,
-  registerDevice,
   removeSubscription,
   reserveSubscription,
   sendTest,
@@ -64,6 +64,8 @@ export function defaultPrefs(): AlertPrefs {
       'domain.updated': true,
     },
     bounceThreshold: 2,
+    grouping: { window: 15, byKind: false },
+    onCall: { enabled: false, until: null },
     dnd: {
       enabled: false,
       start: '23:00',
@@ -99,6 +101,13 @@ async function pushToken() {
     await Notifications.setNotificationChannelAsync('alerts', {
       name: i18n.t('alerts.channel'),
       importance: AndroidImportance.HIGH,
+    });
+    // Modo plantão: its own channel so the user can give it an alarm sound in the system settings.
+    await Notifications.setNotificationChannelAsync('oncall', {
+      name: i18n.t('alerts.oncallChannel'),
+      importance: AndroidImportance.MAX,
+      bypassDnd: true,
+      vibrationPattern: [0, 400, 200, 400, 200, 400],
     });
   }
   return (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
@@ -143,13 +152,8 @@ export function useEnableAlerts() {
       }
       if (status !== 'granted') throw new AlertsError('denied');
       const token = await pushToken();
-      if (await hasDevice()) await updateDevice({ pushToken: token, locale: i18n.language });
-      else
-        await registerDevice({
-          platform: Platform.OS === 'ios' ? 'ios' : 'android',
-          locale: i18n.language,
-          pushToken: token,
-        });
+      await ensureDevice(i18n.language);
+      await updateDevice({ pushToken: token, locale: i18n.language });
 
       const team = await teamId();
       if (!team) throw new AlertsError('no_team');
