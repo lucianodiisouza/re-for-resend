@@ -10,6 +10,7 @@
     "@react-native-firebase/app": "^26.4.0",
     "@tanstack/react-query": "^5.104.3",
     "expo": "~58.0.14",
+    "expo-alternate-app-icons": "^8.0.0",
     "expo-application": "~58.1.2",
     "expo-build-properties": "~58.0.11",
     "expo-clipboard": "~58.0.3",

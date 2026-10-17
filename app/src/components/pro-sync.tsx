@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { useAlerts, useUpdatePrefs } from '@/features/alerts';
 import { hasPro, usePro } from '@/features/pro';
+import { currentIcon, setAppIcon } from '@/lib/app-icon';
 import { prefs as kv } from '@/lib/storage';
 
 const PAUSED = 'pro.pausedRules';
@@ -44,6 +45,11 @@ export function ProSync() {
       });
     }
   }, [sub, unlocked, pro.kind, mutate]);
+
+  // B and C are Pro icons: on the free plan the home screen goes back to A · Wordmark.
+  useEffect(() => {
+    if (pro.kind === 'free' && currentIcon() !== 'A') setAppIcon('A').catch(() => {});
+  }, [pro.kind]);
 
   return null;
 }

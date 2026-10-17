@@ -11,6 +11,10 @@ export type Inbox = {
   unread: number;
   last_received: string | null;
   created_at: string;
+  drafts?: number;
+  domain_id?: string;
+  // Set when the inbox was created with forwarding: mail sent here lands in the inbox without an MX record.
+  receiving_address?: string | null;
 };
 
 export type Folder = 'inbox' | 'archive' | 'spam' | 'trash' | 'sent';
@@ -53,6 +57,22 @@ const enc = encodeURIComponent;
 
 export function listInboxes() {
   return api<List<Inbox>>('/inboxes');
+}
+
+export function getInbox(inboxId: string) {
+  return api<Inbox>(`/inboxes/${enc(inboxId)}`);
+}
+
+export function createInbox(body: { email_address: string; name?: string; from_name?: string; forwarding?: boolean }) {
+  return api<{ id: string }>('/inboxes', { method: 'POST', body });
+}
+
+export function updateInbox(inboxId: string, body: { name?: string; from_name?: string }) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}`, { method: 'PATCH', body });
+}
+
+export function deleteInbox(inboxId: string) {
+  return api<{ id: string; deleted: boolean }>(`/inboxes/${enc(inboxId)}`, { method: 'DELETE' });
 }
 
 export function listThreads(inboxId: string, q: { folders?: Folder[]; limit?: number; after?: string } = {}) {

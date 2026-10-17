@@ -1,6 +1,14 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Bell, ChevronDown, Inbox as InboxIcon, Users } from 'lucide-react-native';
+import {
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Inbox as InboxIcon,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -78,7 +86,7 @@ export default function InboxTab() {
     );
   }
   if (!inboxes.data.length) {
-    // Inboxes are created on the dashboard, so pulling down is how the app notices a new one.
+    // Pulling down also picks up an inbox created on the dashboard.
     return (
       <Screen
         refreshControl={
@@ -92,6 +100,9 @@ export default function InboxTab() {
           {tr('inbox.title')}
         </Text>
         <Text muted>{tr('inbox.noInboxes')}</Text>
+        <View style={{ flexDirection: 'row' }}>
+          <Button label={tr('inboxes.new')} onPress={() => router.push('/new/inbox')} />
+        </View>
       </Screen>
     );
   }
@@ -130,14 +141,13 @@ function InboxView() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tr('inbox.switchInbox')}
-          disabled={list.length < 2}
           onPress={() => setPicker(true)}
           style={{ alignSelf: 'stretch', gap: 2, paddingRight: 52 }}>
           <View style={styles.titleRow}>
             <Text variant="screenTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
               {named(inbox) ? inbox.name : tr('inbox.title')}
             </Text>
-            {list.length > 1 && <ChevronDown size={20} color={t.muted} strokeWidth={2} />}
+            <ChevronDown size={20} color={t.muted} strokeWidth={2} />
           </View>
           <Text variant="secondary" muted numberOfLines={1}>
             {inbox.email_address}
@@ -273,30 +283,73 @@ function InboxView() {
 
       <Modal visible={picker} transparent animationType="fade" onRequestClose={() => setPicker(false)}>
         <Pressable style={[styles.scrim, { backgroundColor: t.scrim }]} onPress={() => setPicker(false)}>
-          <View style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
-            {list.map((i) => (
-              <Pressable
-                key={i.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: i.id === inbox.id }}
-                onPress={() => pick(i.id)}
-                style={({ pressed }) => [styles.sheetRow, { borderColor: t.divider }, pressed && { opacity: 0.6 }]}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyMedium">{named(i) ? i.name : i.email_address}</Text>
-                  {named(i) && (
-                    <Text variant="secondary" muted>
-                      {i.email_address}
-                    </Text>
-                  )}
-                </View>
-                {i.unread > 0 && (
-                  <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-                    {i.unread}
-                  </Text>
-                )}
-              </Pressable>
-            ))}
-          </View>
+          {/* Reference: lt-InboxSwitcher. */}
+          <Pressable
+            accessibilityViewIsModal
+            style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
+            <View style={[styles.handle, { backgroundColor: t.fill }]} />
+            <Text style={styles.sheetTitle} accessibilityRole="header">
+              {tr('inboxes.title')}
+            </Text>
+            <View style={[styles.sheetList, { borderColor: t.border }]}>
+              {list.map((i, n) => {
+                const on = i.id === inbox.id;
+                return (
+                  <Pressable
+                    key={i.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => pick(i.id)}
+                    style={({ pressed }) => [
+                      styles.sheetRow,
+                      n < list.length - 1 && { borderBottomWidth: 1, borderColor: t.divider },
+                      pressed && { opacity: 0.6 },
+                    ]}>
+                    <View style={[styles.sheetIcon, { backgroundColor: on ? t.priBg : t.fill }]}>
+                      <InboxIcon size={18} color={on ? t.priFg : t.text} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="bodyMedium" numberOfLines={1}>
+                        {i.email_address}
+                      </Text>
+                      {named(i) && (
+                        <Text variant="secondary" muted numberOfLines={1}>
+                          {i.name}
+                        </Text>
+                      )}
+                    </View>
+                    {i.unread > 0 && (
+                      <View style={[styles.sheetCount, { backgroundColor: t.fill }]}>
+                        <Text variant="caption" style={{ fontFamily: fonts.monoMedium }}>
+                          {i.unread}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={{ width: 20, alignItems: 'center' }}>
+                      {on && <Check size={20} color={t.text} strokeWidth={2} />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setPicker(false);
+                router.push('/inboxes');
+              }}
+              style={({ pressed }) => [
+                styles.manage,
+                { backgroundColor: t.surface, borderColor: t.border },
+                pressed && { opacity: 0.6 },
+              ]}>
+              <SlidersHorizontal size={18} color={t.text} strokeWidth={2} />
+              <Text variant="bodyMedium" style={{ flex: 1 }}>
+                {tr('inboxes.manage')}
+              </Text>
+              <ChevronRight size={16} color={t.muted} strokeWidth={2} />
+            </Pressable>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>
@@ -440,7 +493,27 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   empty: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32 },
   scrim: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 8 },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 8, gap: 14 },
+  handle: { alignSelf: 'center', width: 36, height: 5, borderRadius: radius.chip },
+  sheetTitle: { fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.4 },
+  sheetList: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 64 },
+  sheetIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  sheetCount: {
+    minWidth: 24,
+    borderRadius: radius.chip,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    alignItems: 'center',
+  },
+  manage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.button,
+    paddingHorizontal: 14,
+  },
   badge: { alignSelf: 'flex-start', borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 4 },
 });
