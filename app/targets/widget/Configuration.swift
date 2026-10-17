@@ -11,14 +11,26 @@ struct TeamOptions: DynamicOptionsProvider {
     let items = (ReSummary.load()?.teams ?? []).map { IntentItem<String>($0.id, title: "\($0.name)") }
     return ItemCollection(sections: [ItemSection(items: items)])
   }
+
 }
 
 enum WidgetMetric: String {
   case sent, bounce, inbox
 }
 
+// The stored value is also what the configuration sheet shows for a default, so it is the label.
 enum WidgetPeriod: String {
-  case day, week
+  case day = "24h"
+  case week = "7d"
+
+  // Values saved by earlier builds.
+  init?(stored: String?) {
+    switch stored {
+    case "24h", "day": self = .day
+    case "7d", "week": self = .week
+    default: return nil
+    }
+  }
 }
 
 // Metric and period are also plain strings with options: AppEnum parameters came back nil in the
@@ -49,6 +61,8 @@ struct PeriodOptions: DynamicOptionsProvider {
       ])
     ])
   }
+
+  func defaultResult() async -> String? { WidgetPeriod.day.rawValue }
 }
 
 struct MetricsConfigIntent: WidgetConfigurationIntent {

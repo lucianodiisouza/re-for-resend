@@ -92,18 +92,26 @@ function period(o: Overview | undefined, tracksOpens: boolean): Period | undefin
 
 type Cache = ReturnType<typeof useQueryClient>;
 
+// `from` is the thread's latest sender, which is the inbox itself after a reply. Like the inbox
+// screen, the row names the other party: the first recipient then.
+function otherParty(t: Thread, self: string) {
+  const from = parseAddress(t.from);
+  return (from.address.toLowerCase() === self && t.to[0] ? parseAddress(t.to[0]) : from).name;
+}
+
 function inboxSummary(qc: Cache): TeamSummary['inbox'] {
   const inboxes = qc.getQueryData<Inbox[]>(['inboxes']);
   if (!inboxes?.length) return undefined;
   const inbox = inboxes.find((i) => i.id === savedInbox()) ?? inboxes[0];
   const pages = qc.getQueryData<InfiniteData<{ data: Thread[] }>>(['threads', inbox.id, 'inbox']);
   // Latest threads, unread first: an inbox with nothing unread still shows its last messages.
-  const threads = [...(pages?.pages[0]?.data ?? [])].sort((a, b) => Number(a.read) - Number(b.read)).slice(0, 3);
+  const threads = [...(pages?.pages[0]?.data ?? [])].sort((a, b) => Number(a.read) - Number(b.read)).slice(0, 5);
+  const self = inbox.email_address.toLowerCase();
   return {
     address: inbox.email_address,
     unread: inbox.unread,
     threads: threads.map((t) => ({
-      from: parseAddress(t.from).name,
+      from: otherParty(t, self),
       subject: t.subject ?? '',
       at: parseApiDate(t.received_at),
       unread: !t.read,

@@ -32,7 +32,7 @@ struct MetricsProvider: AppIntentTimelineProvider {
   func snapshot(for config: MetricsConfigIntent, in context: Context) async -> ReEntry {
     let s = ReSummary.load() ?? (context.isPreview ? .sample : nil)
     return ReEntry(
-      date: .now, summary: s, team: s?.team(config.team), metric: config.metric.flatMap(WidgetMetric.init(rawValue:)), week: config.period == WidgetPeriod.week.rawValue)
+      date: .now, summary: s, team: s?.team(config.team), metric: config.metric.flatMap(WidgetMetric.init(rawValue:)), week: WidgetPeriod(stored: config.period) == .week)
   }
 
   func timeline(for config: MetricsConfigIntent, in context: Context) async -> Timeline<ReEntry> {
@@ -65,7 +65,7 @@ struct MetricsWidget: Widget {
     }
     .configurationDisplayName("Metrics")
     .description("Sent, bounce or inbox for a team.")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
   }
 }
 

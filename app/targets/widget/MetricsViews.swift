@@ -33,10 +33,25 @@ struct MetricsWidgetView: View {
     let week = entry.week ? team.week != nil || team.day == nil : team.day == nil && team.week != nil
     let period = team.period(week)
     switch (family, metric) {
-    case (.systemMedium, .inbox): InboxMedium(team: team, p: p, f: f)
+    case (.systemLarge, .inbox): InboxList(team: team, maxRows: 5, p: p, f: f)
+    case (.systemLarge, .sent), (.systemLarge, .bounce):
+      // Large: the medium card on top and the inbox below, on the same left edge.
+      VStack(alignment: .leading, spacing: 0) {
+        Group {
+          if metric == .sent {
+            SentMedium(period: period, week: week, p: p, f: f)
+          } else {
+            CardMedium(card: .bounce(team, period, week, f), team: team, p: p, f: f)
+          }
+        }
+        .frame(height: 126)
+        Rectangle().fill(p.divider).frame(height: 1).padding(.vertical, 16)
+        InboxList(team: team, maxRows: 3, p: p, f: f)
+      }
+    case (.systemMedium, .inbox): InboxList(team: team, maxRows: 2, p: p, f: f)
     case (.systemMedium, .sent): SentMedium(period: period, week: week, p: p, f: f)
     case (.systemMedium, .bounce): CardMedium(card: .bounce(team, period, week, f), team: team, p: p, f: f)
-    case (_, .inbox): CardSmall(card: .inbox(team, f), p: p, f: f)
+    case (_, .inbox): InboxSmall(team: team, p: p, f: f)
     case (_, .sent): CardSmall(card: .sent(period, week, f), p: p, f: f)
     default: CardSmall(card: .bounce(team, period, week, f), p: p, f: f)
     }
@@ -216,41 +231,117 @@ struct SentMedium: View {
   }
 }
 
-struct InboxMedium: View {
+// Inbox list (medium: 2 rows, large: 5). One left edge for everything: the ":" tile, the address,
+// the senders and the subjects. Unread is marked by a dot beside the time and a semibold sender.
+// With fewer threads than rows, a footer (unread · bounce 24h) sits on the bottom edge so the card
+// never ends in a block of empty space; with none, the message is centred in the area below the header.
+struct InboxList: View {
   let team: ReTeam
+  let maxRows: Int
   let p: RePalette
   let f: ReFormat
 
   var body: some View {
+    let threads = Array((team.inbox?.threads ?? []).prefix(maxRows))
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
         ReBadge(size: 20, edge: p.isDark)
         Text(team.inbox?.address ?? "Inbox").font(ReFont.ui(13, .semibold)).foregroundColor(p.text).lineLimit(1)
           .truncationMode(.middle)
-        if let inbox = team.inbox, inbox.unread > 0 {
-          (Text("· ") + Text(f.number(inbox.unread)).font(ReFont.mono(13)) + Text(f.t(" não lidas", " unread")))
-            .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1).fixedSize()
-        }
         Spacer(minLength: 0)
       }
-      if let threads = team.inbox?.threads, !threads.isEmpty {
-        ForEach(Array(threads.prefix(2).enumerated()), id: \.offset) { _, th in
+      if threads.isEmpty {
+        Spacer(minLength: 8)
+        VStack(spacing: 8) {
+          Image(systemName: "tray").font(.system(size: maxRows >= 5 ? 26 : 18, weight: .regular)).foregroundColor(p.muted)
+          Text(team.inbox == nil ? f.t("Nenhuma inbox neste time.", "No inbox on this team.") : f.t("Nenhuma conversa ainda.", "No conversations yet."))
+            .font(ReFont.ui(13)).foregroundColor(p.muted)
+        }
+        .frame(maxWidth: .infinity)
+        Spacer(minLength: 8)
+        footer
+      } else {
+        ForEach(Array(threads.enumerated()), id: \.offset) { _, th in
           Rectangle().fill(p.divider).frame(height: 1).padding(.top, 9)
           ThreadRow(thread: th, p: p, f: f).padding(.top, 8)
         }
-        Spacer(minLength: 0)
+        // A short list in the large size would leave a block of empty space: a quiet note sits centred
+        // in what is left instead.
+        if maxRows >= 5 && threads.count <= 2 {
+          Rectangle().fill(p.divider).frame(height: 1).padding(.top, 9)
+          Spacer(minLength: 8)
+          VStack(spacing: 8) {
+            Image(systemName: "tray").font(.system(size: 20, weight: .regular)).foregroundColor(p.muted)
+            Text(f.t("Sem outras conversas.", "No other conversations.")).font(ReFont.ui(13)).foregroundColor(p.muted)
+          }
+          .frame(maxWidth: .infinity)
+          Spacer(minLength: 8)
+        } else {
+          Spacer(minLength: 0)
+        }
+        // The large list has room for the footer even when full; the medium one only when short.
+        if threads.count < maxRows || maxRows >= 5 { footer }
+      }
+    }
+  }
+
+  private var footer: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Rectangle().fill(p.divider).frame(height: 1)
+      HStack(spacing: 0) {
+        let unread = team.inbox?.unread ?? 0
+        (Text(f.number(unread)).font(ReFont.mono(12)).foregroundColor(unread > 0 ? p.text : p.muted)
+          + Text(f.t(unread == 1 ? " não lida" : " não lidas", " unread")))
+        Spacer(minLength: 8)
+        (Text("bounce 24h ") + Text(f.percent(team.day?.bounceRate)).font(ReFont.mono(12))
+          .foregroundColor((team.day?.bounceRate ?? 0) > 0 ? p.warn : p.muted))
+      }
+      .font(ReFont.ui(12)).foregroundColor(p.muted).lineLimit(1)
+    }
+  }
+}
+
+// Small inbox: unread count up top, the latest conversation anchored to the bottom edge.
+struct InboxSmall: View {
+  let team: ReTeam
+  let p: RePalette
+  let f: ReFormat
+
+  var body: some View {
+    let unread = team.inbox?.unread ?? 0
+    let last = team.inbox?.threads.first
+    VStack(alignment: .leading, spacing: 0) {
+      HStack {
+        Text("Inbox").font(ReFont.ui(13)).foregroundColor(p.muted)
+        Spacer(minLength: 4)
+        ReBadge(size: 18, edge: p.isDark)
+      }
+      Spacer(minLength: 6)
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(f.number(unread)).font(ReFont.mono(36, .medium)).tracking(-1).foregroundColor(p.text)
+          .lineLimit(1).minimumScaleFactor(0.5)
+        Text(f.t(unread == 1 ? "não lida" : "não lidas", "unread")).font(ReFont.ui(13)).foregroundColor(p.muted)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 6)
+      if let last {
+        Rectangle().fill(p.divider).frame(height: 1).padding(.bottom, 8)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text(last.from).font(ReFont.ui(13, (last.unread ?? true) ? .semibold : .regular)).foregroundColor(p.text)
+            .lineLimit(1)
+          Spacer(minLength: 2)
+          Text(f.time(last.at)).font(ReFont.mono(11)).foregroundColor(p.muted).fixedSize()
+        }
+        Text(last.subject.isEmpty ? f.t("(sem assunto)", "(no subject)") : last.subject)
+          .font(ReFont.ui(12)).foregroundColor(p.muted).lineLimit(1)
       } else {
-        Rectangle().fill(p.divider).frame(height: 1).padding(.top, 9)
-        Spacer(minLength: 0)
         Text(team.inbox == nil ? f.t("Nenhuma inbox neste time.", "No inbox on this team.") : f.t("Nenhuma conversa ainda.", "No conversations yet."))
-          .font(ReFont.ui(13)).foregroundColor(p.muted)
-        Spacer(minLength: 0)
+          .font(ReFont.ui(12)).foregroundColor(p.muted).lineLimit(2)
       }
     }
   }
 }
 
-// Unread: lime/ink dot and semibold sender. Read: same grid, no dot, regular weight.
 struct ThreadRow: View {
   let thread: ReThread
   let p: RePalette
@@ -258,17 +349,17 @@ struct ThreadRow: View {
 
   var body: some View {
     let unread = thread.unread ?? true
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Circle().fill(unread ? p.hi : .clear).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-      VStack(alignment: .leading, spacing: 2) {
-        HStack(alignment: .firstTextBaseline) {
-          Text(thread.from).font(ReFont.ui(14, unread ? .semibold : .regular)).foregroundColor(p.text).lineLimit(1)
-          Spacer(minLength: 8)
-          Text(f.time(thread.at)).font(ReFont.mono(12)).foregroundColor(p.muted).fixedSize()
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(thread.from).font(ReFont.ui(14, unread ? .semibold : .regular)).foregroundColor(p.text).lineLimit(1)
+        Spacer(minLength: 8)
+        if unread {
+          Circle().fill(p.hi).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
         }
-        Text(thread.subject.isEmpty ? f.t("(sem assunto)", "(no subject)") : thread.subject)
-          .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
+        Text(f.time(thread.at)).font(ReFont.mono(12)).foregroundColor(p.muted).fixedSize()
       }
+      Text(thread.subject.isEmpty ? f.t("(sem assunto)", "(no subject)") : thread.subject)
+        .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
     }
   }
 }
