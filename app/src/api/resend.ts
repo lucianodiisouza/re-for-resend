@@ -34,13 +34,7 @@ export function getMetrics(q: {
 }
 
 export type DomainStatus =
-  | 'not_started'
-  | 'pending'
-  | 'verified'
-  | 'failed'
-  | 'temporary_failure'
-  | 'partially_verified'
-  | 'partially_failed';
+  'not_started' | 'pending' | 'verified' | 'failed' | 'temporary_failure' | 'partially_verified' | 'partially_failed';
 
 export type Domain = {
   id: string;
@@ -147,4 +141,51 @@ export function sendEmail(body: {
   tags?: { name: string; value: string }[];
 }) {
   return api<{ id: string }>('/emails', { method: 'POST', body });
+}
+
+// Retrieve and list return no token suffix and no permission: only name and usage dates.
+export type ApiKey = { id: string; name: string; created_at: string; last_used_at: string | null };
+
+export function listApiKeys() {
+  return api<{ object: 'list'; has_more: boolean; data: ApiKey[] }>('/api-keys');
+}
+
+export function deleteApiKey(id: string) {
+  return api<unknown>(`/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export type Webhook = {
+  id: string;
+  created_at: string;
+  status: 'enabled' | 'disabled';
+  endpoint: string;
+  events: string[];
+};
+
+export function listWebhooks() {
+  return api<{ object: 'list'; has_more: boolean; data: Webhook[] }>('/webhooks');
+}
+
+export function updateWebhook(id: string, body: { status?: Webhook['status'] }) {
+  return api<{ id: string }>(`/webhooks/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+}
+
+export type LogEntry = {
+  id: string;
+  created_at: string;
+  endpoint: string;
+  method: string;
+  response_status: number;
+  user_agent: string | null;
+};
+
+// request_body and response_body mirror the logged call, so their shape depends on the endpoint.
+export type Log = LogEntry & { request_body?: unknown; response_body?: unknown };
+
+export function listLogs(q: { limit?: number; after?: string } = {}) {
+  return api<{ object: 'list'; has_more: boolean; data: LogEntry[] }>('/logs', { query: q });
+}
+
+export function getLog(id: string) {
+  return api<Log>(`/logs/${encodeURIComponent(id)}`);
 }

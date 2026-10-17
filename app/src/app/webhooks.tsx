@@ -1,0 +1,158 @@
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Webhook } from '@/api/resend';
+import { TopBar } from '@/components/list';
+import { Text } from '@/components/text';
+import { parseApiDate } from '@/features/emails';
+import { useToggleWebhook, useWebhooks } from '@/features/ops';
+import { formatDay } from '@/lib/format';
+import { useTheme } from '@/theme/theme';
+import { fonts, radius } from '@/theme/tokens';
+
+export default function Webhooks() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const hooks = useWebhooks();
+  const list = hooks.data ?? [];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <TopBar />
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+        refreshControl={
+          <RefreshControl tintColor={t.muted} refreshing={hooks.isRefetching} onRefresh={() => void hooks.refetch()} />
+        }>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('webhooks.title')}
+        </Text>
+
+        {hooks.isPending ? (
+          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+        ) : hooks.isError ? (
+          <View style={{ gap: 12, alignItems: 'flex-start' }}>
+            <Text muted>{tr('webhooks.loadError')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => hooks.refetch()} hitSlop={8}>
+              <Text variant="bodyMedium">{tr('webhooks.retry')}</Text>
+            </Pressable>
+          </View>
+        ) : list.length === 0 ? (
+          <Text muted>{tr('webhooks.empty')}</Text>
+        ) : (
+          list.map((w) => <HookCard key={w.id} item={w} />)
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function host(url: string) {
+  return url.replace(/^https?:\/\//, '').split('/')[0];
+}
+
+function HookCard({ item }: { item: Webhook }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const toggle = useToggleWebhook();
+  const on = item.status === 'enabled';
+
+  const set = (next: boolean) => {
+    const run = () =>
+      toggle.mutate(
+        { id: item.id, status: next ? 'enabled' : 'disabled' },
+        { onError: () => Alert.alert(tr('webhooks.toggleError')) },
+      );
+    // Turning a webhook off silently drops events for whoever consumes it, so it asks first.
+    if (next) return run();
+    Alert.alert(tr('webhooks.disableTitle', { host: host(item.endpoint) }), tr('webhooks.disableBody'), [
+      { text: tr('webhooks.cancel'), style: 'cancel' },
+      { text: tr('webhooks.disable'), style: 'destructive', onPress: run },
+    ]);
+  };
+
+  return (
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <View style={styles.head}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text variant="bodyMedium" numberOfLines={2}>
+            {host(item.endpoint)}
+          </Text>
+          <Text variant="caption" muted selectable style={{ fontFamily: fonts.mono }}>
+            {item.endpoint}
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel={tr('webhooks.toggle', { host: host(item.endpoint) })}
+          value={on}
+          onValueChange={set}
+          trackColor={{ true: t.priBg, false: t.fill }}
+          thumbColor={on ? t.priFg : t.surface}
+          ios_backgroundColor={t.fill}
+        />
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: t.divider }]} />
+
+      <View style={{ gap: 8 }}>
+        <View style={styles.meta}>
+          <Text variant="secondary" muted>
+            {tr('webhooks.status')}
+          </Text>
+          <View style={[styles.pill, { backgroundColor: on ? t.okBg : t.fill }]}>
+            <Text variant="caption" color={on ? t.ok : t.neutral} style={{ fontFamily: fonts.medium }}>
+              {on ? tr('webhooks.enabled') : tr('webhooks.disabled')}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.meta}>
+          <Text variant="secondary" muted>
+            {tr('webhooks.events')}
+          </Text>
+          <Text variant="secondary" style={{ fontFamily: fonts.mono }}>
+            {item.events.length}
+          </Text>
+        </View>
+        <View style={styles.events}>
+          {item.events.map((e) => (
+            <View key={e} style={[styles.event, { backgroundColor: t.fill }]}>
+              <Text variant="caption" style={{ fontFamily: fonts.mono }}>
+                {e}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.meta}>
+          <Text variant="secondary" muted>
+            {tr('webhooks.created')}
+          </Text>
+          <Text variant="secondary" style={{ fontFamily: fonts.mono }}>
+            {formatDay(parseApiDate(item.created_at))}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  pill: { borderRadius: radius.chip, paddingHorizontal: 9, paddingVertical: 3 },
+  divider: { height: StyleSheet.hairlineWidth },
+  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  events: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  event: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+});

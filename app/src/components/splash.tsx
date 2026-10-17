@@ -108,6 +108,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   word: { fontFamily: fonts.bold, fontSize: 44, lineHeight: 36, letterSpacing: -2.2, color: brand.white, includeFontPadding: false },
-  dots: { gap: 15, paddingBottom: 3 },
+  // RN places the glyphs higher in a line box shorter than the font than CSS does: the baseline sits ~14pt
+  // above the box bottom, so the dots are lifted to rest on it, as in lt-SplashAnim.
+  dots: { gap: 15, paddingBottom: 14 },
   dot: { width: 8, height: 8, borderRadius: 2, backgroundColor: brand.lime },
 });

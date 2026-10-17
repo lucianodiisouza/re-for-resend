@@ -42,3 +42,12 @@ export function daysAgo(ms: number) {
   const b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   return Math.round((b - a) / 86_400_000);
 }
+
+// Relative only within a day ("há 5 min", "há 3 h"), then the date, per the brand's data format.
+export function formatAgo(ms: number, now = Date.now()) {
+  const min = Math.floor((now - ms) / 60_000);
+  if (min < 1) return i18n.t('time.now');
+  if (min < 60) return i18n.t('time.minutes', { count: min });
+  if (min < 24 * 60) return i18n.t('time.hours', { count: Math.floor(min / 60) });
+  return formatDay(ms);
+}

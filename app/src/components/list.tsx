@@ -1,0 +1,102 @@
+import { router } from 'expo-router';
+import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Text } from '@/components/text';
+import { useTheme } from '@/theme/theme';
+import { fonts, radius } from '@/theme/tokens';
+
+// Grouped list used by Mais and Ajustes: a caps section title over a rounded card of rows.
+export function Group({ title, children }: { title?: string; children: ReactNode }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ gap: 8 }}>
+      {!!title && <Text variant="section">{title}</Text>}
+      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>{children}</View>
+    </View>
+  );
+}
+
+export function Row({
+  label,
+  icon: Icon,
+  meta,
+  metaColor,
+  mono,
+  last,
+  onPress,
+  right,
+}: {
+  label: string;
+  icon?: LucideIcon;
+  meta?: string;
+  metaColor?: string;
+  mono?: boolean;
+  last?: boolean;
+  onPress?: () => void;
+  right?: ReactNode;
+}) {
+  const { t } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={meta ? `${label}, ${meta}` : label}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+        pressed && { opacity: 0.6 },
+      ]}>
+      {Icon && (
+        <View style={[styles.icon, { backgroundColor: t.fill }]}>
+          <Icon size={16} color={t.text} strokeWidth={2} />
+        </View>
+      )}
+      <Text style={{ flex: 1 }} numberOfLines={1}>
+        {label}
+      </Text>
+      {!!meta && (
+        <Text
+          variant={mono ? 'caption' : 'secondary'}
+          color={metaColor ?? t.muted}
+          numberOfLines={1}
+          style={mono && { fontFamily: fonts.mono }}>
+          {meta}
+        </Text>
+      )}
+      {right}
+      {onPress && !right && <ChevronRight size={16} color={t.muted} strokeWidth={2} />}
+    </Pressable>
+  );
+}
+
+// Back button bar for pushed screens.
+export function TopBar({ children }: { children?: ReactNode }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={tr('common.back')}
+        onPress={() => router.back()}
+        style={styles.back}>
+        <ChevronLeft size={24} color={t.text} strokeWidth={2} />
+      </Pressable>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 },
+  icon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+});
