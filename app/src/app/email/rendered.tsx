@@ -1,0 +1,73 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { X } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
+
+import { Text } from '@/components/text';
+import { useEmail } from '@/features/emails';
+import { useTheme } from '@/theme/theme';
+
+// Email HTML is untrusted: no JavaScript, and any link opens outside the app instead of inside the view.
+export default function Rendered() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  // iOS shows this as a sheet below the status bar; Android presents it full screen.
+  const insets = useSafeAreaInsets();
+  const q = useEmail(id);
+  const html = q.data?.html;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
+      <View style={[styles.bar, { borderColor: t.border }]}>
+        <Text variant="header" numberOfLines={1} style={{ flex: 1 }}>
+          {q.data?.subject || tr('email.rendered')}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr('email.close')}
+          onPress={() => router.back()}
+          style={styles.close}>
+          <X size={22} color={t.text} strokeWidth={2} />
+        </Pressable>
+      </View>
+      {html ? (
+        <WebView
+          originWhitelist={['about:blank']}
+          source={{
+            html: `<meta name="viewport" content="width=device-width, initial-scale=1">${html}`,
+            baseUrl: 'about:blank',
+          }}
+          javaScriptEnabled={false}
+          style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+          onShouldStartLoadWithRequest={(req) => {
+            if (req.url === 'about:blank' || req.url.startsWith('about:')) return true;
+            if (/^https?:/i.test(req.url)) WebBrowser.openBrowserAsync(req.url);
+            return false;
+          }}
+        />
+      ) : (
+        <View style={styles.center}>
+          <ActivityIndicator color={t.muted} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+  },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

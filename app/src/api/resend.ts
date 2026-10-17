@@ -55,3 +55,70 @@ export type Domain = {
 export function listDomains() {
   return api<{ object: 'list'; has_more: boolean; data: Domain[] }>('/domains');
 }
+
+// last_event values seen on sent emails (webhook event names without the "email." prefix).
+export type EmailEvent =
+  | 'queued'
+  | 'scheduled'
+  | 'sent'
+  | 'delivered'
+  | 'delivery_delayed'
+  | 'opened'
+  | 'clicked'
+  | 'bounced'
+  | 'complained'
+  | 'failed'
+  | 'suppressed'
+  | 'canceled';
+
+export type EmailSummary = {
+  id: string;
+  to: string[];
+  from: string;
+  created_at: string;
+  subject: string;
+  cc: string[] | null;
+  bcc: string[] | null;
+  reply_to: string[] | null;
+  last_event: EmailEvent;
+  scheduled_at: string | null;
+};
+
+export type Email = EmailSummary & {
+  html: string | null;
+  text: string | null;
+  tags?: { name: string; value: string }[];
+};
+
+export function listEmails(q: { limit?: number; after?: string } = {}) {
+  return api<{ object: 'list'; has_more: boolean; data: EmailSummary[] }>('/emails', { query: q });
+}
+
+export function getEmail(id: string) {
+  return api<Email>(`/emails/${encodeURIComponent(id)}`);
+}
+
+export function shareEmail(id: string, expires_in = '48h') {
+  return api<{ id: string; url: string }>(`/emails/${encodeURIComponent(id)}/share`, {
+    method: 'POST',
+    body: { expires_in },
+  });
+}
+
+export function cancelEmail(id: string) {
+  return api<{ id: string }>(`/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+}
+
+export function sendEmail(body: {
+  from: string;
+  to: string[];
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: string[];
+  bcc?: string[];
+  reply_to?: string[];
+  tags?: { name: string; value: string }[];
+}) {
+  return api<{ id: string }>('/emails', { method: 'POST', body });
+}
