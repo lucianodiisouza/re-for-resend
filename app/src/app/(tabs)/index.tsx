@@ -40,7 +40,11 @@ export default function Overview() {
         />
       }>
       <View style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('home.switchTeam')} style={styles.team}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr('home.switchTeam')}
+          onPress={() => router.push('/teams')}
+          style={styles.team}>
           <View style={[styles.teamBadge, { backgroundColor: t.priBg }]}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 14 }} color={t.priFg}>
               {team.initial}

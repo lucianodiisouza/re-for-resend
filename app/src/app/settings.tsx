@@ -24,13 +24,18 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
   const lang = useLang();
   const langPref = useLangPref();
-  const { signOut } = useAuth();
+  const { signOut, teams } = useAuth();
+  const many = teams.length > 1;
 
   const confirmSignOut = () =>
-    Alert.alert(tr('settings.signOutTitle'), tr('settings.signOutBody'), [
-      { text: tr('settings.cancel'), style: 'cancel' },
-      { text: tr('settings.signOut'), style: 'destructive', onPress: signOut },
-    ]);
+    Alert.alert(
+      tr(many ? 'settings.signOutTeamTitle' : 'settings.signOutTitle'),
+      tr(many ? 'settings.signOutTeamBody' : 'settings.signOutBody'),
+      [
+        { text: tr('settings.cancel'), style: 'cancel' },
+        { text: tr('settings.signOut'), style: 'destructive', onPress: signOut },
+      ],
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -68,6 +73,7 @@ export default function Settings() {
         </Group>
 
         <Group title={tr('settings.account')}>
+          <Row label={tr('settings.teams')} meta={String(teams.length)} mono onPress={() => router.push('/teams')} />
           <Row
             label={tr('settings.notifications')}
             meta={tr('more.item.alerts')}
@@ -86,7 +92,11 @@ export default function Settings() {
         </Group>
 
         <View style={{ flexDirection: 'row' }}>
-          <Button label={tr('settings.signOut')} kind="secondary" onPress={confirmSignOut} />
+          <Button
+            label={tr(many ? 'settings.signOutTeam' : 'settings.signOut')}
+            kind="secondary"
+            onPress={confirmSignOut}
+          />
         </View>
       </ScrollView>
     </View>

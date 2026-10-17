@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
 import { readQuery, toQuery } from '@/lib/qs';
 import { createPkce } from './pkce';
-import { exchangeCode, hasSession, isLimited, revoke, SessionExpiredError, setOnExpired } from './tokens';
+import { exchangeCode, isLimited, listTeams, revoke, SessionExpiredError, setActiveTeam, setOnExpired } from './tokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -17,8 +17,11 @@ type AuthValue = {
   status: AuthStatus;
   expired: boolean; // the last session ended on its own (refresh failed), not by signing out
   limited: boolean; // signed in with "Sending access" (emails:send) instead of full access
-  signIn: () => Promise<SignInError | null>;
-  signOut: () => Promise<void>;
+  teams: string[]; // team ids with a saved grant on this device
+  team: string | null; // the active one
+  signIn: () => Promise<SignInError | null>; // also how another team is added
+  signOut: () => Promise<void>; // signs the active team out; another saved team takes over
+  switchTeam: (team: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -32,19 +35,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [expired, setExpired] = useState(false);
   const [limited, setLimited] = useState(false);
+  const [teams, setTeams] = useState<string[]>([]);
+  const [team, setTeam] = useState<string | null>(null);
+  const current = useRef<string | null>(null);
+
+  // Mirrors the Keychain index into state. Every cached query belongs to one team, so the cache is
+  // dropped whenever the active team changes.
+  const sync = useCallback(async () => {
+    const index = await listTeams();
+    if (current.current !== index.active) queryClient.clear();
+    current.current = index.active;
+    setTeams(index.teams);
+    setTeam(index.active);
+    setLimited(index.active ? await isLimited() : false);
+    return index;
+  }, [queryClient]);
 
   useEffect(() => {
     (async () => {
-      const yes = await hasSession();
-      if (yes) setLimited(await isLimited());
-      setStatus(yes ? 'signedIn' : 'signedOut');
+      const index = await sync();
+      setStatus(index.active ? 'signedIn' : 'signedOut');
     })();
-    setOnExpired(() => {
-      queryClient.clear();
-      setExpired(true);
-      setStatus('signedOut');
+    // A dead grant takes its team off this device; with no team left, the session ended on its own.
+    setOnExpired(async () => {
+      const index = await sync();
+      if (!index.active) {
+        setExpired(true);
+        setStatus('signedOut');
+      }
     });
-  }, [queryClient]);
+  }, [sync]);
 
   const signIn = useCallback(async (): Promise<SignInError | null> => {
     const { verifier, challenge, state } = await createPkce();
@@ -70,26 +90,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     try {
       await exchangeCode(code, verifier, redirect);
-      setLimited(await isLimited());
+      await sync();
     } catch (e) {
       return e instanceof SessionExpiredError ? 'expired' : 'network';
     }
     setExpired(false);
     setStatus('signedIn');
     return null;
-  }, []);
+  }, [sync]);
 
   const signOut = useCallback(async () => {
     await revoke();
-    queryClient.clear();
+    const index = await sync();
     setExpired(false);
-    setLimited(false);
-    setStatus('signedOut');
-  }, [queryClient]);
+    if (!index.active) setStatus('signedOut');
+  }, [sync]);
+
+  const switchTeam = useCallback(
+    async (next: string) => {
+      await setActiveTeam(next);
+      await sync();
+    },
+    [sync],
+  );
 
   const value = useMemo(
-    () => ({ status, expired, limited, signIn, signOut }),
-    [status, expired, limited, signIn, signOut],
+    () => ({ status, expired, limited, teams, team, signIn, signOut, switchTeam }),
+    [status, expired, limited, teams, team, signIn, signOut, switchTeam],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

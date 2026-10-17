@@ -3,13 +3,19 @@ import * as SecureStore from 'expo-secure-store';
 import { API_BASE, OAUTH_CLIENT_ID, USER_AGENT } from '@/lib/config';
 import { toQuery } from '@/lib/qs';
 
+// One OAuth grant per Resend team, all in the Keychain, plus which team is active.
 // Refresh tokens rotate on every use and reusing an old one can revoke the whole grant,
-// so every refresh goes through one in-flight promise and the new token is persisted
+// so every refresh of a grant goes through one in-flight promise and the new token is persisted
 // before anything else happens. Widgets never refresh (see HANDOFF > Widget e token).
 
-const REFRESH_KEY = 'oauth.refresh';
-const ACCESS_KEY = 'oauth.access';
 const opts: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+const TEAMS_KEY = 'oauth.teams';
+const ACTIVE_KEY = 'oauth.active';
+const refreshKey = (team: string) => `oauth.refresh.${team}`;
+const accessKey = (team: string) => `oauth.access.${team}`;
+// Before multiple teams there was a single grant under these keys; it moves on first read.
+const LEGACY_REFRESH = 'oauth.refresh';
+const LEGACY_ACCESS = 'oauth.access';
 
 type TokenResponse = { access_token: string; refresh_token: string; expires_in: number; scope: string };
 type Access = { token: string; expiresAt: number; scope: string };
@@ -20,24 +26,87 @@ export class SessionExpiredError extends Error {
   }
 }
 
-let access: Access | null = null;
-let inflight: Promise<Access> | null = null;
-let onExpired: (() => void) | null = null;
+let loaded = false;
+let teams: string[] = [];
+let active: string | null = null;
+const access = new Map<string, Access>();
+const inflight = new Map<string, Promise<Access>>();
+let onExpired: ((team: string) => void) | null = null;
 
-export function setOnExpired(fn: () => void) {
+// Called with the team whose grant died (refresh rejected); the auth layer decides where to go next.
+export function setOnExpired(fn: (team: string) => void) {
   onExpired = fn;
 }
 
-export async function hasSession() {
-  return (await SecureStore.getItemAsync(REFRESH_KEY, opts)) != null;
+// The access token is a JWT whose payload carries team_id; it is the only team identity the API gives.
+function teamOf(token: string): string | null {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = atob(
+      part
+        .replace(/-/g, '+')
+        .replace(/_/g, '/')
+        .padEnd(Math.ceil(part.length / 4) * 4, '='),
+    );
+    const claims = JSON.parse(json) as { team_id?: unknown };
+    return typeof claims.team_id === 'string' ? claims.team_id : null;
+  } catch {
+    return null;
+  }
 }
 
-async function persist(res: TokenResponse): Promise<Access> {
-  await SecureStore.setItemAsync(REFRESH_KEY, res.refresh_token, opts);
+async function saveIndex() {
+  await SecureStore.setItemAsync(TEAMS_KEY, JSON.stringify(teams), opts);
+  if (active) await SecureStore.setItemAsync(ACTIVE_KEY, active, opts);
+  else await SecureStore.deleteItemAsync(ACTIVE_KEY, opts);
+}
+
+async function load() {
+  if (loaded) return;
+  loaded = true;
+  teams = JSON.parse((await SecureStore.getItemAsync(TEAMS_KEY, opts)) ?? '[]');
+  active = await SecureStore.getItemAsync(ACTIVE_KEY, opts);
+
+  const legacyRt = await SecureStore.getItemAsync(LEGACY_REFRESH, opts);
+  if (legacyRt) {
+    const legacy = await SecureStore.getItemAsync(LEGACY_ACCESS, opts);
+    const a = legacy ? (JSON.parse(legacy) as Access) : null;
+    const team = (a && teamOf(a.token)) ?? 'legacy';
+    await SecureStore.setItemAsync(refreshKey(team), legacyRt, opts);
+    if (legacy) await SecureStore.setItemAsync(accessKey(team), legacy, opts);
+    if (!teams.includes(team)) teams.push(team);
+    active = active ?? team;
+    await saveIndex();
+    await SecureStore.deleteItemAsync(LEGACY_REFRESH, opts);
+    await SecureStore.deleteItemAsync(LEGACY_ACCESS, opts);
+  }
+  if (active && !teams.includes(active)) active = teams[0] ?? null;
+}
+
+export async function hasSession() {
+  await load();
+  return active != null;
+}
+
+export async function listTeams() {
+  await load();
+  return { teams: [...teams], active };
+}
+
+export async function setActiveTeam(team: string) {
+  await load();
+  if (!teams.includes(team)) return;
+  active = team;
+  await saveIndex();
+}
+
+async function persist(res: TokenResponse, expected?: string): Promise<{ team: string; access: Access }> {
   const next = { token: res.access_token, expiresAt: Date.now() + res.expires_in * 1000, scope: res.scope };
-  access = next;
-  await SecureStore.setItemAsync(ACCESS_KEY, JSON.stringify(next), opts);
-  return next;
+  const team = teamOf(res.access_token) ?? expected ?? 'legacy';
+  await SecureStore.setItemAsync(refreshKey(team), res.refresh_token, opts);
+  await SecureStore.setItemAsync(accessKey(team), JSON.stringify(next), opts);
+  access.set(team, next);
+  return { team, access: next };
 }
 
 async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
@@ -54,66 +123,78 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
   return json as TokenResponse;
 }
 
+// A finished sign-in adds the team (or replaces its grant, revoking the old one) and makes it active.
 export async function exchangeCode(code: string, verifier: string, redirectUri: string) {
+  await load();
   const res = await tokenRequest({
     grant_type: 'authorization_code',
     code,
     code_verifier: verifier,
     redirect_uri: redirectUri,
   });
-  return persist(res);
+  const incoming = teamOf(res.access_token) ?? 'legacy';
+  const oldRt = teams.includes(incoming) ? await SecureStore.getItemAsync(refreshKey(incoming), opts) : null;
+  const { team } = await persist(res);
+  if (oldRt && oldRt !== res.refresh_token) void revokeToken(oldRt);
+  if (!teams.includes(team)) teams.push(team);
+  active = team;
+  await saveIndex();
+  return team;
 }
 
-function refresh(): Promise<Access> {
-  if (inflight) return inflight;
-  inflight = (async () => {
+function refresh(team: string): Promise<Access> {
+  const running = inflight.get(team);
+  if (running) return running;
+  const p = (async () => {
     try {
-      const rt = await SecureStore.getItemAsync(REFRESH_KEY, opts);
+      const rt = await SecureStore.getItemAsync(refreshKey(team), opts);
       if (!rt) throw new SessionExpiredError();
-      return await persist(await tokenRequest({ grant_type: 'refresh_token', refresh_token: rt }));
+      return (await persist(await tokenRequest({ grant_type: 'refresh_token', refresh_token: rt }), team)).access;
     } catch (e) {
       if (e instanceof SessionExpiredError) {
-        await clearTokens();
-        onExpired?.();
+        await forget(team);
+        onExpired?.(team);
       }
       throw e;
     } finally {
-      inflight = null;
+      inflight.delete(team);
     }
   })();
-  return inflight;
+  inflight.set(team, p);
+  return p;
 }
 
-// Returns a token with at least a minute left, refreshing when needed.
+async function cached(team: string): Promise<Access | null> {
+  const mem = access.get(team);
+  if (mem) return mem;
+  const saved = await SecureStore.getItemAsync(accessKey(team), opts);
+  if (!saved) return null;
+  const a = JSON.parse(saved) as Access;
+  access.set(team, a);
+  return a;
+}
+
+// Returns a token for the active team with at least a minute left, refreshing when needed.
 export async function getAccessToken(force = false): Promise<string> {
-  if (!access && !force) {
-    const saved = await SecureStore.getItemAsync(ACCESS_KEY, opts);
-    if (saved) access = JSON.parse(saved);
-  }
-  if (!force && access && access.expiresAt - Date.now() > 60_000) return access.token;
-  return (await refresh()).token;
+  await load();
+  const team = active;
+  if (!team) throw new SessionExpiredError();
+  const a = force ? null : await cached(team);
+  if (a && a.expiresAt - Date.now() > 60_000) return a.token;
+  return (await refresh(team)).token;
 }
 
-// "Sending access" on Resend's consent screen grants only emails:send; everything but sending then fails.
-export async function isLimited(): Promise<boolean> {
-  if (!access) {
-    const saved = await SecureStore.getItemAsync(ACCESS_KEY, opts);
-    if (saved) access = JSON.parse(saved);
-  }
-  const scopes = (access?.scope ?? '').split(/\s+/).filter(Boolean);
-  return scopes.length > 0 && !scopes.includes('full_access');
+// Drops a team's grant from this device; the active team moves to another saved one, if any.
+async function forget(team: string) {
+  access.delete(team);
+  await SecureStore.deleteItemAsync(refreshKey(team), opts);
+  await SecureStore.deleteItemAsync(accessKey(team), opts);
+  teams = teams.filter((t) => t !== team);
+  if (active === team) active = teams[0] ?? null;
+  await saveIndex();
 }
 
-export async function clearTokens() {
-  access = null;
-  await SecureStore.deleteItemAsync(REFRESH_KEY, opts);
-  await SecureStore.deleteItemAsync(ACCESS_KEY, opts);
-}
-
-export async function revoke() {
-  const rt = await SecureStore.getItemAsync(REFRESH_KEY, opts);
-  await clearTokens();
-  if (!rt) return;
+async function revokeToken(rt: string) {
   // Best effort: revoking the refresh token revokes the grant on Resend's side.
   await fetch(`${API_BASE}/oauth/revoke`, {
     method: 'POST',
@@ -122,20 +203,25 @@ export async function revoke() {
   }).catch(() => {});
 }
 
-// The access token is a JWT whose payload carries team_id; it is the only team identity the API gives.
+// Signs one team out: revokes its grant on Resend and removes it here. Defaults to the active team.
+export async function revoke(team?: string) {
+  await load();
+  const t = team ?? active;
+  if (!t) return;
+  const rt = await SecureStore.getItemAsync(refreshKey(t), opts);
+  await forget(t);
+  if (rt) await revokeToken(rt);
+}
+
 export async function teamId(): Promise<string | null> {
-  try {
-    const token = await getAccessToken();
-    const part = token.split('.')[1] ?? '';
-    const json = atob(
-      part
-        .replace(/-/g, '+')
-        .replace(/_/g, '/')
-        .padEnd(Math.ceil(part.length / 4) * 4, '='),
-    );
-    const claims = JSON.parse(json) as { team_id?: unknown };
-    return typeof claims.team_id === 'string' ? claims.team_id : null;
-  } catch {
-    return null;
-  }
+  await load();
+  return active;
+}
+
+// "Sending access" on Resend's consent screen grants only emails:send; everything but sending then fails.
+export async function isLimited(): Promise<boolean> {
+  await load();
+  const a = active ? await cached(active) : null;
+  const scopes = (a?.scope ?? '').split(/\s+/).filter(Boolean);
+  return scopes.length > 0 && !scopes.includes('full_access');
 }

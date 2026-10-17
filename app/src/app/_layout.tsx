@@ -98,6 +98,10 @@ function Root() {
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
             <Stack.Screen name="alerts" />
+            <Stack.Screen
+              name="teams"
+              options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            />
             <Stack.Screen name="language" />
             <Stack.Screen name="about" />
             <Stack.Screen name="licenses" />
