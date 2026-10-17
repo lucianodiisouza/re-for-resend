@@ -50,7 +50,7 @@ const GROUPS: { key: string; items: Item[] }[] = [
       { key: 'apiKeys', icon: KeyRound, href: '/api-keys' },
       { key: 'webhooks', icon: Webhook, href: '/webhooks' },
       { key: 'usage', icon: Gauge, href: '/usage' },
-      { key: 'alerts', icon: Bell },
+      { key: 'alerts', icon: Bell, href: '/alerts' },
     ],
   },
 ];

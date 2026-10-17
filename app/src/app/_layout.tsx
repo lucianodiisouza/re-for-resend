@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/auth';
 import { LockGate } from '@/components/lock';
+import { PushBridge } from '@/components/push';
 import { AnimatedSplash } from '@/components/splash';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
@@ -81,6 +82,7 @@ function Root() {
             <Stack.Screen name="new/domain" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
+            <Stack.Screen name="alerts" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
@@ -88,6 +90,7 @@ function Root() {
           <Stack.Screen name="oauth/callback" />
         </Stack>
       )}
+      {status === 'signedIn' && <PushBridge />}
       {status === 'signedIn' && <LockGate />}
       {splash && <AnimatedSplash onDone={() => setSplash(false)} />}
     </View>

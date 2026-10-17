@@ -52,6 +52,7 @@ export default function Overview() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tr('home.notifications')}
+          onPress={() => router.push('/alerts')}
           style={[styles.iconButton, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Bell size={20} color={t.text} strokeWidth={1.8} />
           {!!attention.data?.length && <View style={[styles.dot, { backgroundColor: t.warn }]} />}

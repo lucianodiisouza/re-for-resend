@@ -1,0 +1,211 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import {
+  connectWebhook,
+  forgetDevice,
+  hasDevice,
+  listSubscriptions,
+  registerDevice,
+  removeSubscription,
+  reserveSubscription,
+  sendTest,
+  updateDevice,
+  updateSubscription,
+  type AlertPrefs,
+  type Subscription,
+} from '@/api/relay';
+import { ApiError } from '@/api/client';
+import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
+import { teamId } from '@/auth/tokens';
+import i18n from '@/i18n';
+
+// Alerts = push through the relay. The app does the parts that need the user's Resend token (creating
+// and deleting the webhook) and hands the relay only the hook's id and signing secret.
+
+export const ALERT_EVENTS = [
+  'email.bounced',
+  'email.complained',
+  'email.failed',
+  'inbox.email.received',
+  'domain.updated',
+] as const;
+
+const projectId = (): string | undefined =>
+  Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+export const pushAvailable = () => !!projectId();
+
+export function defaultPrefs(): AlertPrefs {
+  return {
+    events: {
+      'email.bounced': true,
+      'email.complained': true,
+      'email.failed': false,
+      'inbox.email.received': true,
+      'domain.updated': true,
+    },
+    bounceThreshold: 2,
+    dnd: {
+      enabled: false,
+      start: '23:00',
+      end: '08:00',
+      days: [0, 1, 2, 3, 4, 5, 6],
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      bypassThreshold: true,
+      vips: [],
+    },
+  };
+}
+
+export type AlertsState =
+  | { kind: 'off' }
+  | { kind: 'denied'; sub: Subscription | null }
+  | { kind: 'repair'; sub: Subscription }
+  | { kind: 'on'; sub: Subscription };
+
+export class AlertsError extends Error {
+  constructor(public code: 'denied' | 'no_project' | 'no_team') {
+    super(code);
+  }
+}
+
+async function permission() {
+  return (await Notifications.getPermissionsAsync()).status;
+}
+
+async function pushToken() {
+  const id = projectId();
+  if (!id) throw new AlertsError('no_project');
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('alerts', {
+      name: i18n.t('alerts.channel'),
+      importance: AndroidImportance.HIGH,
+    });
+  }
+  return (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
+}
+
+// The webhook can be deleted from the dashboard or by a teammate; the app finds out when it looks.
+async function webhookGone(id: string) {
+  try {
+    await getWebhook(id);
+    return false;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 404;
+  }
+}
+
+export function useAlerts() {
+  return useQuery({
+    queryKey: ['alerts'],
+    staleTime: 30_000,
+    queryFn: async (): Promise<AlertsState> => {
+      if (!(await hasDevice())) return { kind: 'off' };
+      const team = await teamId();
+      const sub = (await listSubscriptions()).find((s) => s.teamRef === team) ?? null;
+      if ((await permission()) === 'denied') return { kind: 'denied', sub };
+      if (!sub) return { kind: 'off' };
+      if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
+      return { kind: 'on', sub };
+    },
+  });
+}
+
+// Turning alerts on (or reconnecting): permission, push token, device, hook, Resend webhook, secret.
+export function useEnableAlerts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ label, prefs }: { label: string | null; prefs?: AlertPrefs }) => {
+      let status = await permission();
+      if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+      if (status !== 'granted') throw new AlertsError('denied');
+      const token = await pushToken();
+      if (await hasDevice()) await updateDevice({ pushToken: token, locale: i18n.language });
+      else
+        await registerDevice({
+          platform: Platform.OS === 'ios' ? 'ios' : 'android',
+          locale: i18n.language,
+          pushToken: token,
+        });
+
+      const team = await teamId();
+      if (!team) throw new AlertsError('no_team');
+      const sub = await reserveSubscription({ teamRef: team, label, prefs: prefs ?? defaultPrefs() });
+      // Reconnecting replaces the old webhook rather than leaving a dead one behind.
+      if (sub.webhookId) await deleteWebhook(sub.webhookId).catch(() => {});
+      const wh = await createWebhook({ endpoint: sub.hookUrl, events: sub.events });
+      await connectWebhook(sub.id, { webhookId: wh.id, signingSecret: wh.signing_secret });
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['alerts'] });
+      qc.invalidateQueries({ queryKey: ['webhooks'] });
+    },
+  });
+}
+
+export function useUpdatePrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, prefs }: { id: string; prefs: AlertPrefs }) => updateSubscription(id, { prefs }),
+    onMutate: async ({ prefs }) => {
+      await qc.cancelQueries({ queryKey: ['alerts'] });
+      const prev = qc.getQueryData<AlertsState>(['alerts']);
+      qc.setQueryData<AlertsState>(['alerts'], (s) =>
+        s && 'sub' in s && s.sub ? { ...s, sub: { ...s.sub, prefs } } : s,
+      );
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(['alerts'], ctx?.prev),
+  });
+}
+
+export function useTestAlert() {
+  return useMutation({ mutationFn: sendTest });
+}
+
+// Turns alerts off for this team on this device: the Resend webhook goes, then the relay side.
+export function useDisableAlerts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sub: Subscription) => {
+      if (sub.webhookId) await deleteWebhook(sub.webhookId).catch(() => {});
+      await removeSubscription(sub.id);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['alerts'] });
+      qc.invalidateQueries({ queryKey: ['webhooks'] });
+    },
+  });
+}
+
+// "Apagar meus dados do relay": removes this device's webhooks from the current team, then everything on the relay.
+export function useEraseRelayData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      if (await hasDevice()) {
+        const team = await teamId();
+        const subs = await listSubscriptions().catch(() => [] as Subscription[]);
+        for (const s of subs) if (s.teamRef === team && s.webhookId) await deleteWebhook(s.webhookId).catch(() => {});
+      }
+      await forgetDevice();
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['alerts'] });
+      qc.invalidateQueries({ queryKey: ['webhooks'] });
+    },
+  });
+}
+
+// Keeps the relay's copy of the push token and language current; called on start and language change.
+export async function syncDevice() {
+  if (!(await hasDevice())) return;
+  const status = await permission();
+  const patch: Parameters<typeof updateDevice>[0] = { locale: i18n.language, pushDenied: status === 'denied' };
+  if (status === 'granted' && pushAvailable()) patch.pushToken = await pushToken().catch(() => undefined);
+  await updateDevice(patch).catch(() => {});
+}

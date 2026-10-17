@@ -1,0 +1,401 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { AlertPrefs, Subscription } from '@/api/relay';
+import { Chips, Title } from '@/components/controls';
+import { Field } from '@/components/form';
+import { Group, Row, TopBar } from '@/components/list';
+import { Text } from '@/components/text';
+import { Button } from '@/components/ui';
+import {
+  ALERT_EVENTS,
+  AlertsError,
+  pushAvailable,
+  useAlerts,
+  useDisableAlerts,
+  useEnableAlerts,
+  useEraseRelayData,
+  useTestAlert,
+  useUpdatePrefs,
+} from '@/features/alerts';
+import { useTeam } from '@/features/team';
+import { guard } from '@/lib/biometric';
+import { RELAY_URL } from '@/lib/config';
+import { formatAgo, formatNumber } from '@/lib/format';
+import { useTheme } from '@/theme/theme';
+import { fonts, radius } from '@/theme/tokens';
+
+const relayHost = RELAY_URL.replace(/^https?:\/\//, '');
+const THRESHOLDS = ['off', '1', '2', '5', '10'] as const;
+
+export default function Alerts() {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const team = useTeam();
+  const q = useAlerts();
+  const enable = useEnableAlerts();
+  const s = q.data;
+
+  const turnOn = () =>
+    enable.mutate(
+      { label: team.name, prefs: s && 'sub' in s && s.sub ? s.sub.prefs : undefined },
+      {
+        onError: (e) => {
+          if (e instanceof AlertsError && e.code === 'denied') return; // the denied state explains it
+          Alert.alert(tr('alerts.enableError'), e instanceof AlertsError ? tr(`alerts.error.${e.code}`) : e.message);
+        },
+      },
+    );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <TopBar />
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+        refreshControl={
+          <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+        }>
+        <Title title={tr('alerts.title')} subtitle={tr('alerts.via', { host: relayHost })} />
+
+        {q.isPending ? (
+          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+        ) : q.isError ? (
+          <View style={{ gap: 12, alignItems: 'flex-start' }}>
+            <Text muted>{tr('alerts.relayDown')}</Text>
+            <Button label={tr('emails.retry')} kind="secondary" onPress={() => q.refetch()} />
+          </View>
+        ) : s?.kind === 'off' ? (
+          <View style={{ gap: 16 }}>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <Text variant="bodyMedium">{tr('alerts.pitch')}</Text>
+              <Text variant="secondary" muted style={{ lineHeight: 19 }}>
+                {tr('alerts.how')}
+              </Text>
+            </View>
+            {!pushAvailable() && (
+              <Text variant="secondary" color={t.warn}>
+                {tr('alerts.error.no_project')}
+              </Text>
+            )}
+            <View style={{ flexDirection: 'row' }}>
+              {enable.isPending ? (
+                <ActivityIndicator color={t.muted} />
+              ) : (
+                <Button label={tr('alerts.enable')} onPress={turnOn} />
+              )}
+            </View>
+          </View>
+        ) : s?.kind === 'denied' ? (
+          <View style={{ gap: 16 }}>
+            <Banner tone="warn" title={tr('alerts.deniedTitle')} body={tr('alerts.deniedBody')} />
+            <View style={{ flexDirection: 'row' }}>
+              <Button label={tr('alerts.openSettings')} onPress={() => Linking.openSettings()} />
+            </View>
+            {s.sub && <Settings sub={s.sub} muted />}
+          </View>
+        ) : s?.kind === 'repair' ? (
+          <View style={{ gap: 16 }}>
+            <Banner tone="warn" title={tr('alerts.repairTitle')} body={tr('alerts.repairBody')} />
+            <View style={{ flexDirection: 'row' }}>
+              {enable.isPending ? (
+                <ActivityIndicator color={t.muted} />
+              ) : (
+                <Button label={tr('alerts.reconnect')} onPress={turnOn} />
+              )}
+            </View>
+            <Settings sub={s.sub} muted />
+          </View>
+        ) : s?.kind === 'on' ? (
+          <Settings sub={s.sub} />
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Banner({ title, body, tone }: { title: string; body: string; tone: 'warn' }) {
+  const { t } = useTheme();
+  return (
+    <View style={[styles.banner, { backgroundColor: tone === 'warn' ? t.warnBg : t.fill }]}>
+      <Text variant="bodyMedium" color={t.warn}>
+        {title}
+      </Text>
+      <Text variant="secondary" style={{ lineHeight: 19 }}>
+        {body}
+      </Text>
+    </View>
+  );
+}
+
+// Times step by 30 minutes, which is how people set quiet hours.
+function shift(hhmm: string, minutes: number) {
+  const total = (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) + minutes + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const update = useUpdatePrefs();
+  const test = useTestAlert();
+  const disable = useDisableAlerts();
+  const erase = useEraseRelayData();
+  const p = sub.prefs;
+  const [vips, setVips] = useState(p.dnd.vips.join(', '));
+
+  const save = (next: AlertPrefs) =>
+    update.mutate({ id: sub.id, prefs: next }, { onError: () => Alert.alert(tr('alerts.saveError')) });
+  const setDnd = (patch: Partial<AlertPrefs['dnd']>) => save({ ...p, dnd: { ...p.dnd, ...patch } });
+
+  const switchProps = (on: boolean) => ({
+    value: on,
+    trackColor: { true: t.priBg, false: t.fill },
+    thumbColor: on ? t.priFg : t.surface,
+    ios_backgroundColor: t.fill,
+  });
+
+  const confirmDisable = () =>
+    Alert.alert(tr('alerts.disableTitle'), tr('alerts.disableBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('alerts.disable'),
+        style: 'destructive',
+        onPress: async () => (await guard(tr('lock.confirm'))) && disable.mutate(sub),
+      },
+    ]);
+
+  const confirmErase = () =>
+    Alert.alert(tr('alerts.eraseTitle'), tr('alerts.eraseBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('alerts.erase'),
+        style: 'destructive',
+        onPress: async () => (await guard(tr('lock.confirm'))) && erase.mutate(),
+      },
+    ]);
+
+  return (
+    <View style={{ gap: 20, opacity: muted ? 0.6 : 1 }}>
+      {!muted && (
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <View style={styles.between}>
+            <View style={styles.status}>
+              <View style={[styles.dot, { backgroundColor: t.ok }]} />
+              <Text variant="bodyMedium">{tr('alerts.connected')}</Text>
+            </View>
+            <Text variant="caption" muted>
+              {sub.lastEventAt
+                ? tr('alerts.lastEvent', { when: formatAgo(Date.parse(sub.lastEventAt)) })
+                : tr('alerts.noEvents')}
+            </Text>
+          </View>
+          <View style={styles.stats}>
+            <Stat label={tr('alerts.receivedToday')} value={sub.today.received} />
+            <Stat label={tr('alerts.deliveredToday')} value={sub.today.delivered} />
+          </View>
+        </View>
+      )}
+
+      <Group title={tr('alerts.events')}>
+        {ALERT_EVENTS.map((e, n) => (
+          <View
+            key={e}
+            style={[
+              styles.toggleRow,
+              n < ALERT_EVENTS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+            ]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text>{tr(`alerts.event.${e}`)}</Text>
+              <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                {e}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel={tr(`alerts.event.${e}`)}
+              {...switchProps(!!p.events[e])}
+              onValueChange={(v) => save({ ...p, events: { ...p.events, [e]: v } })}
+            />
+          </View>
+        ))}
+      </Group>
+
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.threshold')}</Text>
+        <Chips
+          value={p.bounceThreshold == null ? 'off' : String(p.bounceThreshold)}
+          onChange={(v) => save({ ...p, bounceThreshold: v === 'off' ? null : Number(v) })}
+          options={THRESHOLDS.map((v) => ({ value: v, label: v === 'off' ? tr('alerts.off') : `${v}%` }))}
+        />
+        <Text variant="caption" muted>
+          {tr('alerts.thresholdHint')}
+        </Text>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.dnd')}</Text>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <View style={styles.between}>
+            <Text>{tr('alerts.dndOn')}</Text>
+            <Switch
+              accessibilityLabel={tr('alerts.dndOn')}
+              {...switchProps(p.dnd.enabled)}
+              onValueChange={(v) => setDnd({ enabled: v })}
+            />
+          </View>
+          {p.dnd.enabled && (
+            <>
+              <TimeRow label={tr('alerts.from')} value={p.dnd.start} onChange={(v) => setDnd({ start: v })} />
+              <TimeRow label={tr('alerts.until')} value={p.dnd.end} onChange={(v) => setDnd({ end: v })} />
+              <View style={styles.days}>
+                {[0, 1, 2, 3, 4, 5, 6].map((d) => {
+                  const on = p.dnd.days.includes(d);
+                  return (
+                    <Pressable
+                      key={d}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={tr(`alerts.dayLong.${d}`)}
+                      onPress={() =>
+                        setDnd({ days: on ? p.dnd.days.filter((x) => x !== d) : [...p.dnd.days, d].sort() })
+                      }
+                      style={[
+                        styles.day,
+                        { backgroundColor: on ? t.selBg : t.bg, borderColor: on ? t.selBg : t.border },
+                      ]}>
+                      <Text variant="secondary" color={on ? t.selFg : t.text}>
+                        {tr(`alerts.day.${d}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.between}>
+                <Text style={{ flex: 1 }}>{tr('alerts.bypass')}</Text>
+                <Switch
+                  accessibilityLabel={tr('alerts.bypass')}
+                  {...switchProps(p.dnd.bypassThreshold)}
+                  onValueChange={(v) => setDnd({ bypassThreshold: v })}
+                />
+              </View>
+              <Field
+                label={tr('alerts.vips')}
+                hint={tr('alerts.vipsHint')}
+                value={vips}
+                onChangeText={setVips}
+                onEndEditing={() =>
+                  setDnd({
+                    vips: vips
+                      .split(/[,;\s]+/)
+                      .map((v) => v.trim().toLowerCase())
+                      .filter((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
+                  })
+                }
+                placeholder="ana@empresa.com"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+              />
+              <Text variant="caption" muted>
+                {tr('alerts.digest', { time: p.dnd.end })}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
+
+      {!muted && (
+        <View style={{ flexDirection: 'row' }}>
+          <Button
+            label={test.isPending ? tr('alerts.testing') : tr('alerts.test')}
+            kind="secondary"
+            onPress={() =>
+              test.mutate(undefined, {
+                onSuccess: () => Alert.alert(tr('alerts.testSent')),
+                onError: (e) => Alert.alert(tr('alerts.testError'), e.message),
+              })
+            }
+          />
+        </View>
+      )}
+
+      <Group title={tr('alerts.relay')}>
+        <Row label={tr('alerts.keeps')} meta={tr('alerts.keepsValue')} />
+        <Row label={tr('alerts.never')} meta={tr('alerts.neverValue')} last />
+      </Group>
+
+      <View style={{ gap: 10 }}>
+        <Pressable accessibilityRole="button" onPress={confirmDisable} hitSlop={6} style={styles.link}>
+          <Text color={t.warn}>{tr('alerts.disable')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={confirmErase} hitSlop={6} style={styles.link}>
+          <Text color={t.warn}>{tr('alerts.erase')}</Text>
+        </Pressable>
+        <Text variant="caption" muted>
+          {tr('alerts.eraseHint')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function TimeRow({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const { t } = useTheme();
+  const step = (m: number) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${m > 0 ? '+' : '-'}30 min`}
+      onPress={() => onChange(shift(value, m))}
+      style={[styles.step, { borderColor: t.border }]}>
+      <Text>{m > 0 ? '+' : '−'}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.between}>
+      <Text>{label}</Text>
+      <View style={styles.status}>
+        {step(-30)}
+        <Text style={{ fontFamily: fonts.mono, fontSize: 16, minWidth: 56, textAlign: 'center' }}>{value}</Text>
+        {step(30)}
+      </View>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text variant="caption" muted>
+        {label}
+      </Text>
+      <Text style={{ fontFamily: fonts.monoMedium, fontSize: 22 }}>{formatNumber(value)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
+  banner: { borderRadius: radius.card, padding: 16, gap: 6 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  stats: { flexDirection: 'row', gap: 12 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  days: { flexDirection: 'row', justifyContent: 'space-between' },
+  day: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: 44, justifyContent: 'center' },
+});

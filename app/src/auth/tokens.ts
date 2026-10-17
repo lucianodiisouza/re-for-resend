@@ -55,7 +55,12 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
 }
 
 export async function exchangeCode(code: string, verifier: string, redirectUri: string) {
-  const res = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri });
+  const res = await tokenRequest({
+    grant_type: 'authorization_code',
+    code,
+    code_verifier: verifier,
+    redirect_uri: redirectUri,
+  });
   return persist(res);
 }
 
@@ -105,4 +110,22 @@ export async function revoke() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
     body: toQuery({ client_id: OAUTH_CLIENT_ID, token: rt, token_type_hint: 'refresh_token' }),
   }).catch(() => {});
+}
+
+// The access token is a JWT whose payload carries team_id; it is the only team identity the API gives.
+export async function teamId(): Promise<string | null> {
+  try {
+    const token = await getAccessToken();
+    const part = token.split('.')[1] ?? '';
+    const json = atob(
+      part
+        .replace(/-/g, '+')
+        .replace(/_/g, '/')
+        .padEnd(Math.ceil(part.length / 4) * 4, '='),
+    );
+    const claims = JSON.parse(json) as { team_id?: unknown };
+    return typeof claims.team_id === 'string' ? claims.team_id : null;
+  } catch {
+    return null;
+  }
 }

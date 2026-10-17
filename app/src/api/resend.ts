@@ -377,3 +377,11 @@ export function sendBroadcast(id: string, scheduled_at?: string) {
     body: scheduled_at ? { scheduled_at } : {},
   });
 }
+
+export function getWebhook(id: string) {
+  return api<Webhook & { signing_secret?: string }>(`/webhooks/${enc(id)}`);
+}
+
+export function deleteWebhook(id: string) {
+  return api<unknown>(`/webhooks/${enc(id)}`, { method: 'DELETE' });
+}

@@ -9,3 +9,8 @@ export const OAUTH_SCOPE = 'full_access';
 
 // Resend rejects requests without a User-Agent (403, error 1010).
 export const USER_AGENT = `re-app/${Constants.expoConfig?.version ?? '0.0.0'}`;
+
+// Push relay (repo re-relay, on Railway). Overridable per build with EXPO_PUBLIC_RELAY_URL, e.g. a relay
+// running on this Mac at http://localhost:8787, which the iOS Simulator reaches. Swap for the custom
+// domain once it is decided.
+export const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? 'https://relay-production-f37f.up.railway.app';
