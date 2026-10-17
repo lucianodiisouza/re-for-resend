@@ -19,12 +19,15 @@ const POINTS: { key: string; icon: LucideIcon }[] = [
   { key: 'revoke', icon: LogOut },
 ];
 
+const SCOPES = ['full', 'send'] as const;
+
 // "O que o re: acessa?": the OAuth scope in plain words, linked from login, Sobre and Ajustes.
 export default function Access() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { limited } = useAuth();
+  const { status, limited } = useAuth();
+  const signedIn = status === 'signedIn';
   const scope = limited ? 'emails:send' : 'full_access';
 
   return (
@@ -35,17 +38,44 @@ export default function Access() {
           <Text variant="screenTitle" accessibilityRole="header">
             {tr('access.title')}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text variant="secondary" muted>
-              {tr('access.scope')}
-            </Text>
-            <Pill label={scope} fg={limited ? t.warn : t.ok} bg={limited ? t.warnBg : t.okBg} />
-          </View>
+          {signedIn && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text variant="secondary" muted>
+                {tr('access.scope')}
+              </Text>
+              <Pill label={scope} fg={limited ? t.warn : t.ok} bg={limited ? t.warnBg : t.okBg} />
+            </View>
+          )}
           <Text muted style={{ lineHeight: 22 }}>
-            {tr(limited ? 'access.limitedIntro' : 'access.intro')}
+            {tr(!signedIn ? 'access.signedOutIntro' : limited ? 'access.limitedIntro' : 'access.intro')}
           </Text>
         </View>
 
+        {/* Resend's consent screen offers both; the app needs full_access for everything but sending. */}
+        <View style={{ gap: 8 }}>
+          <Text variant="section">{tr('access.levels')}</Text>
+          {SCOPES.map((k) => {
+            const current = signedIn && (k === 'send') === limited;
+            return (
+              <View
+                key={k}
+                style={[styles.scope, { backgroundColor: t.surface, borderColor: current ? t.text : t.border }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontFamily: fonts.medium, flex: 1 }}>{tr(`access.${k}.title`)}</Text>
+                  {current && <Pill label={tr('access.current')} fg={t.selFg} bg={t.selBg} />}
+                </View>
+                <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                  {k === 'full' ? 'full_access' : 'emails:send'}
+                </Text>
+                <Text variant="secondary" muted style={{ lineHeight: 19 }}>
+                  {tr(`access.${k}.body`)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <Text variant="section">{tr('access.withFull')}</Text>
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
           {POINTS.map((p, n) => (
             <View
@@ -67,9 +97,11 @@ export default function Access() {
           ))}
         </View>
 
-        <Group>
-          <Row label={tr('access.relayLink')} onPress={() => router.push('/relay')} last />
-        </Group>
+        {signedIn && !limited && (
+          <Group>
+            <Row label={tr('access.relayLink')} onPress={() => router.push('/relay')} last />
+          </Group>
+        )}
       </ScrollView>
     </View>
   );
@@ -79,5 +111,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
   card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14 },
+  scope: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 4 },
   icon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

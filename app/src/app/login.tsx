@@ -1,4 +1,5 @@
-import { ArrowRight, Bell, Globe, Inbox, Lock, type LucideIcon } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ArrowRight, Bell, CircleQuestionMark, Globe, Inbox, Lock, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -73,6 +74,12 @@ export default function Login() {
             </Text>
           </View>
         )}
+        {error === 'denied' && (
+          <Pressable accessibilityRole="link" onPress={() => router.push('/access')} style={styles.accessLink}>
+            <CircleQuestionMark size={16} color={t.text} strokeWidth={2} />
+            <Text variant="bodyMedium">{tr('about.access')}</Text>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -126,6 +133,7 @@ const styles = StyleSheet.create({
   bulletIcon: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: 24, paddingBottom: 18, gap: 14 },
   notice: { borderRadius: 12, padding: 12 },
+  accessLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' },
   cta: { minHeight: 52, borderRadius: radius.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   note: { flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'flex-start', paddingHorizontal: 8 },
 });

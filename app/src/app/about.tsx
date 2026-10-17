@@ -56,6 +56,7 @@ export default function About() {
         </View>
 
         <Group>
+          <Row label={tr('about.whatsNew')} meta={version} mono onPress={() => router.push('/whats-new')} />
           <Row label={tr('about.terms')} onPress={web('/terms')} />
           <Row label={tr('about.privacy')} onPress={web('/privacy')} />
           <Row label={tr('about.support')} onPress={web('/support')} />

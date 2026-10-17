@@ -107,6 +107,10 @@ function Root() {
             <Stack.Screen name="language" />
             <Stack.Screen name="about" />
             <Stack.Screen name="licenses" />
+            <Stack.Screen name="whats-new" />
+            <Stack.Screen name="app-icon" />
+            <Stack.Screen name="inboxes" />
+            <Stack.Screen name="new/inbox" options={{ presentation: 'modal' }} />
             <Stack.Screen name="relay" />
             <Stack.Screen name="automations" />
             <Stack.Screen name="automation/[id]" />
@@ -120,11 +124,12 @@ function Root() {
           {/* Sending works with either scope. */}
           <Stack.Protected guard={status === 'signedIn'}>
             <Stack.Screen name="new/email" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="access" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
           </Stack.Protected>
+          {/* Also opened from the login screen after the consent was denied. */}
+          <Stack.Screen name="access" />
           <Stack.Screen name="oauth/callback" />
         </Stack>
       )}
