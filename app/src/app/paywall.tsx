@@ -47,7 +47,11 @@ export default function Paywall() {
     if (e instanceof StoreError && e.code === 'cancelled') return;
     Alert.alert(
       tr('paywall.errorTitle'),
-      e instanceof StoreError && e.code === 'unavailable' ? tr('paywall.unavailable') : tr('paywall.error'),
+      e instanceof StoreError && e.code === 'unavailable'
+        ? tr('paywall.unavailable')
+        : e instanceof StoreError && e.code === 'rejected'
+          ? tr('paywall.rejected')
+          : tr('paywall.error'),
     );
   };
 

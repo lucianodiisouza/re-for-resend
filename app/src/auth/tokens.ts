@@ -174,10 +174,12 @@ async function cached(team: string): Promise<Access | null> {
   return a;
 }
 
-// Returns a token for the active team with at least a minute left, refreshing when needed.
-export async function getAccessToken(force = false): Promise<string> {
+// Returns a token for the active team (or the one given, e.g. a push action for another saved team) with
+// at least a minute left, refreshing when needed.
+export async function getAccessToken(force = false, forTeam?: string): Promise<string> {
   await load();
-  const team = active;
+  const team = forTeam ?? active;
+  if (forTeam && !teams.includes(forTeam)) throw new SessionExpiredError();
   if (!team) throw new SessionExpiredError();
   const a = force ? null : await cached(team);
   if (a && a.expiresAt - Date.now() > 60_000) return a.token;

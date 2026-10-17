@@ -114,8 +114,8 @@ export function listEmails(q: { limit?: number; after?: string } = {}) {
   return api<{ object: 'list'; has_more: boolean; data: EmailSummary[] }>('/emails', { query: q });
 }
 
-export function getEmail(id: string) {
-  return api<Email>(`/emails/${encodeURIComponent(id)}`);
+export function getEmail(id: string, team?: string) {
+  return api<Email>(`/emails/${encodeURIComponent(id)}`, { team });
 }
 
 export function shareEmail(id: string, expires_in = '48h') {
@@ -429,8 +429,8 @@ export function createTopic(body: { name: string; default_subscription: Subscrip
   return api<{ id: string }>('/topics', { method: 'POST', body });
 }
 
-export function addSuppression(email: string) {
-  return api<{ id: string }>('/suppressions', { method: 'POST', body: { email } });
+export function addSuppression(email: string, team?: string) {
+  return api<{ id: string }>('/suppressions', { method: 'POST', body: { email }, team });
 }
 
 export function duplicateBroadcast(id: string) {

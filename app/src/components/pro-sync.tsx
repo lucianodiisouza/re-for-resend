@@ -1,49 +1,24 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
-import { useAlerts, useUpdatePrefs } from '@/features/alerts';
-import { hasPro, usePro } from '@/features/pro';
-import { prefs as kv } from '@/lib/storage';
+import { useAuth } from '@/auth/auth';
+import { refreshPro } from '@/features/pro';
 
-const PAUSED = 'pro.pausedRules';
-
-type Paused = { bounceThreshold: number | null; dndEnabled: boolean };
-
-// The rules as they were before the trial ended, for the locked view to show what comes back.
-export function pausedRules(): Paused | null {
-  try {
-    const raw = kv.get(PAUSED);
-    return raw ? (JSON.parse(raw) as Paused) : null;
-  } catch {
-    return null;
-  }
-}
-
-// When the trial ends without a purchase, the advanced alert rules (bounce limit, do not disturb) are
-// paused on the relay and remembered here; buying Pro later puts them back as they were.
+// Keeps the plan current: the relay's answer on sign-in, team added or switched, and when the app comes
+// back to the foreground (throttled). When the trial ends the relay pauses the advanced alert rules on
+// its own and keeps them stored, so they come back as they were after a purchase.
 export function ProSync() {
-  const pro = usePro();
-  const alerts = useAlerts();
-  const update = useUpdatePrefs();
-  const sub = alerts.data && 'sub' in alerts.data ? alerts.data.sub : null;
-  const unlocked = hasPro(pro);
-  const { mutate } = update;
+  const { teams } = useAuth();
+  const key = teams.join(',');
 
   useEffect(() => {
-    if (!sub || pro.kind === 'loading') return;
-    const p = sub.prefs;
-    const paused = kv.get(PAUSED) || null;
-    if (!unlocked && (p.bounceThreshold != null || p.dnd.enabled)) {
-      kv.set(PAUSED, JSON.stringify({ bounceThreshold: p.bounceThreshold, dndEnabled: p.dnd.enabled }));
-      mutate({ id: sub.id, prefs: { ...p, bounceThreshold: null, dnd: { ...p.dnd, enabled: false } } });
-    } else if (unlocked && paused) {
-      const r = JSON.parse(paused) as Paused;
-      kv.set(PAUSED, '');
-      mutate({
-        id: sub.id,
-        prefs: { ...p, bounceThreshold: r.bounceThreshold, dnd: { ...p.dnd, enabled: r.dndEnabled } },
-      });
-    }
-  }, [sub, unlocked, pro.kind, mutate]);
+    void refreshPro(true);
+  }, [key]);
+
+  useEffect(() => {
+    const s = AppState.addEventListener('change', (st) => st === 'active' && void refreshPro());
+    return () => s.remove();
+  }, []);
 
   return null;
 }

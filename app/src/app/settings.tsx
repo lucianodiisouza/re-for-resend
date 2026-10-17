@@ -194,7 +194,11 @@ function ProGroup() {
       else Alert.alert(tr('paywall.nothingToRestore'));
     } catch (e) {
       Alert.alert(
-        e instanceof StoreError && e.code === 'unavailable' ? tr('paywall.unavailable') : tr('paywall.error'),
+        e instanceof StoreError && e.code === 'unavailable'
+          ? tr('paywall.unavailable')
+          : e instanceof StoreError && e.code === 'rejected'
+            ? tr('paywall.rejected')
+            : tr('paywall.error'),
       );
     }
   };
@@ -208,6 +212,7 @@ function ProGroup() {
           <Row label="Dev: teste no 1º dia" onPress={() => devSetTrialStart(0)} />
           <Row label="Dev: último dia do teste" onPress={() => devSetTrialStart(6.5)} />
           <Row label="Dev: teste acabou" onPress={() => devSetTrialStart(8)} />
+          <Row label="Dev: plano do relay" onPress={() => devSetTrialStart(null)} />
           <Row label="Dev: toast" onPress={() => toast(tr('common.copied'))} />
           <Row
             label="Dev: toast de erro"
