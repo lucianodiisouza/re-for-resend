@@ -72,7 +72,10 @@ export function useOverview(period: Period) {
         deliveryRate: ratio(now.delivered, now.sent),
         openRate: ratio(now.opened, now.delivered),
         bounceRate: ratio(now.bounced, now.sent),
+        bounced: now.bounced,
         bars: current.map((r) => r.sent ?? 0),
+        // Bounce rate per bucket, for the widget sparkline.
+        bounceBars: current.map((r) => ratio(r.bounced ?? 0, r.sent ?? 0) ?? 0),
       };
     },
   });

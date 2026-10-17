@@ -1,0 +1,9 @@
+/* Widget configuration (App Intents). Keys are the English strings in Configuration.swift. */
+"Team" = "Time";
+"Metric" = "Métrica";
+"Period" = "Período";
+"Choose what the widget shows." = "Escolha o que o widget mostra.";
+"Metrics" = "Métricas";
+"Sent, bounce or inbox for a team." = "Enviados, bounce ou inbox de um time.";
+"Lock screen" = "Tela de bloqueio";
+"Unread and bounce at a glance." = "Não lidas e bounce num relance.";

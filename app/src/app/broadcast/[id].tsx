@@ -22,6 +22,7 @@ import {
 import { useDeleteBroadcast, useDuplicateBroadcast, useRecipients } from '@/features/actions';
 import { useSendBroadcast } from '@/features/create';
 import { parseApiDate } from '@/features/emails';
+import { useBroadcastActivity } from '@/features/live-activity';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -41,6 +42,8 @@ export default function BroadcastScreen() {
   const dup = useDuplicateBroadcast();
   const del = useDeleteBroadcast();
   const b = q.data;
+  const total = b?.segment_id ? counts.data?.by[b.segment_id] : undefined;
+  useBroadcastActivity(b, total);
 
   if (!b) {
     return (
@@ -63,7 +66,6 @@ export default function BroadcastScreen() {
   const group = broadcastGroup(b.status);
   const c = broadcastColors(t, b.status);
   const segment = segments.data?.find((s) => s.id === b.segment_id);
-  const segCount = b.segment_id ? counts.data?.by[b.segment_id] : undefined;
   const topic = topics.data?.find((p) => p.id === b.topic_id);
   const date = (s: string | null) => (s ? formatDateTime(parseApiDate(s)) : null);
   const replyTo = Array.isArray(b.reply_to) ? b.reply_to.join(', ') : b.reply_to;
@@ -73,9 +75,7 @@ export default function BroadcastScreen() {
     { label: tr('broadcasts.replyTo'), value: replyTo },
     {
       label: tr('broadcasts.segment'),
-      value: segment
-        ? [segment.name, segCount != null ? formatNumber(segCount) : null].filter(Boolean).join(' · ')
-        : null,
+      value: segment ? [segment.name, total != null ? formatNumber(total) : null].filter(Boolean).join(' · ') : null,
     },
     { label: tr('broadcasts.topic'), value: topic?.name },
     { label: tr('broadcasts.sentAt'), value: date(b.sent_at), mono: true },

@@ -10,8 +10,16 @@
     "ios": {
       "bundleIdentifier": "dev.oprimo.re",
       "supportsTablet": true,
-      "infoPlist": {},
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "infoPlist": {
+        "NSSupportsLiveActivities": true
+      },
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "appleTeamId": "TJ7XUV6VQ9",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.dev.oprimo.re"
+        ]
+      }
     },
     "android": {
       "package": "dev.oprimo.re",
@@ -66,11 +74,17 @@
             ]
           }
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "inlineModules": {
+        "watchedDirectories": [
+          "native"
+        ]
+      }
     },
     "extra": {
       "router": {

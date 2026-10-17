@@ -21,7 +21,9 @@ import { PushBridge } from '@/components/push';
 import { AnimatedSplash } from '@/components/splash';
 import { ToastHost } from '@/components/toast';
 import { onboardingDone } from '@/features/onboarding';
+import { LiveActivityBridge } from '@/features/live-activity';
 import { initPro } from '@/features/pro';
+import { clearWidgetSummary, WidgetBridge } from '@/features/widgets';
 import { initAnalytics, track, type Props } from '@/lib/analytics';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
@@ -87,6 +89,11 @@ function Root() {
     if (status === 'signedIn' && !limited && !splash && !onboardingDone()) router.push('/onboarding');
   }, [status, limited, splash]);
 
+  // Signed out of every team: the widgets go back to "open re:".
+  useEffect(() => {
+    if (status === 'signedOut') clearWidgetSummary();
+  }, [status]);
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -151,6 +158,8 @@ function Root() {
       )}
       {status === 'signedIn' && <PushBridge />}
       {status === 'signedIn' && <ProSync />}
+      {status === 'signedIn' && !limited && <WidgetBridge />}
+      {status === 'signedIn' && !limited && <LiveActivityBridge />}
       {status === 'signedIn' && <LockGate />}
       {status === 'signedIn' && <SystemBanner />}
       <ToastHost />
