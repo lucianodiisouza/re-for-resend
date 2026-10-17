@@ -94,6 +94,16 @@ export async function getAccessToken(force = false): Promise<string> {
   return (await refresh()).token;
 }
 
+// "Sending access" on Resend's consent screen grants only emails:send; everything but sending then fails.
+export async function isLimited(): Promise<boolean> {
+  if (!access) {
+    const saved = await SecureStore.getItemAsync(ACCESS_KEY, opts);
+    if (saved) access = JSON.parse(saved);
+  }
+  const scopes = (access?.scope ?? '').split(/\s+/).filter(Boolean);
+  return scopes.length > 0 && !scopes.includes('full_access');
+}
+
 export async function clearTokens() {
   access = null;
   await SecureStore.deleteItemAsync(REFRESH_KEY, opts);

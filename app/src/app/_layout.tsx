@@ -55,20 +55,20 @@ export default function RootLayout() {
 
 function Root() {
   const { t, scheme } = useTheme();
-  const { status } = useAuth();
+  const { status, limited } = useAuth();
   const [splash, setSplash] = useState(true);
 
   // First sign-in on this install: onboarding, once the splash has handed over.
   useEffect(() => {
-    if (status === 'signedIn' && !splash && !onboardingDone()) router.push('/onboarding');
-  }, [status, splash]);
+    if (status === 'signedIn' && !limited && !splash && !onboardingDone()) router.push('/onboarding');
+  }, [status, limited, splash]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {status !== 'loading' && (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
-          <Stack.Protected guard={status === 'signedIn'}>
+          <Stack.Protected guard={status === 'signedIn' && !limited}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="email/[id]" />
             <Stack.Screen name="email/rendered" options={{ presentation: 'modal' }} />
@@ -90,15 +90,29 @@ function Root() {
             <Stack.Screen name="contact/[id]" />
             <Stack.Screen name="segments" />
             <Stack.Screen name="suppressions" />
-            <Stack.Screen name="new/email" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/broadcast" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/api-key" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/domain" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
             <Stack.Screen name="alerts" />
+            <Stack.Screen name="language" />
+            <Stack.Screen name="about" />
+            <Stack.Screen name="licenses" />
+            <Stack.Screen name="relay" />
+            <Stack.Screen name="automations" />
+            <Stack.Screen name="automation/[id]" />
+            <Stack.Screen name="automation/run" />
             <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
             <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'signedIn' && limited}>
+            <Stack.Screen name="limited" />
+          </Stack.Protected>
+          {/* Sending works with either scope. */}
+          <Stack.Protected guard={status === 'signedIn'}>
+            <Stack.Screen name="new/email" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="access" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />

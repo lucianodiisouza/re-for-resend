@@ -10,7 +10,7 @@ import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button, Segmented } from '@/components/ui';
 import { devSetTrialStart, usePro } from '@/features/pro';
-import { languages, setLanguage, useLang } from '@/i18n';
+import { languages, useLang, useLangPref } from '@/i18n';
 import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { useTheme, type ThemePref } from '@/theme/theme';
@@ -20,6 +20,7 @@ export default function Settings() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const lang = useLang();
+  const langPref = useLangPref();
   const { signOut } = useAuth();
 
   const confirmSignOut = () =>
@@ -49,25 +50,35 @@ export default function Settings() {
           />
         </View>
 
-        <View style={{ gap: 8 }}>
-          <Text variant="section">{tr('settings.language')}</Text>
-          <Segmented
-            stretch
-            value={lang}
-            onChange={setLanguage}
-            options={languages.map((l) => ({ value: l.code, label: l.label }))}
+        <Group title={tr('settings.general')}>
+          <Row
+            label={tr('settings.language')}
+            meta={langPref === 'system' ? tr('language.system') : languages.find((l) => l.code === lang)?.label}
+            onPress={() => router.push('/language')}
+            last
           />
-        </View>
+        </Group>
 
         <Group title={tr('settings.security')}>
           <LockRow pref="lock.open" label={tr('settings.lockOpen')} />
           <LockRow pref="lock.destructive" label={tr('settings.lockDestructive')} last />
         </Group>
 
+        <Group title={tr('settings.account')}>
+          <Row
+            label={tr('settings.notifications')}
+            meta={tr('more.item.alerts')}
+            onPress={() => router.push('/alerts')}
+          />
+          <Row label={tr('settings.relay')} onPress={() => router.push('/relay')} />
+          <Row label={tr('settings.access')} onPress={() => router.push('/access')} last />
+        </Group>
+
         <ProGroup />
 
         <Group title={tr('settings.about')}>
-          <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono last />
+          <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono />
+          <Row label={tr('settings.aboutApp')} onPress={() => router.push('/about')} last />
         </Group>
 
         <View style={{ flexDirection: 'row' }}>

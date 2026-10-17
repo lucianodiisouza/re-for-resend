@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
 import { readQuery, toQuery } from '@/lib/qs';
 import { createPkce } from './pkce';
-import { exchangeCode, hasSession, revoke, SessionExpiredError, setOnExpired } from './tokens';
+import { exchangeCode, hasSession, isLimited, revoke, SessionExpiredError, setOnExpired } from './tokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -16,6 +16,7 @@ export type SignInError = 'cancelled' | 'denied' | 'state' | 'network' | 'expire
 type AuthValue = {
   status: AuthStatus;
   expired: boolean; // the last session ended on its own (refresh failed), not by signing out
+  limited: boolean; // signed in with "Sending access" (emails:send) instead of full access
   signIn: () => Promise<SignInError | null>;
   signOut: () => Promise<void>;
 };
@@ -30,9 +31,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [expired, setExpired] = useState(false);
+  const [limited, setLimited] = useState(false);
 
   useEffect(() => {
-    hasSession().then((yes) => setStatus(yes ? 'signedIn' : 'signedOut'));
+    (async () => {
+      const yes = await hasSession();
+      if (yes) setLimited(await isLimited());
+      setStatus(yes ? 'signedIn' : 'signedOut');
+    })();
     setOnExpired(() => {
       queryClient.clear();
       setExpired(true);
@@ -64,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     try {
       await exchangeCode(code, verifier, redirect);
+      setLimited(await isLimited());
     } catch (e) {
       return e instanceof SessionExpiredError ? 'expired' : 'network';
     }
@@ -76,10 +83,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await revoke();
     queryClient.clear();
     setExpired(false);
+    setLimited(false);
     setStatus('signedOut');
   }, [queryClient]);
 
-  const value = useMemo(() => ({ status, expired, signIn, signOut }), [status, expired, signIn, signOut]);
+  const value = useMemo(
+    () => ({ status, expired, limited, signIn, signOut }),
+    [status, expired, limited, signIn, signOut],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

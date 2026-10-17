@@ -11,14 +11,23 @@ export const languages = [
 ] as const;
 
 export type Lang = (typeof languages)[number]['code'];
+export type LangPref = Lang | 'system';
 
 const KEY = 'lang';
 
-function initialLang(): Lang {
-  const saved = prefs.get(KEY);
-  if (saved === 'pt-BR' || saved === 'en') return saved;
-  // Default: system language. Any Portuguese variant gets PT-BR, everything else English.
+// Any Portuguese variant gets PT-BR, everything else English.
+export function systemLang(): Lang {
   return getLocales()[0]?.languageCode === 'pt' ? 'pt-BR' : 'en';
+}
+
+function savedPref(): LangPref {
+  const saved = prefs.get(KEY);
+  return saved === 'pt-BR' || saved === 'en' ? saved : 'system';
+}
+
+function initialLang(): Lang {
+  const p = savedPref();
+  return p === 'system' ? systemLang() : p;
 }
 
 i18n.use(initReactI18next).init({
@@ -30,9 +39,15 @@ i18n.use(initReactI18next).init({
 });
 
 // Live switch: changeLanguage re-renders every component using useTranslation, no restart.
-export function setLanguage(lang: Lang) {
-  prefs.set(KEY, lang);
-  i18n.changeLanguage(lang);
+export function setLanguage(pref: LangPref) {
+  prefs.set(KEY, pref);
+  i18n.changeLanguage(pref === 'system' ? systemLang() : pref);
+}
+
+// What the user picked, including "follow the system"; useLang is the language in effect.
+export function useLangPref(): LangPref {
+  useTranslation();
+  return savedPref();
 }
 
 export function useLang() {

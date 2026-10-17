@@ -14,3 +14,7 @@ export const USER_AGENT = `re-app/${Constants.expoConfig?.version ?? '0.0.0'}`;
 // running on this Mac at http://localhost:8787, which the iOS Simulator reaches. Swap for the custom
 // domain once it is decided.
 export const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? 'https://relay-production-f37f.up.railway.app';
+
+// Landing, privacy, terms and support (repo re-web). The domain is still open (tryre.dev or getre.dev);
+// override per build with EXPO_PUBLIC_WEB_URL once it is live.
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://re.oprimo.dev';

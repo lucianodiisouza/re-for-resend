@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 
+import { useAuth } from '@/auth/auth';
 import { Chips } from '@/components/controls';
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
@@ -16,6 +17,7 @@ const WHEN: When[] = ['now', 'hour', 'tomorrow', 'monday'];
 export default function Compose() {
   const { t: tr } = useTranslation();
   const params = useLocalSearchParams<{ to?: string; subject?: string }>();
+  const { limited } = useAuth();
   const domains = useSenderDomains();
   const send = useSendEmail();
   // The last sender used is remembered: most people send from one address.
@@ -29,9 +31,12 @@ export default function Compose() {
   const [body, setBody] = useState('');
   const [when, setWhen] = useState<When>('now');
 
+  // Without full access the domain list is forbidden, so the sender is typed whole.
+  const freeFrom = domains.isError;
+  const [typed, setTyped] = useState(last);
   const domain =
     pickedDomain && domains.list.some((d) => d.name === pickedDomain) ? pickedDomain : domains.list[0]?.name;
-  const address = local.trim() && domain ? `${local.trim()}@${domain}` : '';
+  const address = freeFrom ? typed.trim() : local.trim() && domain ? `${local.trim()}@${domain}` : '';
   const recipients = splitEmails(to);
   const badTo = recipients.find((r) => !isEmail(r));
   const badReply = replyTo.trim() && !isEmail(replyTo) ? replyTo : null;
@@ -53,7 +58,11 @@ export default function Compose() {
       {
         onSuccess: (r) => {
           prefs.set(FROM_KEY, address);
-          router.replace({ pathname: '/email/[id]', params: { id: r.id } });
+          // Reading the email back needs full access; with sending only, the id is all there is.
+          if (limited) {
+            router.back();
+            Alert.alert(tr('limited.sent'), r.id);
+          } else router.replace({ pathname: '/email/[id]', params: { id: r.id } });
         },
         onError: (e) => Alert.alert(tr('compose.error'), e.message),
       },
@@ -67,7 +76,18 @@ export default function Compose() {
       canAct={!!ready}
       busy={send.isPending}
       onAction={submit}>
-      {domains.list.length === 0 && !domains.isPending ? (
+      {freeFrom ? (
+        <Field
+          label={tr('compose.from')}
+          value={typed}
+          onChangeText={setTyped}
+          placeholder="oi@seudominio.com"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          error={typed.trim() && !isEmail(typed) ? tr('compose.invalidEmail', { email: typed.trim() }) : null}
+        />
+      ) : domains.list.length === 0 && !domains.isPending ? (
         <Text muted>{tr('compose.noDomain')}</Text>
       ) : (
         <View style={{ gap: 10 }}>
