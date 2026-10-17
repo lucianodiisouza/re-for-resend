@@ -1,0 +1,173 @@
+import { PgBoss } from 'pg-boss';
+
+import { sql } from './db.ts';
+import { env } from './env.ts';
+import { checkReceipts, push } from './expo.ts';
+import { compose, type Item, type Kind } from './messages.ts';
+import { readPrefs, wants } from './prefs.ts';
+import { crossesThreshold, dndEnd, inDnd } from './rules.ts';
+
+// The webhook handler only verifies, stores and enqueues. Everything else happens here, so a failure
+// in rules or push leaves the event stored and retried instead of lost.
+
+export const boss = new PgBoss(env.DATABASE_URL);
+boss.on('error', (e) => console.error('pg-boss', e));
+
+// Items arriving within this window become one push.
+const GROUP_S = 15;
+
+export async function startWorker() {
+  await boss.start();
+  await boss.createQueue('event', { retryLimit: 5, retryBackoff: true });
+  // "short": at most one queued flush per subscription, which is what coalesces nearby events.
+  await boss.createQueue('flush', { policy: 'short', retryLimit: 3, retryBackoff: true });
+  await boss.createQueue('receipts');
+  await boss.createQueue('cleanup');
+  // Events arrive in bursts (a broadcast sends thousands of email.sent): fetch them in batches.
+  await boss.work<{ eventId: string }>('event', { batchSize: 50, pollingIntervalSeconds: 1 }, async (jobs) => {
+    for (const job of jobs) await handleEvent(job.data.eventId);
+  });
+  await boss.work<{ subscriptionId: string }>('flush', { pollingIntervalSeconds: 1 }, async (jobs) => {
+    for (const job of jobs) await flush(job.data.subscriptionId);
+  });
+  await boss.work('receipts', checkReceipts);
+  await boss.work('cleanup', cleanup);
+  await boss.schedule('receipts', '*/15 * * * *');
+  await boss.schedule('cleanup', '17 3 * * *');
+}
+
+export const enqueueEvent = (eventId: string) => boss.send('event', { eventId });
+
+const scheduleFlush = (subscriptionId: string, at?: Date) =>
+  boss.send('flush', { subscriptionId }, { singletonKey: subscriptionId, startAfter: at ?? GROUP_S });
+
+type EventRow = {
+  id: string;
+  subscription_id: string;
+  type: string;
+  payload: { data?: Record<string, unknown> } | null;
+  prefs: unknown;
+  last_threshold_at: Date | null;
+};
+
+const addr = (v: unknown) => {
+  const raw = Array.isArray(v) ? String(v[0] ?? '') : typeof v === 'string' ? v : '';
+  return (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim().toLowerCase();
+};
+
+export async function handleEvent(eventId: string) {
+  const [ev] = await sql<EventRow[]>`
+    select e.id, e.subscription_id, e.type, e.payload, s.prefs, s.last_threshold_at
+    from events e join subscriptions s on s.id = e.subscription_id
+    where e.id = ${eventId} and e.processed_at is null`;
+  if (!ev) return;
+  const prefs = readPrefs(ev.prefs);
+  const d = ev.payload?.data ?? {};
+  const items: (Item & { bypass?: boolean })[] = [];
+  const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+  const pick = (kind: Kind, data: Record<string, unknown>, bypass = false) => items.push({ kind, data, bypass });
+
+  switch (ev.type) {
+    case 'email.sent':
+      await sql`
+        insert into counters (subscription_id, minute, sent) values (${ev.subscription_id}, ${minute}, 1)
+        on conflict (subscription_id, minute) do update set sent = counters.sent + 1`;
+      break;
+    case 'email.bounced': {
+      await sql`
+        insert into counters (subscription_id, minute, bounced) values (${ev.subscription_id}, ${minute}, 1)
+        on conflict (subscription_id, minute) do update set bounced = counters.bounced + 1`;
+      if (wants(prefs, ev.type)) pick('bounce', { to: d.to, subject: d.subject, emailId: d.email_id });
+      const [c] = await sql<{ sent: number; bounced: number }[]>`
+        select coalesce(sum(sent), 0)::int as sent, coalesce(sum(bounced), 0)::int as bounced
+        from counters where subscription_id = ${ev.subscription_id} and minute > now() - interval '1 hour'`;
+      if (c && crossesThreshold(prefs, c.sent, c.bounced, ev.last_threshold_at)) {
+        const rate = Math.round((c.bounced / c.sent) * 1000) / 10;
+        pick('threshold', { rate, sent: c.sent, bounced: c.bounced }, prefs.dnd.bypassThreshold);
+        await sql`update subscriptions set last_threshold_at = now() where id = ${ev.subscription_id}`;
+      }
+      break;
+    }
+    case 'email.complained':
+      if (wants(prefs, ev.type)) pick('complaint', { to: d.to, subject: d.subject, emailId: d.email_id });
+      break;
+    case 'email.failed':
+      if (wants(prefs, ev.type)) pick('failed', { to: d.to, subject: d.subject, emailId: d.email_id });
+      break;
+    case 'inbox.email.received':
+      if (wants(prefs, ev.type))
+        pick('received', { from: d.from, to: d.to, subject: d.subject }, prefs.dnd.vips.includes(addr(d.from)));
+      break;
+    case 'domain.updated':
+      if (wants(prefs, ev.type)) pick('domain', { name: d.name, status: d.status, domainId: d.id });
+      break;
+  }
+
+  await sql.begin(async (tx) => {
+    for (const i of items) {
+      await tx`insert into pending (subscription_id, kind, data, bypass)
+               values (${ev.subscription_id}, ${i.kind}, ${tx.json(i.data as never)}, ${i.bypass ?? false})`;
+    }
+    // Content is not kept once the event is handled.
+    await tx`update events set processed_at = now(), payload = null where id = ${ev.id}`;
+    if (ev.type !== 'email.sent') {
+      await tx`insert into daily (subscription_id, day, received) values (${ev.subscription_id}, current_date, 1)
+               on conflict (subscription_id, day) do update set received = daily.received + 1`;
+    }
+  });
+  if (items.length) await scheduleFlush(ev.subscription_id);
+}
+
+type PendingRow = { id: string; kind: Kind; data: Record<string, unknown>; bypass: boolean; created_at: Date };
+
+export async function flush(subscriptionId: string) {
+  const [sub] = await sql<
+    { prefs: unknown; label: string | null; device_id: string; push_token: string | null; locale: string }[]
+  >`
+    select s.prefs, s.label, d.id as device_id, d.push_token, d.locale
+    from subscriptions s join devices d on d.id = s.device_id where s.id = ${subscriptionId}`;
+  if (!sub) return;
+  const rows = await sql<PendingRow[]>`
+    select id, kind, data, bypass, created_at from pending where subscription_id = ${subscriptionId} order by id`;
+  if (!rows.length) return;
+  // Without a token there is nowhere to send; items older than a day stop being news.
+  if (!sub.push_token) {
+    await sql`delete from pending where subscription_id = ${subscriptionId} and created_at < now() - interval '1 day'`;
+    return;
+  }
+  const prefs = readPrefs(sub.prefs);
+  const quiet = inDnd(prefs);
+  const now = quiet ? rows.filter((r) => r.bypass) : rows;
+  if (quiet && now.length < rows.length) await scheduleFlush(subscriptionId, dndEnd(prefs));
+  if (!now.length) return;
+
+  // Anything that waited well past the grouping window was held by do not disturb.
+  const held = now.some((r) => Date.now() - new Date(r.created_at).getTime() > (GROUP_S + 60) * 1000);
+  const msg = compose(now, sub.locale, sub.label, held);
+  const last = now.at(-1)!;
+  const delivered = await push(sub.device_id, sub.push_token, {
+    ...msg,
+    data: { subscriptionId, kind: last.kind, ...pickIds(last.data), count: now.length },
+  });
+  await sql.begin(async (tx) => {
+    await tx`delete from pending where id in ${tx(now.map((r) => r.id))}`;
+    if (delivered) {
+      await tx`insert into daily (subscription_id, day, delivered) values (${subscriptionId}, current_date, ${now.length})
+               on conflict (subscription_id, day) do update set delivered = daily.delivered + ${now.length}`;
+    }
+  });
+}
+
+// Only ids go into the push payload, for deep links; no addresses or subjects beyond the visible text.
+function pickIds(d: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  if (typeof d.emailId === 'string') out.emailId = d.emailId;
+  if (typeof d.domainId === 'string') out.domainId = d.domainId;
+  return out;
+}
+
+async function cleanup() {
+  await sql`delete from events where received_at < now() - interval '7 days'`;
+  await sql`delete from counters where minute < now() - interval '2 hours'`;
+  await sql`delete from daily where day < current_date - 30`;
+}
