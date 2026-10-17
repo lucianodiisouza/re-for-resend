@@ -4,13 +4,16 @@ import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 
 import { useAuth } from '@/auth/auth';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Button, Segmented } from '@/components/ui';
 import { devSetTrialStart, usePro } from '@/features/pro';
 import { languages, useLang, useLangPref } from '@/i18n';
+import { FEEDBACK_URL } from '@/lib/config';
 import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { useTheme, type ThemePref } from '@/theme/theme';
@@ -78,6 +81,7 @@ export default function Settings() {
 
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono />
+          <Row label={tr('about.feedback')} onPress={() => WebBrowser.openBrowserAsync(FEEDBACK_URL)} />
           <Row label={tr('settings.aboutApp')} onPress={() => router.push('/about')} last />
         </Group>
 
@@ -137,7 +141,8 @@ function ProGroup() {
 
   const restore = async () => {
     try {
-      Alert.alert((await restorePro()) ? tr('settings.restored') : tr('paywall.nothingToRestore'));
+      if (await restorePro()) toast(tr('settings.restored'));
+      else Alert.alert(tr('paywall.nothingToRestore'));
     } catch (e) {
       Alert.alert(
         e instanceof StoreError && e.code === 'unavailable' ? tr('paywall.unavailable') : tr('paywall.error'),
@@ -153,7 +158,15 @@ function ProGroup() {
         <>
           <Row label="Dev: teste no 1º dia" onPress={() => devSetTrialStart(0)} />
           <Row label="Dev: último dia do teste" onPress={() => devSetTrialStart(6.5)} />
-          <Row label="Dev: teste acabou" onPress={() => devSetTrialStart(8)} last />
+          <Row label="Dev: teste acabou" onPress={() => devSetTrialStart(8)} />
+          <Row label="Dev: toast" onPress={() => toast(tr('common.copied'))} />
+          <Row
+            label="Dev: toast de erro"
+            onPress={() =>
+              toast(tr('email.resendError'), { kind: 'warn', mono: '422', action: { label: 'OK', onPress: () => {} } })
+            }
+            last
+          />
         </>
       )}
     </Group>

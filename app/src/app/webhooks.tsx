@@ -1,25 +1,18 @@
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Webhook } from '@/api/resend';
 import { AddButton, TopBar } from '@/components/list';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { parseApiDate } from '@/features/emails';
 import { useDeleteWebhook, useRotateSecret } from '@/features/actions';
 import { useToggleWebhook, useWebhooks } from '@/features/ops';
-import { RELAY_URL } from '@/lib/config';
+import { isRelayHook } from '@/lib/config';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -47,7 +40,7 @@ export default function Webhooks() {
         </Text>
 
         {hooks.isPending ? (
-          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+          <SkeletonList rows={4} flush />
         ) : hooks.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('webhooks.loadError')}</Text>
@@ -77,7 +70,7 @@ function HookCard({ item }: { item: Webhook }) {
   const rotate = useRotateSecret();
   const del = useDeleteWebhook();
   // The relay's own webhook is handled from Alertas: rotating or deleting it here would break push.
-  const managed = item.endpoint.startsWith(`${RELAY_URL}/hook/`);
+  const managed = isRelayHook(item.endpoint);
 
   const confirmRotate = () =>
     Alert.alert(tr('webhooks.rotateTitle'), tr('webhooks.rotateBody'), [
@@ -90,7 +83,10 @@ function HookCard({ item }: { item: Webhook }) {
           rotate.mutate(item.id, {
             onSuccess: (r) =>
               Alert.alert(tr('webhooks.newSecret'), r.signing_secret, [
-                { text: tr('newKey.copy'), onPress: () => Clipboard.setStringAsync(r.signing_secret) },
+                {
+                  text: tr('newKey.copy'),
+                  onPress: () => Clipboard.setStringAsync(r.signing_secret).then(() => toast(tr('common.copied'))),
+                },
                 { text: 'OK' },
               ]),
             onError: (e) => Alert.alert(tr('webhooks.toggleError'), e.message),

@@ -21,6 +21,7 @@ import { pausedRules } from '@/components/pro-sync';
 import { Field } from '@/components/form';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import {
   ALERT_EVENTS,
@@ -334,7 +335,7 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
             kind="secondary"
             onPress={() =>
               test.mutate(undefined, {
-                onSuccess: () => Alert.alert(tr('alerts.testSent')),
+                onSuccess: () => toast(tr('alerts.testSent')),
                 onError: (e) => Alert.alert(tr('alerts.testError'), e.message),
               })
             }

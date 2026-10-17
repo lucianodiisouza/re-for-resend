@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { useForward } from '@/features/inbox';
 
 // Forwards one message of a thread; Resend attaches the original below the optional note.
@@ -20,7 +21,13 @@ export default function Forward() {
   const submit = () =>
     forward.mutate(
       { emailId: params.email, to: recipients, text: note.trim() },
-      { onSuccess: () => router.back(), onError: (e) => Alert.alert(tr('mail.forwardError'), e.message) },
+      {
+        onSuccess: () => {
+          router.back();
+          toast(tr('toast.forwarded'));
+        },
+        onError: (e) => Alert.alert(tr('mail.forwardError'), e.message),
+      },
     );
 
   return (

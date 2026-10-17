@@ -19,6 +19,8 @@ import { Chips, Pill } from '@/components/controls';
 import { Group, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
 import { STEP_ICON } from '@/components/steps';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Card } from '@/components/ui';
 import { editedLabel, useSegments, useTemplates } from '@/features/audience';
@@ -62,9 +64,16 @@ export default function AutomationScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <TopBar />
-        <View style={styles.center}>
-          {q.isError ? <Text muted>{tr('automations.loadError')}</Text> : <ActivityIndicator color={t.muted} />}
-        </View>
+        {q.isError ? (
+          <ErrorScreen
+            title={tr('automations.loadError')}
+            error={q.error}
+            failedAt={q.errorUpdatedAt}
+            onRetry={() => q.refetch()}
+          />
+        ) : (
+          <SkeletonDetail />
+        )}
       </View>
     );
   }

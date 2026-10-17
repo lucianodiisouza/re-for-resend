@@ -6,6 +6,8 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, View }
 import type { Domain, DomainDetail } from '@/api/resend';
 import { RecordRow, StatusPill } from '@/components/dns';
 import { AddButton } from '@/components/list';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
 import { useDomains, useUnverifiedDetails, useVerifyDomain } from '@/features/domains';
@@ -42,14 +44,15 @@ export default function Domains() {
       </View>
 
       {domains.isPending ? (
-        <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+        <SkeletonList rows={4} flush />
       ) : domains.isError ? (
-        <View style={styles.empty}>
-          <Text muted>{tr('domains.loadError')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => domains.refetch()} hitSlop={8}>
-            <Text variant="bodyMedium">{tr('domains.retry')}</Text>
-          </Pressable>
-        </View>
+        <ErrorScreen
+          inline
+          title={tr('domains.loadError')}
+          error={domains.error}
+          failedAt={domains.errorUpdatedAt}
+          onRetry={() => domains.refetch()}
+        />
       ) : !list.length ? (
         <Text muted>{tr('domains.empty')}</Text>
       ) : null}

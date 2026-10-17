@@ -78,17 +78,43 @@ function readLimits(res: Response) {
   if (remaining <= 2 && Number.isFinite(reset)) {
     pausedUntil = Math.max(pausedUntil, Date.now() + Math.max(reset, 1) * 1000);
   }
+  // The banner only shows a pause long enough to notice; the routine 250 ms spacing stays silent.
+  if (pausedUntil - Date.now() > 1500) setNet({ pausedUntil });
 }
 
+// status 0 means the request never got an answer (offline, DNS, timeout).
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
     message: string,
+    public method = 'GET',
+    public path = '',
   ) {
     super(message);
   }
 }
+
+// Connection and rate-limit state for the banners: offline until any request gets an answer,
+// paused while the team's limit makes the client wait.
+export type NetState = { offline: boolean; lastOk: number | null; pausedUntil: number };
+let net: NetState = { offline: false, lastOk: null, pausedUntil: 0 };
+const netListeners = new Set<() => void>();
+
+function setNet(patch: Partial<NetState>) {
+  const next = { ...net, ...patch };
+  if (next.offline === net.offline && next.lastOk === net.lastOk && next.pausedUntil === net.pausedUntil) return;
+  net = next;
+  netListeners.forEach((fn) => fn());
+}
+
+export const netStore = {
+  get: () => net,
+  subscribe: (fn: () => void) => {
+    netListeners.add(fn);
+    return () => netListeners.delete(fn);
+  },
+};
 
 type Query = Record<string, string | number | string[] | undefined>;
 
@@ -105,22 +131,31 @@ export async function api<T>(path: string, init: { method?: string; query?: Quer
   let forceRefresh = false;
   for (let attempt = 0; ; attempt++) {
     await takeSlot();
+    const method = init.method ?? 'GET';
     const token = await getAccessToken(forceRefresh);
-    const res = await fetch(buildUrl(path, init.query), {
-      method: init.method ?? 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'User-Agent': USER_AGENT,
-        Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: init.body ? JSON.stringify(init.body) : undefined,
-    });
+    let res: Response;
+    try {
+      res = await fetch(buildUrl(path, init.query), {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+          ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+    } catch (e) {
+      setNet({ offline: true });
+      throw new ApiError(0, 'network', e instanceof Error ? e.message : 'network error', method, path);
+    }
+    setNet({ offline: false, lastOk: Date.now() });
     readLimits(res);
 
     if (res.status === 429 && attempt < MAX_RETRIES) {
       const wait = Number(res.headers.get('retry-after')) || 1;
       pausedUntil = Math.max(pausedUntil, Date.now() + wait * 1000);
+      setNet({ pausedUntil });
       continue;
     }
     if (res.status === 401 && !forceRefresh) {
@@ -130,7 +165,7 @@ export async function api<T>(path: string, init: { method?: string; query?: Quer
 
     const json = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new ApiError(res.status, json?.name ?? 'error', json?.message ?? `HTTP ${res.status}`);
+      throw new ApiError(res.status, json?.name ?? 'error', json?.message ?? `HTTP ${res.status}`, method, path);
     }
     return json as T;
   }

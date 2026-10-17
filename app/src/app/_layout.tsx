@@ -12,10 +12,12 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/auth';
+import { SystemBanner } from '@/components/banner';
 import { LockGate } from '@/components/lock';
 import { ProSync } from '@/components/pro-sync';
 import { PushBridge } from '@/components/push';
 import { AnimatedSplash } from '@/components/splash';
+import { ToastHost } from '@/components/toast';
 import { onboardingDone } from '@/features/onboarding';
 import { initPro } from '@/features/pro';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -123,6 +125,8 @@ function Root() {
       {status === 'signedIn' && <PushBridge />}
       {status === 'signedIn' && <ProSync />}
       {status === 'signedIn' && <LockGate />}
+      {status === 'signedIn' && <SystemBanner />}
+      <ToastHost />
       {splash && <AnimatedSplash onDone={() => setSplash(false)} />}
     </View>
   );

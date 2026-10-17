@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
 import { useDeleteContact } from '@/features/actions';
@@ -31,9 +33,16 @@ export default function ContactScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <TopBar />
-        <View style={styles.center}>
-          {q.isError ? <Text muted>{tr('contacts.loadError')}</Text> : <ActivityIndicator color={t.muted} />}
-        </View>
+        {q.isError ? (
+          <ErrorScreen
+            title={tr('contacts.loadError')}
+            error={q.error}
+            failedAt={q.errorUpdatedAt}
+            onRetry={() => q.refetch()}
+          />
+        ) : (
+          <SkeletonDetail />
+        )}
       </View>
     );
   }

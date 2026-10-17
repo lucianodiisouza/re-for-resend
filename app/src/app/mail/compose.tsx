@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { plainBody, useDeleteDraft, useDraft, useInboxes, useSaveDraft, useSendNew } from '@/features/inbox';
 import { guard } from '@/lib/biometric';
@@ -65,7 +66,10 @@ function ComposeForm({
 
   const onSend = () =>
     send.mutate(input, {
-      onSuccess: () => router.back(),
+      onSuccess: () => {
+        router.back();
+        toast(tr('toast.sent'));
+      },
       onError: (e) => Alert.alert(tr('compose.error'), e.message),
     });
 
@@ -74,6 +78,7 @@ function ComposeForm({
       onSuccess: (id) => {
         setDraftId(id);
         router.back();
+        toast(tr('toast.draftSaved'));
       },
       onError: (e) => Alert.alert(tr('mail.saveError'), e.message),
     });

@@ -11,10 +11,16 @@ export const OAUTH_SCOPE = 'full_access';
 export const USER_AGENT = `re-app/${Constants.expoConfig?.version ?? '0.0.0'}`;
 
 // Push relay (repo re-relay, on Railway). Overridable per build with EXPO_PUBLIC_RELAY_URL, e.g. a relay
-// running on this Mac at http://localhost:8787, which the iOS Simulator reaches. Swap for the custom
-// domain once it is decided.
-export const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? 'https://relay-production-f37f.up.railway.app';
+// running on this Mac at http://localhost:8787, which the iOS Simulator reaches.
+export const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? 'https://relay.tryre.dev';
 
-// Landing, privacy, terms and support (repo re-web). The domain is still open (tryre.dev or getre.dev);
-// override per build with EXPO_PUBLIC_WEB_URL once it is live.
-export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://re.oprimo.dev';
+// Every address the relay has answered on. Webhooks created before the move to relay.tryre.dev keep
+// the Railway address, and both still reach the same service.
+export const RELAY_ORIGINS = [RELAY_URL, 'https://relay.tryre.dev', 'https://relay-production-f37f.up.railway.app'];
+export const isRelayHook = (endpoint: string) => RELAY_ORIGINS.some((o) => endpoint.startsWith(`${o}/hook/`));
+
+// Landing, privacy, terms and support (repo re-web). Overridable per build with EXPO_PUBLIC_WEB_URL.
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://tryre.dev';
+
+// Public feedback board (fdbk.online): suggestions and bug reports, also embedded on tryre.dev.
+export const FEEDBACK_URL = 'https://fdbk.online/oprimo/re-for-resend';

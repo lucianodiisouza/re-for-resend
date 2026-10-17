@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/auth';
 import { Chips } from '@/components/controls';
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { scheduleAt, textToHtml, useSendEmail, useSenderDomains, type When } from '@/features/create';
 import { formatDateTime } from '@/lib/format';
 import { prefs } from '@/lib/storage';
@@ -61,7 +62,7 @@ export default function Compose() {
           // Reading the email back needs full access; with sending only, the id is all there is.
           if (limited) {
             router.back();
-            Alert.alert(tr('limited.sent'), r.id);
+            toast(tr('limited.sent'), { mono: r.id });
           } else router.replace({ pathname: '/email/[id]', params: { id: r.id } });
         },
         onError: (e) => Alert.alert(tr('compose.error'), e.message),

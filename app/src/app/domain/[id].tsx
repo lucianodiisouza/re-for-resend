@@ -1,19 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecordCard, StatusPill } from '@/components/dns';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
 import { useDeleteDomain, useUpdateDomain } from '@/features/actions';
@@ -73,9 +66,16 @@ export default function DomainScreen() {
         </Pressable>
       </View>
       {!d ? (
-        <View style={styles.center}>
-          {q.isError ? <Text muted>{tr('domains.loadError')}</Text> : <ActivityIndicator color={t.muted} />}
-        </View>
+        q.isError ? (
+          <ErrorScreen
+            title={tr('domains.loadError')}
+            error={q.error}
+            failedAt={q.errorUpdatedAt}
+            onRetry={() => q.refetch()}
+          />
+        ) : (
+          <SkeletonDetail />
+        )
       ) : (
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}

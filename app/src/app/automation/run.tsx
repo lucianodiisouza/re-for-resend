@@ -1,12 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RunStep } from '@/api/resend';
 import { Pill } from '@/components/controls';
 import { Group, TopBar } from '@/components/list';
 import { STEP_ICON } from '@/components/steps';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { formatDuration, runColors, useAutomation, useRun } from '@/features/automations';
 import { parseApiDate } from '@/features/emails';
@@ -28,9 +30,16 @@ export default function RunScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <TopBar />
-        <View style={styles.center}>
-          {q.isError ? <Text muted>{tr('automations.runError')}</Text> : <ActivityIndicator color={t.muted} />}
-        </View>
+        {q.isError ? (
+          <ErrorScreen
+            title={tr('automations.runError')}
+            error={q.error}
+            failedAt={q.errorUpdatedAt}
+            onRetry={() => q.refetch()}
+          />
+        ) : (
+          <SkeletonDetail />
+        )}
       </View>
     );
   }

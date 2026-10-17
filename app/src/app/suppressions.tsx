@@ -10,6 +10,7 @@ import { AddButton, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
 import { isEmail } from '@/components/form';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { useAddSuppression } from '@/features/actions';
 import { useRemoveSuppression, useSuppressions, type SuppressionFilter } from '@/features/audience';
@@ -112,7 +113,10 @@ export default function Suppressions() {
         onClose={() => setAdding(false)}
         onSubmit={(email) =>
           add.mutate(email.toLowerCase(), {
-            onSuccess: () => setAdding(false),
+            onSuccess: () => {
+              setAdding(false);
+              toast(tr('toast.suppressed'));
+            },
             onError: (e) => Alert.alert(tr('suppressions.removeError'), e.message),
           })
         }
@@ -148,7 +152,10 @@ function Row({
         style: 'destructive',
         onPress: async () =>
           (await guard(tr('lock.confirm'))) &&
-          remove.mutate(item.id, { onError: () => Alert.alert(tr('suppressions.removeError')) }),
+          remove.mutate(item.id, {
+            onSuccess: () => toast(tr('toast.unsuppressed')),
+            onError: () => Alert.alert(tr('suppressions.removeError')),
+          }),
       },
     ]);
 

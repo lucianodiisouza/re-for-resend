@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { TrialEndingCard, TrialTag } from '@/components/pro';
+import { ErrorScreen } from '@/components/error-screen';
 import { Text } from '@/components/text';
 import { Button, Card, Screen, Segmented } from '@/components/ui';
 import { useTeam } from '@/features/team';
@@ -78,13 +79,16 @@ export default function Overview() {
         />
       </View>
 
-      <Card metric style={{ padding: 18, gap: 14 }}>
-        {overview.isError ? (
-          <View style={{ gap: 12, alignItems: 'flex-start' }}>
-            <Text muted>{tr('home.loadError')}</Text>
-            <Button label={tr('home.retry')} kind="secondary" onPress={() => overview.refetch()} />
-          </View>
-        ) : (
+      {overview.isError && !m ? (
+        <ErrorScreen
+          inline
+          title={tr('home.loadError')}
+          error={overview.error}
+          failedAt={overview.errorUpdatedAt}
+          onRetry={() => overview.refetch()}
+        />
+      ) : (
+        <Card metric style={{ padding: 18, gap: 14 }}>
           <>
             <View style={[styles.row, { alignItems: 'flex-end' }]}>
               <View>
@@ -130,8 +134,8 @@ export default function Overview() {
               />
             </View>
           </>
-        )}
-      </Card>
+        </Card>
+      )}
 
       <View style={{ gap: 10 }}>
         <Text variant="section">{tr('home.attention')}</Text>

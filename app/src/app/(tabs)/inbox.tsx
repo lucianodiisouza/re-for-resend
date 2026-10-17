@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Folder, Inbox, Thread } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
 import { cardRow, divider, SearchField } from '@/components/controls';
@@ -49,9 +51,12 @@ export default function InboxTab() {
 
   if (inboxes.isPending) {
     return (
-      <View style={[styles.center, { backgroundColor: t.bg }]}>
-        <ActivityIndicator color={t.muted} />
-      </View>
+      <Screen>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('inbox.title')}
+        </Text>
+        <SkeletonList flush />
+      </Screen>
     );
   }
   if (inboxes.isError) {
@@ -61,10 +66,13 @@ export default function InboxTab() {
         <Text variant="screenTitle" accessibilityRole="header">
           {tr('inbox.title')}
         </Text>
-        <Text muted>{tr('inbox.loadError')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => inboxes.refetch()} hitSlop={8}>
-          <Text variant="bodyMedium">{tr('inbox.retry')}</Text>
-        </Pressable>
+        <ErrorScreen
+          inline
+          title={tr('inbox.loadError')}
+          error={inboxes.error}
+          failedAt={inboxes.errorUpdatedAt}
+          onRetry={() => inboxes.refetch()}
+        />
       </Screen>
     );
   }
@@ -177,7 +185,7 @@ function InboxView() {
           }
           ListEmptyComponent={
             drafts.isPending ? (
-              <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+              <SkeletonList />
             ) : (
               <View style={styles.empty}>
                 <Text muted>{drafts.isError ? tr('inbox.loadError') : tr('mail.noDrafts')}</Text>
@@ -234,7 +242,7 @@ function InboxView() {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             (searching ? search.isPending : threads.isPending) ? (
-              <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+              <SkeletonList />
             ) : (
               <View style={styles.empty}>
                 <Text muted>

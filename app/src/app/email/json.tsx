@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { useEmail } from '@/features/emails';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -31,7 +32,9 @@ export default function EmailJson() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tr('newKey.copy')}
-          onPress={() => Clipboard.setStringAsync(JSON.stringify(q.data, null, 2))}
+          onPress={() =>
+            Clipboard.setStringAsync(JSON.stringify(q.data, null, 2)).then(() => toast(tr('common.copied')))
+          }
           style={styles.icon}>
           <Copy size={20} color={t.text} strokeWidth={2} />
         </Pressable>

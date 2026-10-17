@@ -2,14 +2,16 @@ import { router } from 'expo-router';
 import { Clock, ShieldAlert, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ApiKey } from '@/api/resend';
 import { AddButton, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { useRenameApiKey } from '@/features/actions';
 import { parseApiDate } from '@/features/emails';
 import { idleDays, useApiKeys, useRevokeApiKey } from '@/features/ops';
@@ -47,7 +49,10 @@ export default function ApiKeys() {
         style: 'destructive',
         onPress: async () =>
           (await guard(tr('lock.confirm'))) &&
-          revoke.mutate(k.id, { onError: () => Alert.alert(tr('keys.revokeError')) }),
+          revoke.mutate(k.id, {
+            onSuccess: () => toast(tr('toast.keyRevoked'), { mono: '401.', ms: 4000 }),
+            onError: () => Alert.alert(tr('keys.revokeError')),
+          }),
       },
     ]);
   };
@@ -83,7 +88,7 @@ export default function ApiKeys() {
         </View>
 
         {keys.isPending ? (
-          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+          <SkeletonList rows={5} flush />
         ) : keys.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('keys.loadError')}</Text>

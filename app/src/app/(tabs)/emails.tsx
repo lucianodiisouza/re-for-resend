@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { EmailSummary } from '@/api/resend';
 import { AddButton } from '@/components/list';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import {
   looksLikeId,
@@ -91,7 +92,7 @@ export default function Emails() {
   };
 
   const empty = () => {
-    if (emails.isPending || byId.isFetching) return <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />;
+    if (emails.isPending || byId.isFetching) return <SkeletonList />;
     if (emails.isError)
       return (
         <View style={styles.empty}>

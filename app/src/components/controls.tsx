@@ -1,8 +1,9 @@
 import { Search, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -123,9 +124,8 @@ export function ListState({
   onRetry?: () => void;
   empty: string;
 }) {
-  const { t } = useTheme();
   const { t: tr } = useTranslation();
-  if (pending) return <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />;
+  if (pending) return <SkeletonList />;
   return (
     <View style={styles.empty}>
       <Text muted style={{ textAlign: 'center' }}>

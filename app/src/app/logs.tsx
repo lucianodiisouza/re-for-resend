@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LogEntry } from '@/api/resend';
 import { TopBar } from '@/components/list';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { parseApiDate } from '@/features/emails';
 import { matchesLog, useLog, useLogs, type LogFilter } from '@/features/ops';
@@ -87,7 +88,7 @@ export default function Logs() {
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           logs.isPending ? (
-            <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+            <SkeletonList />
           ) : (
             <View style={styles.empty}>
               <Text muted>

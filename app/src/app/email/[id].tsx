@@ -8,7 +8,10 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Email } from '@/api/resend';
+import { ErrorScreen } from '@/components/error-screen';
+import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Card } from '@/components/ui';
 import { useAttachments, useReschedule } from '@/features/actions';
 import { scheduleAt, type When } from '@/features/create';
@@ -83,7 +86,7 @@ export default function EmailDetail() {
         text: tr('email.resendConfirm'),
         onPress: () =>
           resend.mutate(full, {
-            onSuccess: () => Alert.alert(tr('email.resendDone')),
+            onSuccess: () => toast(tr('email.resendDone')),
             onError: () => Alert.alert(tr('email.resendError')),
           }),
       },
@@ -121,9 +124,16 @@ export default function EmailDetail() {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         {topBar}
-        <View style={styles.center}>
-          {q.isError ? <Text muted>{tr('email.loadError')}</Text> : <ActivityIndicator color={t.muted} />}
-        </View>
+        {q.isError ? (
+          <ErrorScreen
+            title={tr('email.loadError')}
+            error={q.error}
+            failedAt={q.errorUpdatedAt}
+            onRetry={() => q.refetch()}
+          />
+        ) : (
+          <SkeletonDetail />
+        )}
       </View>
     );
   }

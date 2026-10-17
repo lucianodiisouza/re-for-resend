@@ -32,7 +32,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Thread, ThreadEmail } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
+import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Prompt } from '@/components/prompt';
 import {
   parseAddress,
@@ -105,7 +107,13 @@ export default function ThreadScreen() {
     if (!text || !target) return;
     reply.mutate(
       { emailId: target.id, text },
-      { onSuccess: () => setDraft(''), onError: () => Alert.alert(tr('inbox.sendError')) },
+      {
+        onSuccess: () => {
+          setDraft('');
+          toast(tr('toast.replySent'));
+        },
+        onError: () => Alert.alert(tr('inbox.sendError')),
+      },
     );
   }
 
@@ -194,7 +202,7 @@ export default function ThreadScreen() {
         </View>
 
         {emails.isPending ? (
-          <ActivityIndicator color={t.muted} style={{ marginTop: 24 }} />
+          <SkeletonList rows={3} flush />
         ) : emails.isError ? (
           <Text muted>{tr('inbox.loadError')}</Text>
         ) : (
