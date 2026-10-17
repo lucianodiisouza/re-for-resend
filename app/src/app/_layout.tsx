@@ -66,6 +66,14 @@ function Root() {
             <Stack.Screen name="api-keys" />
             <Stack.Screen name="webhooks" />
             <Stack.Screen name="logs" />
+            <Stack.Screen name="broadcasts" />
+            <Stack.Screen name="broadcast/[id]" />
+            <Stack.Screen name="templates" />
+            <Stack.Screen name="template/[id]" />
+            <Stack.Screen name="contacts" />
+            <Stack.Screen name="contact/[id]" />
+            <Stack.Screen name="segments" />
+            <Stack.Screen name="suppressions" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />

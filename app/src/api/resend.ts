@@ -189,3 +189,149 @@ export function listLogs(q: { limit?: number; after?: string } = {}) {
 export function getLog(id: string) {
   return api<Log>(`/logs/${encodeURIComponent(id)}`);
 }
+
+type List<T> = { object: 'list'; has_more: boolean; data: T[] };
+const enc = encodeURIComponent;
+
+export type BroadcastStatus = 'draft' | 'scheduled' | 'queued' | 'sending' | 'sent' | 'canceled' | string;
+
+export type BroadcastSummary = {
+  id: string;
+  name: string | null;
+  segment_id: string | null;
+  status: BroadcastStatus;
+  created_at: string;
+  scheduled_at: string | null;
+  sent_at: string | null;
+};
+
+export type Broadcast = BroadcastSummary & {
+  from: string | null;
+  subject: string | null;
+  reply_to: string[] | string | null;
+  preview_text: string | null;
+  html: string | null;
+  text: string | null;
+  topic_id: string | null;
+};
+
+export function listBroadcasts(q: { limit?: number; after?: string } = {}) {
+  return api<List<BroadcastSummary>>('/broadcasts', { query: q });
+}
+
+export function getBroadcast(id: string) {
+  return api<Broadcast>(`/broadcasts/${enc(id)}`);
+}
+
+export function cancelBroadcast(id: string) {
+  return api<{ id: string }>(`/broadcasts/${enc(id)}/cancel`, { method: 'POST' });
+}
+
+export type TemplateSummary = {
+  id: string;
+  name: string;
+  alias: string | null;
+  status: 'draft' | 'published' | string;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TemplateVariable = { id: string; key: string; type: string; fallback_value: string | number | null };
+
+export type Template = TemplateSummary & {
+  from: string | null;
+  subject: string | null;
+  html: string | null;
+  text: string | null;
+  variables: TemplateVariable[] | null;
+  has_unpublished_versions?: boolean;
+};
+
+export function listTemplates(q: { limit?: number; after?: string } = {}) {
+  return api<List<TemplateSummary>>('/templates', { query: q });
+}
+
+export function getTemplate(id: string) {
+  return api<Template>(`/templates/${enc(id)}`);
+}
+
+export type Contact = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  created_at: string;
+  unsubscribed: boolean;
+};
+
+export type ContactDetail = Contact & {
+  properties?: Record<string, { value: unknown; type: string }>;
+};
+
+export function listContacts(q: { limit?: number; after?: string; segment_id?: string } = {}) {
+  return api<List<Contact>>('/contacts', { query: q });
+}
+
+export function getContact(id: string) {
+  return api<ContactDetail>(`/contacts/${enc(id)}`);
+}
+
+export function updateContact(id: string, body: { unsubscribed?: boolean }) {
+  return api<{ id: string }>(`/contacts/${enc(id)}`, { method: 'PATCH', body });
+}
+
+export type Segment = { id: string; name: string; created_at: string };
+
+export function listSegments() {
+  return api<List<Segment>>('/segments', { query: { limit: 100 } });
+}
+
+export function listContactSegments(id: string) {
+  return api<List<Segment>>(`/contacts/${enc(id)}/segments`);
+}
+
+// Contact counts per segment, in one call.
+export function getSegmentCounts() {
+  return api<{ totals: { all_contacts?: number }; data?: { id: string; all_contacts?: number }[] }>(
+    '/segments/metrics',
+    { query: { metrics: ['all_contacts'], dimensions: ['segment'] } },
+  );
+}
+
+export type Subscription = 'opt_in' | 'opt_out';
+
+export type Topic = {
+  id: string;
+  name: string;
+  description: string | null;
+  default_subscription: Subscription;
+  visibility?: 'public' | 'private' | string;
+  created_at: string;
+};
+
+export function listTopics() {
+  return api<List<Topic>>('/topics', { query: { limit: 100 } });
+}
+
+export function listContactTopics(id: string) {
+  return api<List<{ id: string; name: string; description: string | null; subscription: Subscription }>>(
+    `/contacts/${enc(id)}/topics`,
+  );
+}
+
+export type Suppression = {
+  id: string;
+  email: string;
+  origin: 'bounce' | 'complaint' | 'manual' | string;
+  source_id: string | null;
+  created_at: string;
+};
+
+export function listSuppressions(q: { limit?: number; after?: string } = {}) {
+  return api<List<Suppression>>('/suppressions', { query: q });
+}
+
+export function removeSuppression(id: string) {
+  return api<{ id: string; deleted: boolean }>(`/suppressions/${enc(id)}`, { method: 'DELETE' });
+}

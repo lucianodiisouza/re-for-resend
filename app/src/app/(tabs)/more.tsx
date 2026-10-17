@@ -31,16 +31,16 @@ const GROUPS: { key: string; items: Item[] }[] = [
   {
     key: 'sending',
     items: [
-      { key: 'broadcasts', icon: Megaphone },
-      { key: 'templates', icon: LayoutTemplate },
+      { key: 'broadcasts', icon: Megaphone, href: '/broadcasts' },
+      { key: 'templates', icon: LayoutTemplate, href: '/templates' },
     ],
   },
   {
     key: 'audience',
     items: [
-      { key: 'contacts', icon: Users },
-      { key: 'segments', icon: Layers },
-      { key: 'suppressions', icon: Ban },
+      { key: 'contacts', icon: Users, href: '/contacts' },
+      { key: 'segments', icon: Layers, href: '/segments' },
+      { key: 'suppressions', icon: Ban, href: '/suppressions' },
     ],
   },
   {
