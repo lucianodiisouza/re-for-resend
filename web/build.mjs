@@ -11,7 +11,9 @@ import { pt, en } from './src/content.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const out = join(root, 'dist');
-const cssVersion = createHash('sha1').update(readFileSync(join(root, 'public/styles.css'))).digest('hex').slice(0, 8);
+const hashOf = (f) => createHash('sha1').update(readFileSync(join(root, 'public', f))).digest('hex').slice(0, 8);
+const cssVersion = hashOf('styles.css');
+const jsVersion = hashOf('site.js');
 
 const LOCALES = [
   { t: pt(cfg), prefix: '', other: '/en' },
@@ -27,14 +29,24 @@ const icon = (d, size = 20) => `<svg width="${size}" height="${size}" viewBox="0
 // Runs before paint: theme (dark default) and, on PT pages only, a one-time redirect to English
 // for browsers that don't list Portuguese. An explicit choice in the language switch wins.
 const headScript = (isPt, page) => `<script>
+document.documentElement.classList.add('js');
 try{var th=localStorage.getItem('re-theme');if(th)document.documentElement.dataset.theme=th;}catch(e){}
 ${isPt ? `try{if(!localStorage.getItem('re-lang')&&!(navigator.languages||[navigator.language]).some(function(l){return /^pt/i.test(l)}))location.replace('${path('/en', page)}'+location.hash);}catch(e){}` : ''}
 </script>`;
 
-const footScript = `<script>
-document.querySelectorAll('[data-lang]').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('re-lang',a.dataset.lang)}catch(e){}})});
-var tb=document.getElementById('theme');if(tb)tb.addEventListener('click',function(){var r=document.documentElement,n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;try{localStorage.setItem('re-theme',n)}catch(e){}});
-</script>`;
+// Same footer as the other oprimo.dev product sites (dock, engine): brand, product, legal, more apps, more from Primo, social.
+const APPS = [
+  ['PrimoDock', 'https://dock.oprimo.dev'], ['PrimoEngine', 'https://engine.oprimo.dev'], ['PrimoRec', 'https://rec.oprimo.dev'],
+  ['Notchy', 'https://github.com/lucianodiisouza/notchy-desktop-macos'], ['CameraMan', 'https://github.com/lucianodiisouza/camera-man-macos'],
+  ['DailyNotch', 'https://github.com/lucianodiisouza/daily-notch-tracker'], ['Recta', 'https://recta.app'], ['FDBK', 'https://fdbk.online'],
+];
+const PRIMO = ['https://media.oprimo.dev', 'https://aprenda.oprimo.dev', 'https://ai.oprimo.dev', 'https://poker.oprimo.dev', 'https://apps.oprimo.dev', 'https://oprimo.dev'];
+const SOCIAL = [
+  ['YouTube', 'https://youtube.com/@oprimodev'], ['Instagram', 'https://instagram.com/oprimo.dev'], ['LinkedIn', 'https://linkedin.com/in/lucianodiisouza'],
+  ['X', 'https://x.com/oprimodev'], ['TikTok', 'https://tiktok.com/@oprimodev'], ['Bluesky', 'https://bsky.app/profile/oprimo.dev'],
+  ['Twitch', 'https://twitch.tv/oprimodev'], ['Threads', 'https://threads.net/@oprimo.dev'],
+];
+const ext = (href, label, blurb) => `<li><a href="${href}" target="_blank" rel="noopener">${label}</a>${blurb ? `<span class="blurb">${blurb}</span>` : ''}</li>`;
 
 function layout({ L, page, title, description, body, hero = false }) {
   const { t, prefix, other } = L;
@@ -43,24 +55,41 @@ function layout({ L, page, title, description, body, hero = false }) {
   const nav = `
     <a class="wordmark" href="${path(prefix, '')}" aria-label="re:">re<span class="colon">:</span></a>
     <nav class="nav" aria-label="${isPt ? 'Principal' : 'Main'}">
-      <a href="${path(prefix, '')}#features">${t.nav.features}</a>
-      <a href="${path(prefix, '')}#pricing">${t.nav.pricing}</a>
-      <a href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
+      <a class="nav-wide" href="${path(prefix, '')}#features">${t.nav.features}</a>
+      <a class="nav-wide" href="${path(prefix, '')}#pricing">${t.nav.pricing}</a>
+      <a${hero ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
       <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'English' : 'Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
-      <button id="theme" type="button" aria-label="${t.nav.theme}">${icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 18)}</button>
+      <button id="theme" type="button" aria-label="${t.nav.theme}"><span class="i-sun">${icon('M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41', 18)}</span><span class="i-moon">${icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 18)}</span></button>
       ${hero ? `<a class="btn btn-primary" href="#download">${t.nav.download}</a>` : ''}
     </nav>`;
-  const header = `<header class="site-header${hero ? ' dark-band' : ''}"><div class="wrap">${nav}</div></header>`;
+  const header = `<header class="site-header"><div class="wrap">${nav}</div></header>`;
   const f = t.footer;
-  const footer = `<footer class="site-footer"><div class="wrap">
-    <div class="left"><span class="wordmark">re<span class="colon">:</span></span><span>${f.notAffiliated} ${f.owner}</span></div>
-    <nav aria-label="Footer">
-      <a href="${path(prefix, 'terms')}"${page === 'terms' ? ' aria-current="page"' : ''}>${f.terms}</a>
-      <a href="${path(prefix, 'privacy')}"${page === 'privacy' ? ' aria-current="page"' : ''}>${f.privacy}</a>
-      <a href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${f.support}</a>
-      <a href="${cfg.feedbackBoardUrl}">${f.feedback}</a>
-    </nav>
-  </div></footer>`;
+  const cur = (p) => (page === p ? ' aria-current="page"' : '');
+  const footer = `<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="wordmark" href="${path(prefix, '')}">re<span class="colon">:</span></a>
+      <p>${f.tagline}</p>
+      <a class="footer-lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}">${f.otherLang}</a>
+    </div>
+    <nav aria-label="${f.product}"><h2>${f.product}</h2><ul>
+      <li><a href="${path(prefix, '')}#features">${f.features}</a></li>
+      <li><a href="${path(prefix, '')}#pricing">${f.pricing}</a></li>
+      <li><a href="${path(prefix, 'support')}"${cur('support')}>${f.support}</a></li>
+      <li><a href="${cfg.feedbackBoardUrl}" target="_blank" rel="noopener">${f.feedback}</a></li>
+    </ul></nav>
+    <nav aria-label="${f.legal}"><h2>${f.legal}</h2><ul>
+      <li><a href="${path(prefix, 'terms')}"${cur('terms')}>${f.terms}</a></li>
+      <li><a href="${path(prefix, 'privacy')}"${cur('privacy')}>${f.privacy}</a></li>
+    </ul></nav>
+    <nav aria-label="${f.moreApps}"><h2>${f.moreApps}</h2><ul>${APPS.map(([n, h], i) => ext(h, n, f.apps[i])).join('')}</ul></nav>
+    <nav aria-label="${f.morePrimo}"><h2>${f.morePrimo}</h2><ul>${PRIMO.map((h, i) => ext(h, f.primoNames[i], f.primo[i])).join('')}</ul></nav>
+  </div>
+  <div class="wrap footer-rights">
+    <ul class="footer-social" aria-label="${f.social}">${SOCIAL.map(([n, h]) => `<li><a href="${h}" target="_blank" rel="noopener me">${n}</a></li>`).join('')}</ul>
+    <p>${f.rights}</p>
+  </div>
+</footer>`;
 
   return `<!doctype html>
 <html lang="${t.lang}" data-theme="dark">
@@ -94,41 +123,73 @@ ${headScript(isPt, page)}
 ${header}
 <main id="main">${body}</main>
 ${footer}
-${footScript}
+<script src="/site.js?v=${jsVersion}" defer></script>
 ${cfg.feedbackWidget}
 </body>
 </html>
 `;
 }
 
-const bars = (hs) => `<div class="bars" aria-hidden="true">${hs.map((h) => `<i style="height:${h}%"></i>`).join('')}</div>`;
+const bars = (hs) => `<div class="bars" aria-hidden="true">${hs.map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join('')}</div>`;
+
+// Simple Icons (CC0): Apple and Android marks for the store badges.
+const BRAND = {
+  apple: 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701',
+  android: 'M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z',
+};
+const brand = (d) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+
+// Decorative webhook stream under the hero. Event names are Resend's; addresses are made up.
+const EVENTS = [
+  ['email.delivered', 'ok', 'ana@acme.dev', '182ms'], ['email.opened', 'info', 'pedidos@loja.com.br', ''],
+  ['email.bounced', 'warn', 'joao@empresa-x.com.br', 'hard'], ['inbox.email.received', 'hi', 'suporte@oprimo.dev', ''],
+  ['email.clicked', 'info', 'dev@startup.io', ''], ['domain.updated', 'ok', 'news.oprimo.dev', 'verified'],
+  ['email.delivered', 'ok', 'billing@acme.dev', '240ms'], ['email.complained', 'warn', 'promo@loja.com.br', ''],
+  ['email.sent', 'neutral', 'time@oprimo.dev', ''], ['email.delivered', 'ok', 'oi@tryre.dev', '96ms'],
+];
+const ticker = () => {
+  const items = EVENTS.map(([e, k, a, m], i) => {
+    const s = 7 + i * 4;
+    return `<li><time>14:0${2 + Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</time><i class="${k}"></i><b>${e}</b><span>${a}</span>${m ? `<em>${m}</em>` : ''}</li>`;
+  }).join('');
+  return `<div class="ticker" aria-hidden="true"><div class="ticker-track"><ul>${items}</ul><ul>${items}</ul></div></div>`;
+};
 
 function landing(L) {
   const x = L.t.landing;
+  const isPt = L.prefix === '';
   const storeLinks = [cfg.appStoreUrl, cfg.playStoreUrl];
   const pct = (n) => new Intl.NumberFormat(L.t.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n) + '%';
   const statsL = (s) => `<div class="stats"><div><small>${s.delivered}</small><b>${pct(98.6)}</b></div><div><small>${s.opens}</small><b>${pct(41.3)}</b></div><div><small>Bounce</small><b class="warn">${pct(0.9)}</b></div></div>`;
   const sent = new Intl.NumberFormat(L.t.lang).format(12480);
+  const store = (s, i) => {
+    const inner = `<span class="store-ico">${brand(i ? BRAND.android : BRAND.apple)}</span><span class="store-t"><small>${s.k}</small><span>${s.n}</span></span>`;
+    return storeLinks[i]
+      ? `<a class="store" href="${storeLinks[i]}">${inner}</a>`
+      : `<span class="store is-soon" aria-disabled="true">${inner}<em>${x.soon}</em></span>`;
+  };
+  const when = isPt ? ['agora', '2 min', '9 min'] : ['now', '2m', '9m'];
+  const notif = (n, i) => `<div class="n-slot"><div class="notif"><span class="app-ico">re<i>:</i></span><div class="n-body"><div class="top"><span>${n.t}</span><small>${when[i] ?? when[2]}</small></div><p>${n.b}</p></div></div></div>`;
 
   const body = `
 <div class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-grid" id="download">
       <div class="hero-copy">
-        <span class="pill">${x.pill}</span>
-        <h1>${x.h1}</h1>
+        <span class="pill"><i class="live"></i>${x.pill}</span>
+        <h1>${x.h1}<span class="caret" aria-hidden="true"></span></h1>
         <p class="lede">${x.lede}</p>
-        <div class="stores">
-          ${x.stores.map((s, i) => `<a class="store" href="${storeLinks[i] ?? '#download'}"><small>${s.k}</small><span>${s.n}</span></a>`).join('')}
-        </div>
-        <div class="disclaimer">${storeLinks.every(Boolean) ? '' : `${x.soon} `}${x.disclaimer}</div>
+        <div class="stores">${x.stores.map(store).join('')}</div>
+        <div class="disclaimer">${x.disclaimer}</div>
       </div>
-      <div class="phone-wrap">
+      <div class="phone-wrap" id="phone-wrap">
         <div class="phone" role="img" aria-label="${x.mock.alt}">
+          <div class="island" id="island" data-events="${esc(JSON.stringify(x.island))}"><span class="app-ico">re<i>:</i></span><span class="isl-t"><b></b><small></small></span></div>
           <div class="team"><i>P</i>PRIMODEV</div>
           <div class="title"><b>${x.mock.overview}</b><span>7d</span></div>
           <div class="card-d">
-            <div class="metric-row"><div><div class="metric-label">${x.mock.sent}</div><div class="metric">${sent}</div></div><span class="delta">+${pct(8.2)}</span></div>
+            <div class="metric-row"><div><div class="metric-label">${x.mock.sent}</div><div class="metric" data-count="12480">${sent}</div></div><span class="delta">+${pct(8.2)}</span></div>
             ${bars([38, 52, 44, 61, 58, 70, 49, 66, 74, 63, 80, 72, 88, 96])}
             ${statsL(x.mock)}
           </div>
@@ -140,19 +201,23 @@ function landing(L) {
       </div>
     </div>
   </div>
+  ${ticker()}
 </div>
 
 <section class="block" id="features"><div class="wrap">
-  <div class="block-head"><div class="kicker">${x.featuresKicker}</div><h2 class="section">${x.featuresH}</h2></div>
+  <div class="block-head" data-reveal><div class="kicker">${x.featuresKicker}</div><h2 class="section">${x.featuresH}</h2></div>
   <div class="features">
-    ${x.features.map((f) => `<article class="feature"><span class="ico">${icon(f.icon)}</span><h3>${f.t}</h3><p>${f.b}</p><div class="foot">${f.f}</div></article>`).join('')}
+    ${x.features.map((f, i) => `<article class="feature" data-reveal style="--d:${i * 90}ms"><span class="ico">${icon(f.icon)}</span><h3>${f.t}</h3><p>${f.b}</p><div class="foot">${f.f}</div></article>`).join('')}
   </div>
 </div></section>
 
 <section class="push"><div class="wrap"><div class="push-grid">
-  <div class="push-copy"><h2 class="section">${x.pushH}</h2><p class="lede">${x.pushP}</p></div>
-  <div class="push-demo" aria-hidden="true">
-    <div class="notif"><span class="app-ico">re<i>:</i></span><div style="flex:1"><div class="top"><span>${x.notif.t}</span><small>${x.notif.when}</small></div><p>${x.notif.b}</p></div></div>
+  <div class="push-copy" data-reveal>
+    <h2 class="section">${x.pushH}</h2><p class="lede">${x.pushP}</p>
+    <div class="flow" aria-hidden="true"><span>${x.flow[0]}</span><i class="wire"><b></b></i><span class="mono">${cfg.relayHost}</span><i class="wire"><b></b></i><span>${x.flow[2]}</span></div>
+  </div>
+  <div class="push-demo" aria-hidden="true" data-reveal style="--d:120ms">
+    <div class="stack" id="stack" data-when="${esc(JSON.stringify(when))}">${x.island.map(notif).join('')}</div>
     <div class="widget">
       <div class="metric-row"><div><div class="metric-label">${x.widget.sent}</div><div class="metric">${sent}</div></div></div>
       ${bars([34, 42, 38, 55, 48, 62, 51, 66, 58, 72, 80, 94])}
@@ -162,9 +227,9 @@ function landing(L) {
 </div></div></section>
 
 <section class="block" id="pricing"><div class="wrap">
-  <div class="block-head"><div class="kicker">${x.pricingKicker}</div><h2 class="section">${x.pricingH}</h2><p class="lede">${x.pricingP}</p></div>
+  <div class="block-head" data-reveal><div class="kicker">${x.pricingKicker}</div><h2 class="section">${x.pricingH}</h2><p class="lede">${x.pricingP}</p></div>
   <div class="plans">
-    ${x.plans.map((p, i) => `<article class="plan${i ? ' pro' : ''}">
+    ${x.plans.map((p, i) => `<article class="plan${i ? ' pro' : ''}" data-reveal style="--d:${i * 90}ms">
       <div class="plan-head"><h3>${p.name}</h3><span class="tag">${p.tag}</span></div>
       <div class="price"><b>${p.price}</b>${p.old ? `<s>${p.old}</s>` : ''}${p.unit ? `<span>${p.unit}</span>` : ''}</div>
       <ul>${p.items.map((it) => `<li>${check}${it}</li>`).join('')}</ul>
@@ -175,7 +240,7 @@ function landing(L) {
 </div></section>
 
 <section class="block" id="faq" style="padding-top:0"><div class="wrap"><div class="faq-grid">
-  <div class="faq-side"><div class="kicker">${x.faqKicker}</div><h2 class="section">${x.faqH}</h2><a class="btn btn-secondary" href="${path(L.prefix, 'support')}">${x.faqMore}</a></div>
+  <div class="faq-side" data-reveal><div class="kicker">${x.faqKicker}</div><h2 class="section">${x.faqH}</h2><a class="btn btn-secondary" href="${path(L.prefix, 'support')}">${x.faqMore}</a></div>
   <div class="faq-list">${x.faq.map((q) => `<div><h3>${q.q}</h3><p>${q.a}</p></div>`).join('')}</div>
 </div></div></section>`;
   return layout({ L, page: '', title: x.title, description: x.description, body, hero: true });
