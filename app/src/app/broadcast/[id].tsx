@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Pill } from '@/components/controls';
+import { Chips, Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
@@ -16,10 +17,12 @@ import {
   useSegments,
   useTopics,
 } from '@/features/audience';
+import { useDeleteBroadcast, useDuplicateBroadcast, useRecipients } from '@/features/actions';
 import { useSendBroadcast } from '@/features/create';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
+import { fonts, radius } from '@/theme/tokens';
 import { guard } from '@/lib/biometric';
 
 export default function BroadcastScreen() {
@@ -33,6 +36,8 @@ export default function BroadcastScreen() {
   const topics = useTopics();
   const cancel = useCancelBroadcast();
   const send = useSendBroadcast();
+  const dup = useDuplicateBroadcast();
+  const del = useDeleteBroadcast();
   const b = q.data;
 
   if (!b) {
@@ -79,6 +84,28 @@ export default function BroadcastScreen() {
       },
     ]);
 
+  // The copy is a draft with the same content and audience, opened right away for editing on the dashboard.
+  const doDuplicate = () =>
+    dup.mutate(b.id, {
+      onSuccess: (r) => router.replace({ pathname: '/broadcast/[id]', params: { id: r.id } }),
+      onError: (e) => Alert.alert(tr('broadcasts.cancelError'), e.message),
+    });
+
+  const confirmDelete = () =>
+    Alert.alert(tr('broadcasts.deleteTitle'), tr('broadcasts.deleteBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('broadcasts.delete'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          del.mutate(b.id, {
+            onSuccess: () => router.back(),
+            onError: (e) => Alert.alert(tr('broadcasts.cancelError'), e.message),
+          }),
+      },
+    ]);
+
   const confirmCancel = () =>
     Alert.alert(tr('broadcasts.cancelTitle'), tr('broadcasts.cancelBody'), [
       { text: tr('broadcasts.keep'), style: 'cancel' },
@@ -118,9 +145,7 @@ export default function BroadcastScreen() {
           ))}
         </Group>
 
-        <Text variant="secondary" muted style={{ lineHeight: 19 }}>
-          {tr('broadcasts.metricsNote')}
-        </Text>
+        {(group === 'sent' || group === 'sending') && <Recipients id={b.id} />}
 
         <View style={styles.actions}>
           {!!b.html && (
@@ -133,6 +158,16 @@ export default function BroadcastScreen() {
           {group === 'scheduled' && <Button label={tr('broadcasts.cancelSend')} onPress={confirmCancel} />}
           {group === 'draft' && <Button label={tr('newBroadcast.send')} onPress={confirmSend} />}
         </View>
+        <View style={styles.links}>
+          <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
+            <Text>{dup.isPending ? '…' : tr('broadcasts.duplicate')}</Text>
+          </Pressable>
+          {group === 'draft' && (
+            <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
+              <Text color={t.warn}>{tr('broadcasts.delete')}</Text>
+            </Pressable>
+          )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -142,4 +177,71 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 10 },
+  links: { flexDirection: 'row', justifyContent: 'space-between' },
+  link: { minHeight: 44, justifyContent: 'center' },
+  recCard: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
+  recRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
 });
+
+const EVENTS = ['delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed'] as const;
+type RecipientType = (typeof EVENTS)[number];
+
+// Who got it, opened, clicked or bounced: the API lists recipients per event, not totals.
+function Recipients({ id }: { id: string }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const [type, setType] = useState<RecipientType>('delivered');
+  const q = useRecipients(id, type);
+  const rows = (q.data?.pages ?? []).flatMap((p) => p.data);
+  const more = q.hasNextPage;
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Text variant="section">{tr('broadcasts.recipients')}</Text>
+      <Chips
+        value={type}
+        onChange={setType}
+        options={EVENTS.map((e) => ({ value: e, label: tr(`broadcasts.event.${e}`) }))}
+      />
+      <View style={[styles.recCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+        {q.isPending ? (
+          <ActivityIndicator color={t.muted} style={{ paddingVertical: 16 }} />
+        ) : q.isError ? (
+          <Text muted style={{ paddingVertical: 12 }}>
+            {tr('broadcasts.recipientsError')}
+          </Text>
+        ) : rows.length === 0 ? (
+          <Text muted style={{ paddingVertical: 12 }}>
+            {tr('broadcasts.noRecipients')}
+          </Text>
+        ) : (
+          rows.map((r, n) => (
+            <Pressable
+              key={r.id}
+              accessibilityRole={r.contact_id ? 'button' : undefined}
+              disabled={!r.contact_id}
+              onPress={() => r.contact_id && router.push({ pathname: '/contact/[id]', params: { id: r.contact_id } })}
+              style={[
+                styles.recRow,
+                n < rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+              ]}>
+              <Text style={{ flex: 1 }} numberOfLines={1}>
+                {r.email}
+              </Text>
+              {type === 'clicked' && r.count != null && (
+                <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                  {tr('broadcasts.clicks', { count: r.count })}
+                </Text>
+              )}
+            </Pressable>
+          ))
+        )}
+      </View>
+      {more && (
+        <Pressable accessibilityRole="button" onPress={() => q.fetchNextPage()} style={styles.link}>
+          <Text variant="secondary">{q.isFetchingNextPage ? '…' : tr('logs.loadMore')}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}

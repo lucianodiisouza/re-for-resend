@@ -385,3 +385,102 @@ export function getWebhook(id: string) {
 export function deleteWebhook(id: string) {
   return api<unknown>(`/webhooks/${enc(id)}`, { method: 'DELETE' });
 }
+
+// ---- Edits and deletes
+
+export function renameApiKey(id: string, name: string) {
+  return api<{ id: string }>(`/api-keys/${enc(id)}`, { method: 'PATCH', body: { name } });
+}
+
+export function setWebhookEvents(id: string, events: string[]) {
+  return api<{ id: string }>(`/webhooks/${enc(id)}`, { method: 'PATCH', body: { events } });
+}
+
+export function rotateWebhookSecret(id: string) {
+  return api<{ id: string; signing_secret: string }>(`/webhooks/${enc(id)}/signing-secret/rotate`, { method: 'POST' });
+}
+
+export function updateDomain(id: string, body: { open_tracking?: boolean; click_tracking?: boolean }) {
+  return api<{ id: string }>(`/domains/${enc(id)}`, { method: 'PATCH', body });
+}
+
+export function deleteDomain(id: string) {
+  return api<unknown>(`/domains/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function createContact(body: {
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  segments?: { id: string }[];
+}) {
+  return api<{ id: string }>('/contacts', { method: 'POST', body });
+}
+
+export function deleteContact(id: string) {
+  return api<unknown>(`/contacts/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function createSegment(name: string) {
+  return api<{ id: string; name: string }>('/segments', { method: 'POST', body: { name } });
+}
+
+export function createTopic(body: { name: string; default_subscription: Subscription; description?: string }) {
+  return api<{ id: string }>('/topics', { method: 'POST', body });
+}
+
+export function addSuppression(email: string) {
+  return api<{ id: string }>('/suppressions', { method: 'POST', body: { email } });
+}
+
+export function duplicateBroadcast(id: string) {
+  return api<{ id: string }>(`/broadcasts/${enc(id)}/duplicate`, { method: 'POST' });
+}
+
+export function deleteBroadcast(id: string) {
+  return api<unknown>(`/broadcasts/${enc(id)}`, { method: 'DELETE' });
+}
+
+export type RecipientEvent = 'delivered' | 'opened' | 'clicked' | 'bounced' | 'complained' | 'unsubscribed' | string;
+
+export type Recipient = {
+  id: string;
+  contact_id: string | null;
+  email: string;
+  count?: number;
+  clicked_links?: { url: string; clicks: number }[];
+};
+
+export function listBroadcastRecipients(id: string, q: { type: RecipientEvent; limit?: number; after?: string }) {
+  return api<List<Recipient>>(`/broadcasts/${enc(id)}/recipients`, { query: q });
+}
+
+export function publishTemplate(id: string) {
+  return api<{ id: string }>(`/templates/${enc(id)}/publish`, { method: 'POST' });
+}
+
+export function duplicateTemplate(id: string) {
+  return api<{ id: string }>(`/templates/${enc(id)}/duplicate`, { method: 'POST' });
+}
+
+export function deleteTemplate(id: string) {
+  return api<unknown>(`/templates/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function rescheduleEmail(id: string, scheduled_at: string) {
+  return api<{ id: string }>(`/emails/${enc(id)}`, { method: 'PATCH', body: { scheduled_at } });
+}
+
+export type Attachment = {
+  id: string;
+  filename: string;
+  size: number;
+  content_type: string;
+  content_disposition?: string;
+  download_url: string;
+  expires_at?: string;
+};
+
+export function listEmailAttachments(id: string) {
+  return api<List<Attachment>>(`/emails/${enc(id)}/attachments`);
+}

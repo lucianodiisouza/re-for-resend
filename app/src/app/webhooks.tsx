@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -16,7 +17,9 @@ import type { Webhook } from '@/api/resend';
 import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { parseApiDate } from '@/features/emails';
+import { useDeleteWebhook, useRotateSecret } from '@/features/actions';
 import { useToggleWebhook, useWebhooks } from '@/features/ops';
+import { RELAY_URL } from '@/lib/config';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -71,6 +74,41 @@ function HookCard({ item }: { item: Webhook }) {
   const { t: tr } = useTranslation();
   const toggle = useToggleWebhook();
   const on = item.status === 'enabled';
+  const rotate = useRotateSecret();
+  const del = useDeleteWebhook();
+  // The relay's own webhook is handled from Alertas: rotating or deleting it here would break push.
+  const managed = item.endpoint.startsWith(`${RELAY_URL}/hook/`);
+
+  const confirmRotate = () =>
+    Alert.alert(tr('webhooks.rotateTitle'), tr('webhooks.rotateBody'), [
+      { text: tr('webhooks.cancel'), style: 'cancel' },
+      {
+        text: tr('webhooks.rotate'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          rotate.mutate(item.id, {
+            onSuccess: (r) =>
+              Alert.alert(tr('webhooks.newSecret'), r.signing_secret, [
+                { text: tr('newKey.copy'), onPress: () => Clipboard.setStringAsync(r.signing_secret) },
+                { text: 'OK' },
+              ]),
+            onError: (e) => Alert.alert(tr('webhooks.toggleError'), e.message),
+          }),
+      },
+    ]);
+
+  const confirmDelete = () =>
+    Alert.alert(tr('webhooks.deleteTitle', { host: host(item.endpoint) }), tr('webhooks.deleteBody'), [
+      { text: tr('webhooks.cancel'), style: 'cancel' },
+      {
+        text: tr('webhooks.delete'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          del.mutate(item.id, { onError: (e) => Alert.alert(tr('webhooks.toggleError'), e.message) }),
+      },
+    ]);
 
   const set = (next: boolean) => {
     const run = () =>
@@ -150,11 +188,44 @@ function HookCard({ item }: { item: Webhook }) {
           </Text>
         </View>
       </View>
+
+      <View style={[styles.divider, { backgroundColor: t.divider }]} />
+      {managed ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/alerts')} style={styles.action}>
+          <Text variant="secondary" muted>
+            {tr('webhooks.managed')}
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: '/new/webhook',
+                params: { id: item.id, endpoint: item.endpoint, events: item.events.join(',') },
+              })
+            }
+            style={styles.action}>
+            <Text variant="secondary">{tr('webhooks.editEvents')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={confirmRotate} style={styles.action}>
+            <Text variant="secondary">{tr('webhooks.rotate')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.action}>
+            <Text variant="secondary" color={t.warn}>
+              {tr('webhooks.delete')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  action: { minHeight: 36, justifyContent: 'center' },
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

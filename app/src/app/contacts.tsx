@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Contact } from '@/api/resend';
 import { Avatar } from '@/components/avatar';
 import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { contactName, useContacts, useSegmentCounts, useSegments } from '@/features/audience';
 import { formatNumber } from '@/lib/format';
@@ -47,7 +47,12 @@ export default function Contacts() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton
+          label={tr('newContact.title')}
+          onPress={() => router.push({ pathname: '/new/contact', params: segment === ALL ? {} : { segment } })}
+        />
+      </TopBar>
       <View style={styles.header}>
         <Title title={tr('contacts.title')} subtitle={subtitle} />
         <SearchField value={query} onChange={setQuery} placeholder={tr('contacts.search')} />

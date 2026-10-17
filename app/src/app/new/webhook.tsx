@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Copy } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Field, Sheet } from '@/components/form';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { useSetWebhookEvents } from '@/features/actions';
 import { useCreateWebhook } from '@/features/create';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -47,28 +48,40 @@ const DEFAULT = [
 export default function NewWebhook() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
+  // With `id`, the same sheet edits an existing webhook's events (the endpoint stays as is).
+  const params = useLocalSearchParams<{ id?: string; endpoint?: string; events?: string }>();
+  const editing = !!params.id;
   const create = useCreateWebhook();
-  const [url, setUrl] = useState('');
-  const [sel, setSel] = useState<string[]>(DEFAULT);
+  const update = useSetWebhookEvents();
+  const [url, setUrl] = useState(params.endpoint ?? '');
+  const [sel, setSel] = useState<string[]>(params.events ? params.events.split(',') : DEFAULT);
   const [secret, setSecret] = useState<string>();
   const valid = /^https:\/\/[^\s/]+\.[^\s]+$/i.test(url.trim());
 
   const toggle = (e: string) => setSel((s) => (s.includes(e) ? s.filter((x) => x !== e) : [...s, e]));
 
   const submit = () =>
-    create.mutate(
-      { endpoint: url.trim(), events: sel },
-      { onSuccess: (r) => setSecret(r.signing_secret), onError: (e) => Alert.alert(tr('newHook.error'), e.message) },
-    );
+    editing
+      ? update.mutate(
+          { id: params.id!, events: sel },
+          { onSuccess: () => router.back(), onError: (e) => Alert.alert(tr('newHook.error'), e.message) },
+        )
+      : create.mutate(
+          { endpoint: url.trim(), events: sel },
+          {
+            onSuccess: (r) => setSecret(r.signing_secret),
+            onError: (e) => Alert.alert(tr('newHook.error'), e.message),
+          },
+        );
 
   if (secret) return <Created secret={secret} />;
 
   return (
     <Sheet
-      title={tr('newHook.title')}
-      action={tr('newHook.create')}
+      title={editing ? tr('newHook.editTitle') : tr('newHook.title')}
+      action={editing ? tr('keys.save') : tr('newHook.create')}
       canAct={valid && sel.length > 0}
-      busy={create.isPending}
+      busy={create.isPending || update.isPending}
       onAction={submit}>
       <Field
         label={tr('newHook.url')}
@@ -79,7 +92,8 @@ export default function NewWebhook() {
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        autoFocus
+        autoFocus={!editing}
+        editable={!editing}
         mono
       />
       <View style={{ gap: 6 }}>
@@ -134,9 +148,11 @@ export default function NewWebhook() {
           );
         })}
       </View>
-      <Text variant="secondary" muted>
-        {tr('newHook.secretNote')}
-      </Text>
+      {!editing && (
+        <Text variant="secondary" muted>
+          {tr('newHook.secretNote')}
+        </Text>
+      )}
     </Sheet>
   );
 }

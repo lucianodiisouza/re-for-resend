@@ -81,3 +81,85 @@ export function replyToEmail(
     body,
   });
 }
+
+export type Draft = {
+  id: string;
+  type?: 'standalone' | 'reply' | string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string | null;
+  snippet?: string | null;
+  html?: string | null;
+  text?: string | null;
+  thread_id: string | null;
+  reply_to_email_id: string | null;
+  updated_at: string;
+};
+
+type DraftBody = { to?: string[]; cc?: string[]; subject?: string | null; text?: string | null; html?: string | null };
+
+export function listDrafts(inboxId: string) {
+  return api<List<Draft>>(`/inboxes/${enc(inboxId)}/drafts`, { query: { limit: 100 } });
+}
+
+export function getDraft(inboxId: string, draftId: string) {
+  return api<Draft>(`/inboxes/${enc(inboxId)}/drafts/${enc(draftId)}`);
+}
+
+export function createDraft(inboxId: string, body: DraftBody) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}/drafts`, { method: 'POST', body });
+}
+
+export function updateDraft(inboxId: string, draftId: string, body: DraftBody) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}/drafts/${enc(draftId)}`, { method: 'PATCH', body });
+}
+
+export function sendDraft(inboxId: string, draftId: string) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}/drafts/${enc(draftId)}/send`, { method: 'POST' });
+}
+
+export function deleteDraft(inboxId: string, draftId: string) {
+  return api<unknown>(`/inboxes/${enc(inboxId)}/drafts/${enc(draftId)}`, { method: 'DELETE' });
+}
+
+export function forwardEmail(
+  inboxId: string,
+  threadId: string,
+  emailId: string,
+  body: { to: string[]; text?: string; html?: string },
+) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/emails/${enc(emailId)}/forward`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function searchThreads(inboxId: string, q: { query: string; folders?: Folder[]; limit?: number }) {
+  return api<List<Thread>>(`/inboxes/${enc(inboxId)}/threads/search`, { query: q });
+}
+
+export function trashThread(inboxId: string, threadId: string) {
+  return api<unknown>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}`, { method: 'DELETE' });
+}
+
+export function listLabels(inboxId: string) {
+  return api<{ data: (Label & { created_at?: string })[] }>(`/inboxes/${enc(inboxId)}/labels`);
+}
+
+export function createLabel(inboxId: string, body: { name: string; color?: string }) {
+  return api<{ id: string }>(`/inboxes/${enc(inboxId)}/labels`, { method: 'POST', body });
+}
+
+export function addThreadLabels(inboxId: string, threadId: string, labels: string[]) {
+  return api<{ data: Label[] }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/labels`, {
+    method: 'POST',
+    body: { labels },
+  });
+}
+
+export function removeThreadLabel(inboxId: string, threadId: string, labelId: string) {
+  return api<{ data: Label[] }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/labels/${enc(labelId)}`, {
+    method: 'DELETE',
+  });
+}

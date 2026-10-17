@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button, Segmented } from '@/components/ui';
+import { useDeleteTemplate, useDuplicateTemplate, usePublishTemplate } from '@/features/actions';
 import { editedLabel, useTemplate } from '@/features/audience';
+import { guard } from '@/lib/biometric';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
@@ -20,6 +22,9 @@ export default function TemplateScreen() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const q = useTemplate(id);
+  const publish = usePublishTemplate();
+  const dup = useDuplicateTemplate();
+  const del = useDeleteTemplate();
   const [tab, setTab] = useState<Tab>('variables');
   const x = q.data;
 
@@ -35,6 +40,32 @@ export default function TemplateScreen() {
   }
 
   const published = x.status === 'published';
+  const fail = (e: Error) => Alert.alert(tr('templates.actionError'), e.message);
+
+  // Publishing makes the current version the one every send uses from now on.
+  const confirmPublish = () =>
+    Alert.alert(tr('templates.publishTitle', { name: x.name }), tr('templates.publishBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      { text: tr('templates.publish'), onPress: () => publish.mutate(x.id, { onError: fail }) },
+    ]);
+
+  const doDuplicate = () =>
+    dup.mutate(x.id, {
+      onSuccess: (r) => router.replace({ pathname: '/template/[id]', params: { id: r.id } }),
+      onError: fail,
+    });
+
+  // Code that sends with this template's id or alias starts failing, so it confirms with Face ID.
+  const confirmDelete = () =>
+    Alert.alert(tr('templates.deleteTitle', { name: x.name }), tr('templates.deleteBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('templates.delete'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) && del.mutate(x.id, { onSuccess: () => router.back(), onError: fail }),
+      },
+    ]);
   const vars = x.variables ?? [];
   const info = [
     { label: tr('templates.from'), value: x.from },
@@ -81,7 +112,10 @@ export default function TemplateScreen() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'variables', label: vars.length ? tr('templates.variables', { count: vars.length }) : tr('templates.variablesTab') },
+            {
+              value: 'variables',
+              label: vars.length ? tr('templates.variables', { count: vars.length }) : tr('templates.variablesTab'),
+            },
             { value: 'html', label: 'HTML' },
           ]}
         />
@@ -126,21 +160,34 @@ export default function TemplateScreen() {
           </View>
         )}
 
-        {!!x.html && (
-          <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {!!x.html && (
             <Button
               label={tr('templates.preview')}
               kind="secondary"
               onPress={() => router.push({ pathname: '/email/rendered', params: { id: x.id, kind: 'template' } })}
             />
-          </View>
-        )}
+          )}
+          {(!published || x.has_unpublished_versions) && (
+            <Button label={publish.isPending ? '…' : tr('templates.publish')} onPress={confirmPublish} />
+          )}
+        </View>
+        <View style={styles.links}>
+          <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
+            <Text>{dup.isPending ? '…' : tr('templates.duplicate')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
+            <Text color={t.warn}>{tr('templates.delete')}</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', justifyContent: 'space-between' },
+  link: { minHeight: 44, justifyContent: 'center' },
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   var: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

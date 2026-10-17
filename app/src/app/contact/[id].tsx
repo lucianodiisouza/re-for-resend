@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -8,6 +8,7 @@ import { Pill } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { useDeleteContact } from '@/features/actions';
 import { contactName, useContact, useContactSegments, useContactTopics, useSetUnsubscribed } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
@@ -23,6 +24,7 @@ export default function ContactScreen() {
   const segments = useContactSegments(id);
   const topics = useContactTopics(id);
   const setUnsub = useSetUnsubscribed();
+  const del = useDeleteContact();
   const c = q.data;
 
   if (!c) {
@@ -38,6 +40,21 @@ export default function ContactScreen() {
 
   const name = contactName(c);
   const props = Object.entries(c.properties ?? {}).filter(([, p]) => p?.value != null && p.value !== '');
+
+  const confirmDelete = () =>
+    Alert.alert(tr('contacts.deleteTitle', { email: c.email }), tr('contacts.deleteBody'), [
+      { text: tr('contacts.cancel'), style: 'cancel' },
+      {
+        text: tr('contacts.delete'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          del.mutate(c.id, {
+            onSuccess: () => router.back(),
+            onError: (e) => Alert.alert(tr('contacts.updateError'), e.message),
+          }),
+      },
+    ]);
 
   const toggle = () => {
     const next = !c.unsubscribed;
@@ -136,6 +153,12 @@ export default function ContactScreen() {
             onPress={() => router.push({ pathname: '/new/email', params: { to: c.email } })}
           />
         </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={confirmDelete}
+          style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text color={t.warn}>{tr('contacts.delete')}</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );

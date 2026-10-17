@@ -2,14 +2,28 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 
 import { ApiError } from '@/api/client';
 import {
+  addThreadLabels,
+  createDraft,
+  createLabel,
+  deleteDraft,
+  forwardEmail,
+  getDraft,
+  listDrafts,
   listInboxes,
+  listLabels,
   listThreadEmails,
   listThreads,
+  removeThreadLabel,
   replyToEmail,
+  searchThreads,
+  sendDraft,
+  trashThread,
+  updateDraft,
   updateThread,
   type Folder,
   type Thread,
 } from '@/api/inboxes';
+import { textToHtml } from '@/features/create';
 import { prefs } from '@/lib/storage';
 
 // Without beta access the Inboxes endpoints answer 403/404: the tab shows the beta screen instead.
@@ -131,3 +145,120 @@ const tidy = (s: string) =>
     .replace(/[ \t]*\n[ \t]*/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+// ---- Drafts, compose, forward, search, labels
+
+export function useDrafts(inboxId: string | undefined) {
+  return useQuery({
+    queryKey: ['drafts', inboxId],
+    enabled: !!inboxId,
+    staleTime: 30_000,
+    queryFn: () => listDrafts(inboxId!).then((r) => r.data),
+  });
+}
+
+export function useDraft(inboxId: string | undefined, draftId: string | undefined) {
+  return useQuery({
+    queryKey: ['draft', inboxId, draftId],
+    enabled: !!inboxId && !!draftId,
+    staleTime: 0,
+    queryFn: () => getDraft(inboxId!, draftId!),
+  });
+}
+
+type DraftInput = { to: string[]; subject: string; text: string };
+
+// Saves (creating it the first time) and returns the draft id, so "save" and "send" share one path.
+async function saveDraft(inboxId: string, draftId: string | undefined, d: DraftInput) {
+  const body = { to: d.to, subject: d.subject || null, text: d.text || null, html: d.text ? textToHtml(d.text) : null };
+  if (draftId) {
+    await updateDraft(inboxId, draftId, body);
+    return draftId;
+  }
+  return (await createDraft(inboxId, body)).id;
+}
+
+export function useSaveDraft(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ draftId, ...d }: DraftInput & { draftId?: string }) => saveDraft(inboxId, draftId, d),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['drafts', inboxId] }),
+  });
+}
+
+export function useSendNew(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ draftId, ...d }: DraftInput & { draftId?: string }) =>
+      sendDraft(inboxId, await saveDraft(inboxId, draftId, d)),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['drafts', inboxId] });
+      qc.invalidateQueries({ queryKey: ['threads', inboxId] });
+    },
+  });
+}
+
+export function useDeleteDraft(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (draftId: string) => deleteDraft(inboxId, draftId),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['drafts', inboxId] }),
+  });
+}
+
+export function useForward(inboxId: string, threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ emailId, to, text }: { emailId: string; to: string[]; text: string }) =>
+      forwardEmail(inboxId, threadId, emailId, { to, ...(text ? { text, html: textToHtml(text) } : {}) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['thread', inboxId, threadId] }),
+  });
+}
+
+// Server-side search over the whole inbox (subject, body, people), unlike the client-side list filters.
+export function useSearchThreads(inboxId: string | undefined, query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ['thread-search', inboxId, q],
+    enabled: !!inboxId && q.length >= 2,
+    staleTime: 30_000,
+    queryFn: () => searchThreads(inboxId!, { query: q, limit: 30 }).then((r) => r.data),
+  });
+}
+
+export function useTrashThread(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (threadId: string) => trashThread(inboxId, threadId),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['threads', inboxId] });
+      qc.invalidateQueries({ queryKey: ['inboxes'] });
+    },
+  });
+}
+
+export function useLabels(inboxId: string | undefined) {
+  return useQuery({
+    queryKey: ['labels', inboxId],
+    enabled: !!inboxId,
+    staleTime: 5 * 60_000,
+    queryFn: () => listLabels(inboxId!).then((r) => r.data),
+  });
+}
+
+export function useCreateLabel(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; color?: string }) => createLabel(inboxId, body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['labels', inboxId] }),
+  });
+}
+
+export function useToggleLabel(inboxId: string, threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ labelId, on }: { labelId: string; on: boolean }) =>
+      on ? addThreadLabels(inboxId, threadId, [labelId]) : removeThreadLabel(inboxId, threadId, labelId),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['threads', inboxId] }),
+  });
+}

@@ -1,12 +1,25 @@
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Archive, ArrowUp, ChevronLeft, Inbox as InboxIcon, MailOpen, Paperclip } from 'lucide-react-native';
+import {
+  Archive,
+  ArrowUp,
+  Check,
+  ChevronLeft,
+  Forward,
+  Inbox as InboxIcon,
+  MailOpen,
+  Paperclip,
+  Plus,
+  Tag,
+  Trash2,
+} from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -20,7 +33,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Thread, ThreadEmail } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
 import { Text } from '@/components/text';
-import { parseAddress, plainBody, useInboxes, useReply, useThreadEmails, useUpdateThread } from '@/features/inbox';
+import { Prompt } from '@/components/prompt';
+import {
+  parseAddress,
+  plainBody,
+  useCreateLabel,
+  useInboxes,
+  useLabels,
+  useReply,
+  useThreadEmails,
+  useToggleLabel,
+  useTrashThread,
+  useUpdateThread,
+} from '@/features/inbox';
 import { daysAgo, formatDay, formatNumber, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -47,6 +72,19 @@ export default function ThreadScreen() {
   const update = useUpdateThread(inboxId);
   const reply = useReply(inboxId, id);
   const [draft, setDraft] = useState('');
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const trash = useTrashThread(inboxId);
+
+  const confirmTrash = () =>
+    Alert.alert(tr('mail.trashTitle'), tr('mail.trashBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('mail.trash'),
+        style: 'destructive',
+        onPress: () =>
+          trash.mutate(id, { onSuccess: () => router.back(), onError: () => Alert.alert(tr('inbox.loadError')) }),
+      },
+    ]);
   const scroll = useRef<ScrollViewInstance>(null);
 
   // Opening a thread reads it, like any mail client.
@@ -71,11 +109,37 @@ export default function ThreadScreen() {
     );
   }
 
+  // `back`: the action moves the thread out of view, so the screen closes after it.
   const actions = [
+    {
+      Icon: Forward,
+      label: tr('mail.forward'),
+      back: false,
+      run: () =>
+        target &&
+        router.push({ pathname: '/mail/forward', params: { inbox: inboxId, thread: id, email: target.id, subject } }),
+    },
+    { Icon: Tag, label: tr('mail.labels'), back: false, run: () => setLabelsOpen(true) },
     archived
-      ? { Icon: InboxIcon, label: tr('inbox.moveToInbox'), run: () => update.mutate({ threadId: id, folder: 'inbox' }) }
-      : { Icon: Archive, label: tr('inbox.archive'), run: () => update.mutate({ threadId: id, folder: 'archive' }) },
-    { Icon: MailOpen, label: tr('inbox.markUnread'), run: () => update.mutate({ threadId: id, read: false }) },
+      ? {
+          Icon: InboxIcon,
+          label: tr('inbox.moveToInbox'),
+          back: true,
+          run: () => update.mutate({ threadId: id, folder: 'inbox' }),
+        }
+      : {
+          Icon: Archive,
+          label: tr('inbox.archive'),
+          back: true,
+          run: () => update.mutate({ threadId: id, folder: 'archive' }),
+        },
+    {
+      Icon: MailOpen,
+      label: tr('inbox.markUnread'),
+      back: true,
+      run: () => update.mutate({ threadId: id, read: false }),
+    },
+    { Icon: Trash2, label: tr('mail.trash'), back: false, run: confirmTrash },
   ];
 
   return (
@@ -91,14 +155,14 @@ export default function ThreadScreen() {
           <ChevronLeft size={24} color={t.text} strokeWidth={2} />
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
-          {actions.map(({ Icon, label, run }) => (
+          {actions.map(({ Icon, label, run, back }) => (
             <Pressable
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => {
                 run();
-                router.back();
+                if (back) router.back();
               }}
               style={styles.icon}>
               <Icon size={20} color={t.text} strokeWidth={2} />
@@ -167,9 +231,94 @@ export default function ThreadScreen() {
           )}
         </Pressable>
       </View>
+      <LabelSheet
+        visible={labelsOpen}
+        inboxId={inboxId}
+        threadId={id}
+        current={thread?.labels.map((l) => l.id) ?? []}
+        onClose={() => setLabelsOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
+
+function LabelSheet({
+  visible,
+  inboxId,
+  threadId,
+  current,
+  onClose,
+}: {
+  visible: boolean;
+  inboxId: string;
+  threadId: string;
+  current: string[];
+  onClose: () => void;
+}) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const labels = useLabels(visible ? inboxId : undefined);
+  const toggle = useToggleLabel(inboxId, threadId);
+  const create = useCreateLabel(inboxId);
+  const [on, setOn] = useState<string[]>(current);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onShow={() => setOn(current)} onRequestClose={onClose}>
+      <Pressable style={[styles.scrim, { backgroundColor: t.scrim }]} onPress={onClose}>
+        <Pressable style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
+          <Text variant="header" style={{ paddingVertical: 8 }}>
+            {tr('mail.labels')}
+          </Text>
+          {labels.isPending ? (
+            <ActivityIndicator color={t.muted} style={{ paddingVertical: 16 }} />
+          ) : (
+            (labels.data ?? []).map((l) => {
+              const checked = on.includes(l.id);
+              return (
+                <Pressable
+                  key={l.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  onPress={() => {
+                    setOn((x) => (checked ? x.filter((i) => i !== l.id) : [...x, l.id]));
+                    toggle.mutate({ labelId: l.id, on: !checked });
+                  }}
+                  style={[styles.labelRow, { borderColor: t.divider }]}>
+                  <View style={[styles.swatch, { backgroundColor: l.color }]} />
+                  <Text style={{ flex: 1 }}>{l.name}</Text>
+                  {checked && <Check size={18} color={t.text} strokeWidth={2.4} />}
+                </Pressable>
+              );
+            })
+          )}
+          <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.labelRow}>
+            <Plus size={18} color={t.muted} strokeWidth={2} />
+            <Text muted>{tr('mail.newLabel')}</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+      <Prompt
+        visible={creating}
+        title={tr('mail.newLabel')}
+        action={tr('newContact.add')}
+        busy={create.isPending}
+        input={{ maxLength: 40, placeholder: tr('segments.namePlaceholder') }}
+        onClose={() => setCreating(false)}
+        onSubmit={(name) =>
+          create.mutate(
+            { name, color: LABEL_COLORS[(labels.data?.length ?? 0) % LABEL_COLORS.length] },
+            { onSuccess: () => setCreating(false), onError: (e) => Alert.alert(tr('segments.createError'), e.message) },
+          )
+        }
+      />
+    </Modal>
+  );
+}
+
+// New labels cycle through distinct hues; the user can recolor on the dashboard.
+const LABEL_COLORS = ['#E93D82', '#00A2C7', '#46A758', '#F76B15', '#8E4EC6', '#FFB224'];
 
 function Message({ m }: { m: ThreadEmail }) {
   const { t } = useTheme();
@@ -213,6 +362,16 @@ function Message({ m }: { m: ThreadEmail }) {
 }
 
 const styles = StyleSheet.create({
+  scrim: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 12 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  swatch: { width: 12, height: 12, borderRadius: 6 },
   topBar: { paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-between' },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24, gap: 14 },

@@ -19,12 +19,25 @@ import type { Folder, Inbox, Thread } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
-import { noAccess, parseAddress, saveInbox, savedInbox, useInboxes, useThreads } from '@/features/inbox';
+import { cardRow, divider, SearchField } from '@/components/controls';
+import { AddButton } from '@/components/list';
+import {
+  noAccess,
+  parseAddress,
+  saveInbox,
+  savedInbox,
+  useDrafts,
+  useInboxes,
+  useSearchThreads,
+  useThreads,
+} from '@/features/inbox';
 import { daysAgo, formatDay, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-const FOLDERS: Folder[] = ['inbox', 'sent', 'archive', 'spam'];
+// 'drafts' is not a thread folder: it lists the inbox's unsent drafts.
+type View_ = Folder | 'drafts';
+const FOLDERS: View_[] = ['inbox', 'drafts', 'sent', 'archive', 'spam'];
 
 // The dashboard fills the name with the address by default, which would print it twice.
 const named = (i: Inbox) => !!i.name && i.name !== i.email_address;
@@ -84,10 +97,17 @@ function InboxView() {
   const list = inboxes.data ?? [];
   const [selected, setSelected] = useState(() => savedInbox());
   const inbox = list.find((i) => i.id === selected) ?? list[0];
-  const [folder, setFolder] = useState<Folder>('inbox');
+  const [view, setView] = useState<View_>('inbox');
   const [picker, setPicker] = useState(false);
+  const [query, setQuery] = useState('');
+  const folder: Folder = view === 'drafts' ? 'inbox' : view;
   const threads = useThreads(inbox?.id, folder);
-  const rows = useMemo(() => (threads.data?.pages ?? []).flatMap((p) => p.data), [threads.data]);
+  const drafts = useDrafts(view === 'drafts' ? inbox?.id : undefined);
+  const search = useSearchThreads(inbox?.id, query);
+  const searching = query.trim().length >= 2;
+  const listed = useMemo(() => (threads.data?.pages ?? []).flatMap((p) => p.data), [threads.data]);
+  const rows = searching ? (search.data ?? []) : listed;
+  const compose = () => router.push({ pathname: '/mail/compose', params: { inbox: inbox.id } });
 
   const pick = (id: string) => {
     saveInbox(id);
@@ -103,7 +123,7 @@ function InboxView() {
           accessibilityLabel={tr('inbox.switchInbox')}
           disabled={list.length < 2}
           onPress={() => setPicker(true)}
-          style={{ alignSelf: 'flex-start', gap: 2 }}>
+          style={{ alignSelf: 'stretch', gap: 2, paddingRight: 52 }}>
           <View style={styles.titleRow}>
             <Text variant="screenTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
               {named(inbox) ? inbox.name : tr('inbox.title')}
@@ -115,66 +135,132 @@ function InboxView() {
             {inbox.unread > 0 ? ` · ${tr('inbox.unread', { count: inbox.unread })}` : ''}
           </Text>
         </Pressable>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {FOLDERS.map((f) => {
-            const on = f === folder;
-            return (
-              <Pressable
-                key={f}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                onPress={() => setFolder(f)}
-                style={[
-                  styles.chip,
-                  { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
-                ]}>
-                <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1}>
-                  {tr(`inbox.folder.${f}`)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <View style={[styles.add, { top: insets.top + 12 }]}>
+          <AddButton label={tr('compose.title')} onPress={compose} />
+        </View>
+        <SearchField value={query} onChange={setQuery} placeholder={tr('mail.search')} />
+        {!searching && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {FOLDERS.map((f) => {
+              const on = f === view;
+              return (
+                <Pressable
+                  key={f}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setView(f)}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
+                  ]}>
+                  <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1}>
+                    {tr(`inbox.folder.${f}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
-      <FlatList
-        data={rows}
-        keyExtractor={(r) => r.id}
-        contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
-        refreshControl={
-          <RefreshControl
-            tintColor={t.muted}
-            refreshing={threads.isRefetching && !threads.isFetchingNextPage}
-            onRefresh={() => {
-              threads.refetch();
-              inboxes.refetch();
-            }}
-          />
-        }
-        onEndReached={() => threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()}
-        onEndReachedThreshold={0.5}
-        ListEmptyComponent={
-          threads.isPending ? (
-            <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
-          ) : (
-            <View style={styles.empty}>
-              <Text muted>{threads.isError ? tr('inbox.loadError') : tr('inbox.empty')}</Text>
-            </View>
-          )
-        }
-        ListFooterComponent={
-          threads.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
-        }
-        renderItem={({ item, index }) => (
-          <ThreadRow
-            item={item}
-            first={index === 0}
-            last={index === rows.length - 1}
-            self={inbox.email_address}
-            onPress={() => router.push({ pathname: '/thread/[id]', params: { id: item.id, inbox: inbox.id } })}
-          />
-        )}
-      />
+      {view === 'drafts' && !searching ? (
+        <FlatList
+          data={drafts.data ?? []}
+          keyExtractor={(d) => d.id}
+          contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+          refreshControl={
+            <RefreshControl
+              tintColor={t.muted}
+              refreshing={drafts.isRefetching}
+              onRefresh={() => void drafts.refetch()}
+            />
+          }
+          ListEmptyComponent={
+            drafts.isPending ? (
+              <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+            ) : (
+              <View style={styles.empty}>
+                <Text muted>{drafts.isError ? tr('inbox.loadError') : tr('mail.noDrafts')}</Text>
+              </View>
+            )
+          }
+          renderItem={({ item, index }) => (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/mail/compose', params: { inbox: inbox.id, draft: item.id } })}
+              style={({ pressed }) => [
+                ...cardRow(t, index === 0, index === (drafts.data?.length ?? 0) - 1),
+                pressed && { backgroundColor: t.fill },
+              ]}>
+              <View style={[{ paddingVertical: 12, gap: 3 }, divider(t, index === (drafts.data?.length ?? 0) - 1)]}>
+                <View style={styles.draftLine}>
+                  <Text variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
+                    {item.to.join(', ') || tr('mail.noRecipient')}
+                  </Text>
+                  <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                    {when(Date.parse(item.updated_at), tr('emails.yesterday'))}
+                  </Text>
+                </View>
+                <Text variant="secondary" numberOfLines={1}>
+                  {item.subject || tr('mail.noSubject')}
+                </Text>
+                {!!item.snippet && (
+                  <Text variant="caption" muted numberOfLines={1}>
+                    {item.snippet}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
+          )}
+        />
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(r) => r.id}
+          contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+          refreshControl={
+            <RefreshControl
+              tintColor={t.muted}
+              refreshing={threads.isRefetching && !threads.isFetchingNextPage}
+              onRefresh={() => {
+                threads.refetch();
+                inboxes.refetch();
+              }}
+            />
+          }
+          onEndReached={() => threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()}
+          onEndReachedThreshold={0.5}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            (searching ? search.isPending : threads.isPending) ? (
+              <ActivityIndicator color={t.muted} style={{ marginTop: 32 }} />
+            ) : (
+              <View style={styles.empty}>
+                <Text muted>
+                  {(searching ? search.isError : threads.isError)
+                    ? tr('inbox.loadError')
+                    : searching
+                      ? tr('mail.noResults')
+                      : tr('inbox.empty')}
+                </Text>
+              </View>
+            )
+          }
+          ListFooterComponent={
+            threads.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+          }
+          renderItem={({ item, index }) => (
+            <ThreadRow
+              item={item}
+              first={index === 0}
+              last={index === rows.length - 1}
+              self={inbox.email_address}
+              onPress={() => router.push({ pathname: '/thread/[id]', params: { id: item.id, inbox: inbox.id } })}
+            />
+          )}
+        />
+      )}
 
       <Modal visible={picker} transparent animationType="fade" onRequestClose={() => setPicker(false)}>
         <Pressable style={[styles.scrim, { backgroundColor: t.scrim }]} onPress={() => setPicker(false)}>
@@ -329,6 +415,8 @@ function BetaGate() {
 }
 
 const styles = StyleSheet.create({
+  add: { position: 'absolute', right: 8 },
+  draftLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { paddingHorizontal: 20, paddingBottom: 12, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -1,13 +1,24 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecordCard, StatusPill } from '@/components/dns';
 import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
+import { useDeleteDomain, useUpdateDomain } from '@/features/actions';
 import { useDomain, useVerifyDomain } from '@/features/domains';
+import { guard } from '@/lib/biometric';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -21,6 +32,25 @@ export default function DomainScreen() {
   const q = useDomain(id);
   const verify = useVerifyDomain();
   const d = q.data;
+  const update = useUpdateDomain();
+  const del = useDeleteDomain();
+
+  // Removing a domain stops every send from it at once, so it confirms and goes through Face ID.
+  const confirmDelete = () =>
+    d &&
+    Alert.alert(tr('domains.deleteTitle', { name: d.name }), tr('domains.deleteBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('domains.delete'),
+        style: 'destructive',
+        onPress: async () =>
+          (await guard(tr('lock.confirm'))) &&
+          del.mutate(d.id, {
+            onSuccess: () => router.back(),
+            onError: (e) => Alert.alert(tr('domains.updateError'), e.message),
+          }),
+      },
+    ]);
 
   const note =
     d?.status === 'failed' || d?.status === 'partially_failed'
@@ -49,7 +79,9 @@ export default function DomainScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-          refreshControl={<RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
+          refreshControl={
+            <RefreshControl tintColor={t.muted} refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />
+          }>
           <View style={{ gap: 6 }}>
             <View style={styles.titleRow}>
               <Text variant="detailTitle" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -100,6 +132,44 @@ export default function DomainScreen() {
               </View>
             </>
           )}
+
+          <View style={{ gap: 10 }}>
+            <Text variant="section">{tr('domains.trackingTitle')}</Text>
+            <Card style={{ paddingHorizontal: 14 }}>
+              {(['open_tracking', 'click_tracking'] as const).map((k, i) => (
+                <View
+                  key={k}
+                  style={[
+                    styles.toggle,
+                    i === 0 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+                  ]}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text>{tr(`domains.${k}`)}</Text>
+                    <Text variant="caption" muted>
+                      {tr(`domains.${k}Hint`)}
+                    </Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={tr(`domains.${k}`)}
+                    value={!!d[k]}
+                    onValueChange={(v) =>
+                      update.mutate(
+                        { id: d.id, [k]: v },
+                        { onError: (e) => Alert.alert(tr('domains.updateError'), e.message) },
+                      )
+                    }
+                    trackColor={{ true: t.priBg, false: t.fill }}
+                    thumbColor={d[k] ? t.priFg : t.surface}
+                    ios_backgroundColor={t.fill}
+                  />
+                </View>
+              ))}
+            </Card>
+          </View>
+
+          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.danger}>
+            <Text color={t.warn}>{tr('domains.delete')}</Text>
+          </Pressable>
         </ScrollView>
       )}
     </View>
@@ -107,6 +177,8 @@ export default function DomainScreen() {
 }
 
 const styles = StyleSheet.create({
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  danger: { minHeight: 44, justifyContent: 'center' },
   topBar: { paddingHorizontal: 8, flexDirection: 'row' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },

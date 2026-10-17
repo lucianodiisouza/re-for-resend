@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Clock, ShieldAlert, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -7,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ApiKey } from '@/api/resend';
 import { AddButton, TopBar } from '@/components/list';
+import { Prompt } from '@/components/prompt';
 import { Text } from '@/components/text';
+import { useRenameApiKey } from '@/features/actions';
 import { parseApiDate } from '@/features/emails';
 import { idleDays, useApiKeys, useRevokeApiKey } from '@/features/ops';
 import { useTeam } from '@/features/team';
@@ -32,6 +35,8 @@ export default function ApiKeys() {
   const team = useTeam();
   const keys = useApiKeys();
   const revoke = useRevokeApiKey();
+  const rename = useRenameApiKey();
+  const [editing, setEditing] = useState<ApiKey>();
 
   const confirm = (k: ApiKey) => {
     const used = usedLabel(tr, k);
@@ -91,7 +96,13 @@ export default function ApiKeys() {
         ) : (
           <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
             {list.map((k, n) => (
-              <KeyRow key={k.id} item={k} last={n === list.length - 1} onRevoke={() => confirm(k)} />
+              <KeyRow
+                key={k.id}
+                item={k}
+                last={n === list.length - 1}
+                onRevoke={() => confirm(k)}
+                onRename={() => setEditing(k)}
+              />
             ))}
           </View>
         )}
@@ -100,11 +111,37 @@ export default function ApiKeys() {
           {tr('keys.footnote')}
         </Text>
       </ScrollView>
+      <Prompt
+        visible={!!editing}
+        title={tr('keys.rename')}
+        initial={editing?.name}
+        action={tr('keys.save')}
+        busy={rename.isPending}
+        input={{ autoCapitalize: 'none', autoCorrect: false, maxLength: 50 }}
+        onClose={() => setEditing(undefined)}
+        onSubmit={(name) =>
+          editing &&
+          rename.mutate(
+            { id: editing.id, name },
+            { onSuccess: () => setEditing(undefined), onError: (e) => Alert.alert(tr('keys.renameError'), e.message) },
+          )
+        }
+      />
     </View>
   );
 }
 
-function KeyRow({ item, last, onRevoke }: { item: ApiKey; last: boolean; onRevoke: () => void }) {
+function KeyRow({
+  item,
+  last,
+  onRevoke,
+  onRename,
+}: {
+  item: ApiKey;
+  last: boolean;
+  onRevoke: () => void;
+  onRename: () => void;
+}) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const idle = idleDays(item);
@@ -127,8 +164,10 @@ function KeyRow({ item, last, onRevoke }: { item: ApiKey; last: boolean; onRevok
           </Text>
         </Pressable>
       )}>
-      <View
-        accessible
+      <Pressable
+        onPress={onRename}
+        accessibilityRole="button"
+        accessibilityHint={tr('keys.renameHint')}
         accessibilityLabel={`${item.name}, ${used}`}
         accessibilityActions={[{ name: 'revoke', label: tr('keys.revoke') }]}
         onAccessibilityAction={onRevoke}
@@ -157,7 +196,7 @@ function KeyRow({ item, last, onRevoke }: { item: ApiKey; last: boolean; onRevok
             </Text>
           </View>
         )}
-      </View>
+      </Pressable>
     </ReanimatedSwipeable>
   );
 }

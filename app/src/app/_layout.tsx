@@ -72,6 +72,10 @@ function Root() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="email/[id]" />
             <Stack.Screen name="email/rendered" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="email/json" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="new/contact" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="mail/compose" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="mail/forward" options={{ presentation: 'modal' }} />
             <Stack.Screen name="domain/[id]" />
             <Stack.Screen name="thread/[id]" />
             <Stack.Screen name="settings" />

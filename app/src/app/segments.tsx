@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListState, Pill, Title } from '@/components/controls';
-import { Group, Row, TopBar } from '@/components/list';
+import { AddButton, Group, Row, TopBar } from '@/components/list';
+import { Prompt } from '@/components/prompt';
 import { Text } from '@/components/text';
 import { Segmented } from '@/components/ui';
+import { useCreateSegment, useCreateTopic } from '@/features/actions';
 import { useSegmentCounts, useSegments, useTopics } from '@/features/audience';
 import { formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -23,6 +25,23 @@ export default function Segments() {
   const segments = useSegments();
   const counts = useSegmentCounts();
   const topics = useTopics();
+  const [creating, setCreating] = useState(false);
+  const newSegment = useCreateSegment();
+  const newTopic = useCreateTopic();
+
+  // Topics also need a default: asked right after the name, with opt-in as the usual choice.
+  const create = (name: string) => {
+    const done = {
+      onSuccess: () => setCreating(false),
+      onError: (e: Error) => Alert.alert(tr('segments.createError'), e.message),
+    };
+    if (tab === 'segments') return newSegment.mutate(name, done);
+    Alert.alert(tr('segments.defaultTitle'), tr('segments.topicsNote'), [
+      { text: tr('segments.optIn'), onPress: () => newTopic.mutate({ name, default_subscription: 'opt_in' }, done) },
+      { text: tr('segments.optOut'), onPress: () => newTopic.mutate({ name, default_subscription: 'opt_out' }, done) },
+      { text: tr('form.cancel'), style: 'cancel' },
+    ]);
+  };
 
   const refresh = () => {
     segments.refetch();
@@ -32,7 +51,12 @@ export default function Segments() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton
+          label={tab === 'segments' ? tr('segments.newSegment') : tr('segments.newTopic')}
+          onPress={() => setCreating(true)}
+        />
+      </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
@@ -133,6 +157,15 @@ export default function Segments() {
         )}
         {counts.isFetching && tab === 'segments' && !counts.data && <ActivityIndicator color={t.muted} />}
       </ScrollView>
+      <Prompt
+        visible={creating}
+        title={tab === 'segments' ? tr('segments.newSegment') : tr('segments.newTopic')}
+        action={tr('newContact.add')}
+        busy={newSegment.isPending || newTopic.isPending}
+        input={{ placeholder: tr('segments.namePlaceholder'), maxLength: 80 }}
+        onClose={() => setCreating(false)}
+        onSubmit={create}
+      />
     </View>
   );
 }

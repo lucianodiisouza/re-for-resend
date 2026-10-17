@@ -6,9 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Suppression } from '@/api/resend';
 import { Chips, ListState, SearchField, Title, cardRow, divider } from '@/components/controls';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
+import { Prompt } from '@/components/prompt';
+import { isEmail } from '@/components/form';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { useAddSuppression } from '@/features/actions';
 import { useRemoveSuppression, useSuppressions, type SuppressionFilter } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
@@ -26,6 +29,8 @@ export default function Suppressions() {
   const [filter, setFilter] = useState<SuppressionFilter>('all');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const add = useAddSuppression();
 
   const rows = useMemo(() => {
     const s = query.trim().toLowerCase();
@@ -36,7 +41,9 @@ export default function Suppressions() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('suppressions.add')} onPress={() => setAdding(true)} />
+      </TopBar>
       <View style={styles.header}>
         <Title
           title={tr('suppressions.title')}
@@ -88,6 +95,27 @@ export default function Suppressions() {
             onPress={() => setOpen(open === item.id ? undefined : item.id)}
           />
         )}
+      />
+      <Prompt
+        visible={adding}
+        title={tr('suppressions.add')}
+        message={tr('suppressions.addBody')}
+        action={tr('suppressions.addAction')}
+        busy={add.isPending}
+        validate={isEmail}
+        input={{
+          placeholder: 'ana@empresa.com',
+          autoCapitalize: 'none',
+          autoCorrect: false,
+          keyboardType: 'email-address',
+        }}
+        onClose={() => setAdding(false)}
+        onSubmit={(email) =>
+          add.mutate(email.toLowerCase(), {
+            onSuccess: () => setAdding(false),
+            onError: (e) => Alert.alert(tr('suppressions.removeError'), e.message),
+          })
+        }
       />
     </View>
   );

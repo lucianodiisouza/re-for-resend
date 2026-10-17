@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Link2 } from 'lucide-react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { ChevronLeft, Link2, Paperclip } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
@@ -9,6 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Email } from '@/api/resend';
 import { Text } from '@/components/text';
 import { Card } from '@/components/ui';
+import { useAttachments, useReschedule } from '@/features/actions';
+import { scheduleAt, type When } from '@/features/create';
 import { parseApiDate, statusColors, useCancelEmail, useEmail, useResendEmail, useShareEmail } from '@/features/emails';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -40,6 +43,21 @@ export default function EmailDetail() {
   const share = useShareEmail();
   const resend = useResendEmail();
   const cancel = useCancelEmail();
+  const attachments = useAttachments(id);
+  const reschedule = useReschedule();
+
+  // Same presets as composing: a phone picks "later today / tomorrow", not a minute.
+  const onReschedule = () => {
+    const at = (w: When) => {
+      const iso = scheduleAt(w);
+      if (iso)
+        reschedule.mutate({ id, at: iso }, { onError: (err) => Alert.alert(tr('email.rescheduleError'), err.message) });
+    };
+    Alert.alert(tr('email.reschedule'), undefined, [
+      ...(['hour', 'tomorrow', 'monday'] as const).map((w) => ({ text: tr(`compose.at.${w}`), onPress: () => at(w) })),
+      { text: tr('form.cancel'), style: 'cancel' as const },
+    ]);
+  };
   const [copied, setCopied] = useState(false);
   const e = q.data;
 
@@ -272,6 +290,51 @@ export default function EmailDetail() {
             )}
           </Card>
         </View>
+
+        {!!attachments.data?.length && (
+          <View style={{ gap: 10 }}>
+            <Text variant="section">{tr('email.attachments', { count: attachments.data.length })}</Text>
+            <Card style={{ paddingHorizontal: 16 }}>
+              {attachments.data.map((a, n) => (
+                <Pressable
+                  key={a.id}
+                  accessibilityRole="link"
+                  onPress={() => WebBrowser.openBrowserAsync(a.download_url)}
+                  style={[
+                    styles.attachment,
+                    n < attachments.data!.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderColor: t.divider,
+                    },
+                  ]}>
+                  <Paperclip size={16} color={t.muted} strokeWidth={2} />
+                  <Text style={{ flex: 1 }} numberOfLines={1}>
+                    {a.filename}
+                  </Text>
+                  <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+                    {formatSize(a.size)}
+                  </Text>
+                </Pressable>
+              ))}
+            </Card>
+          </View>
+        )}
+
+        <View style={styles.links}>
+          {scheduled && (
+            <Pressable accessibilityRole="button" onPress={onReschedule} style={styles.link}>
+              <Text>{reschedule.isPending ? '…' : tr('email.reschedule')}</Text>
+            </Pressable>
+          )}
+          {full && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/email/json', params: { id: e.id } })}
+              style={styles.link}>
+              <Text>{tr('email.json')}</Text>
+            </Pressable>
+          )}
+        </View>
       </ScrollView>
 
       <View
@@ -373,7 +436,13 @@ function ActionButton({
   );
 }
 
+const formatSize = (b: number) =>
+  b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
+
 const styles = StyleSheet.create({
+  attachment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  links: { flexDirection: 'row', justifyContent: 'space-between' },
+  link: { minHeight: 44, justifyContent: 'center' },
   topBar: {
     paddingHorizontal: 8,
     flexDirection: 'row',
