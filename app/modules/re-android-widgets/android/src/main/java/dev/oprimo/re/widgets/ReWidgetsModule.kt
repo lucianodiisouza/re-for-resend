@@ -13,6 +13,10 @@ class ReWidgetsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ReWidgets")
 
+    Function("getSummary") {
+      SummaryStore.raw(context)
+    }
+
     AsyncFunction("setSummary") Coroutine { json: String ->
       SummaryStore.write(context, json)
       ReWidgets.updateAll(context)

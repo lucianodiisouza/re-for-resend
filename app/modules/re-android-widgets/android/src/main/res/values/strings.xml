@@ -7,7 +7,33 @@
   <string name="re_widget_inbox_name">Inbox</string>
   <string name="re_widget_inbox_description">Unread threads in your inbox</string>
   <string name="re_widget_open_app">Open re: to load your account</string>
-  <string name="re_widget_signed_out">Sign in to re: to see your account</string>
   <string name="re_widget_locked">Widgets are part of re: Pro</string>
-  <string name="re_widget_locked_cta">Tap to see the plans</string>
+  <string name="re_widget_locked_cta">Tap to see Pro</string>
+  <string name="re_widget_sent24h">Sent · 24h</string>
+  <string name="re_widget_delivered">Delivered</string>
+  <string name="re_widget_bounce24h">Bounce 24h</string>
+  <string name="re_widget_chart">Emails sent per hour in the last 24 hours</string>
+  <string name="re_widget_inbox">Inbox</string>
+  <string name="re_widget_inbox_empty">Nothing unread</string>
+  <string name="re_widget_inbox_missing">Open the Inbox in re: to see it here</string>
+  <string name="re_widget_all_clear">All clear</string>
+  <string name="re_widget_domains">Domains</string>
+  <string name="re_widget_domains_ok">All verified</string>
+  <string name="re_widget_status_not_started">Not verified yet</string>
+  <string name="re_widget_status_pending">Checking DNS</string>
+  <string name="re_widget_status_failed">Verification failed</string>
+  <string name="re_widget_status_temporary_failure">Temporary DNS failure</string>
+  <string name="re_widget_status_partial">Partly verified</string>
+  <plurals name="re_widget_unread">
+    <item quantity="one">%d unread</item>
+    <item quantity="other">%d unread</item>
+  </plurals>
+  <plurals name="re_widget_last_hour">
+    <item quantity="one">%d in the last hour</item>
+    <item quantity="other">%d in the last hour</item>
+  </plurals>
+  <plurals name="re_widget_domains_pending">
+    <item quantity="one">%d domain pending</item>
+    <item quantity="other">%d domains pending</item>
+  </plurals>
 </resources>

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -18,6 +19,7 @@ import kotlin.math.max
 class Glyph(val bitmap: Bitmap, val widthDp: Float, val heightDp: Float)
 
 object Glyphs {
+  private const val REF = "0,%"
   private var mono: Typeface? = null
   private var bold: Typeface? = null
 
@@ -40,11 +42,16 @@ object Glyphs {
       color = Color.WHITE
       letterSpacing = tracking
     }
-    val fm = paint.fontMetrics
+    // Cropped to the ink, not the font's line box, so the spacing around a number is the spacing in the
+    // layout and nothing else (digits sit on the baseline; a comma may hang below it).
+    // The box is the same for every value (digit height plus the comma's drop), so 12.480 and 12,480 line
+    // up the same way under their label.
+    val ink = Rect()
+    paint.getTextBounds(REF, 0, REF.length, ink)
     val w = max(1, ceil(paint.measureText(text)).toInt())
-    val h = max(1, ceil(fm.descent - fm.ascent).toInt())
+    val h = max(1, ink.height())
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    Canvas(bmp).drawText(text, 0f, -fm.ascent, paint)
+    Canvas(bmp).drawText(text, 0f, -ink.top.toFloat(), paint)
     val d = density(ctx)
     return Glyph(bmp, w / d, h / d)
   }

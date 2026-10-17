@@ -7,7 +7,33 @@
   <string name="re_widget_inbox_name">Inbox</string>
   <string name="re_widget_inbox_description">Conversas não lidas da sua inbox</string>
   <string name="re_widget_open_app">Abra o re: para carregar sua conta</string>
-  <string name="re_widget_signed_out">Entre no re: para ver sua conta</string>
   <string name="re_widget_locked">Widgets fazem parte do re: Pro</string>
   <string name="re_widget_locked_cta">Toque para ver o Pro</string>
+  <string name="re_widget_sent24h">Enviados · 24h</string>
+  <string name="re_widget_delivered">Entregues</string>
+  <string name="re_widget_bounce24h">Bounce 24h</string>
+  <string name="re_widget_chart">Enviados por hora nas últimas 24 horas</string>
+  <string name="re_widget_inbox">Inbox</string>
+  <string name="re_widget_inbox_empty">Nada por ler</string>
+  <string name="re_widget_inbox_missing">Abra a Inbox no re: para ver aqui</string>
+  <string name="re_widget_all_clear">Tudo certo</string>
+  <string name="re_widget_domains">Domínios</string>
+  <string name="re_widget_domains_ok">Todos verificados</string>
+  <string name="re_widget_status_not_started">Verificação não iniciada</string>
+  <string name="re_widget_status_pending">Verificando DNS</string>
+  <string name="re_widget_status_failed">Verificação falhou</string>
+  <string name="re_widget_status_temporary_failure">Falha temporária no DNS</string>
+  <string name="re_widget_status_partial">Parcialmente verificado</string>
+  <plurals name="re_widget_unread">
+    <item quantity="one">%d não lida</item>
+    <item quantity="other">%d não lidas</item>
+  </plurals>
+  <plurals name="re_widget_last_hour">
+    <item quantity="one">%d na última hora</item>
+    <item quantity="other">%d na última hora</item>
+  </plurals>
+  <plurals name="re_widget_domains_pending">
+    <item quantity="one">%d domínio pendente</item>
+    <item quantity="other">%d domínios pendentes</item>
+  </plurals>
 </resources>

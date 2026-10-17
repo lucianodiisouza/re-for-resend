@@ -3,6 +3,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { androidWidgetStorage } from '../../modules/re-android-widgets';
 import type { Inbox, Thread } from '@/api/inboxes';
 import type { Domain, MetricsResponse } from '@/api/resend';
 import { useAuth } from '@/auth/auth';
@@ -16,7 +17,8 @@ import { prefs } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 
 // iOS widgets, the lock screen and Siri read a summary that the app writes into the App Group
-// (targets/widget/_shared/ReSummary.swift has the same shape). Extensions never call the API or
+// (targets/widget/_shared/ReSummary.swift has the same shape); Android widgets read the same JSON from
+// SharedPreferences (modules/re-android-widgets, Summary.kt). Extensions never call the API or
 // refresh OAuth: refreshing there could rotate the refresh token under the app and revoke the grant.
 // Nothing here fetches either: the bridge watches the query cache and writes after the overview and
 // inbox queries refresh. What it adds (the 24h overview, since the Visão geral opens on 7d, and the
@@ -24,7 +26,23 @@ import { useTheme } from '@/theme/theme';
 
 const GROUP = 'group.dev.oprimo.re';
 const KEY = 'summary';
-const storage = Platform.OS === 'ios' ? new ExtensionStorage(GROUP) : null;
+
+type Storage = { get(): string | null; set(json: string): void; remove(): void };
+
+const appGroup = Platform.OS === 'ios' ? new ExtensionStorage(GROUP) : null;
+const storage: Storage | null = appGroup
+  ? {
+      get: () => appGroup.get(KEY),
+      set: (json) => {
+        appGroup.set(KEY, json);
+        ExtensionStorage.reloadWidget();
+      },
+      remove: () => {
+        appGroup.remove(KEY);
+        ExtensionStorage.reloadWidget();
+      },
+    }
+  : androidWidgetStorage;
 
 type Overview = NonNullable<ReturnType<typeof useOverview>['data']>;
 
@@ -47,10 +65,13 @@ type TeamSummary = {
   week?: Period;
   bouncesLastHour?: number;
   pendingDomains?: number;
+  // Ids for deep links and the domain list are read by Android; iOS ignores keys it does not know.
+  domains?: { id: string; name: string; status: string }[];
   inbox?: {
+    id?: string;
     address: string;
     unread: number;
-    threads: { from: string; subject: string; at: number; unread: boolean }[];
+    threads: { id?: string; from: string; subject: string; at: number; unread: boolean }[];
   };
 };
 
@@ -66,7 +87,7 @@ type Summary = {
 
 function read(): Summary | null {
   try {
-    const raw = storage?.get(KEY);
+    const raw = storage?.get();
     return raw ? (JSON.parse(raw) as Summary) : null;
   } catch {
     return null;
@@ -108,9 +129,11 @@ function inboxSummary(qc: Cache): TeamSummary['inbox'] {
   const threads = [...(pages?.pages[0]?.data ?? [])].sort((a, b) => Number(a.read) - Number(b.read)).slice(0, 5);
   const self = inbox.email_address.toLowerCase();
   return {
+    id: inbox.id,
     address: inbox.email_address,
     unread: inbox.unread,
     threads: threads.map((t) => ({
+      id: t.id,
       from: otherParty(t, self),
       subject: t.subject ?? '',
       at: parseApiDate(t.received_at),
@@ -135,6 +158,9 @@ function write(qc: Cache, team: string, teams: string[], pro: boolean) {
     week: period(qc.getQueryData<Overview>(['overview', '7d']), tracksOpens) ?? old?.week,
     bouncesLastHour: bounces ? (bounces.totals.bounced ?? 0) : old?.bouncesLastHour,
     pendingDomains: domains ? domains.filter((d) => d.status !== 'verified').length : old?.pendingDomains,
+    domains: domains
+      ? domains.filter((d) => d.status !== 'verified').map((d) => ({ id: d.id, name: d.name, status: d.status }))
+      : old?.domains,
     inbox: inboxSummary(qc) ?? old?.inbox,
   };
   const summary: Summary = {
@@ -147,8 +173,7 @@ function write(qc: Cache, team: string, teams: string[], pro: boolean) {
     // Teams signed out on this device drop out of the widget's team picker.
     teams: [next, ...(prev?.teams ?? []).filter((t) => t.id !== team && teams.includes(t.id))],
   };
-  storage.set(KEY, JSON.stringify(summary));
-  ExtensionStorage.reloadWidget();
+  storage.set(JSON.stringify(summary));
 }
 
 const WATCHED = new Set(['overview', 'bounces-1h', 'domains', 'inboxes', 'threads']);
@@ -198,6 +223,5 @@ function WidgetFeed() {
 // Signing out of the last team clears the widgets back to "open re:".
 export function clearWidgetSummary() {
   if (!storage) return;
-  storage.remove(KEY);
-  ExtensionStorage.reloadWidget();
+  storage.remove();
 }

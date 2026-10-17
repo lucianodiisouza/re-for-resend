@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +37,10 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
+// Spacing: one inset on every side of every widget, and one step between blocks.
+const val INSET = 16
+const val GAP = 12
+
 // Deep links into the app (expo-router paths on the re:// scheme).
 object Links {
   const val HOME = "re://"
@@ -53,10 +56,27 @@ fun open(ctx: Context, url: String): Action =
     Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
   )
 
-private const val STALE_MS = 30 * 60_000L
+// Text follows the system font size up to 1.3×; past that a 4×2 cell clips words, so widget text stops
+// growing there (the app itself keeps the full size). Layouts use fontScale() to drop decoration first.
+private const val MAX_SCALE = 1.3f
 
 @Composable
-fun WidgetCard(t: Tokens, url: String, horizontal: Dp = 16.dp, vertical: Dp = 16.dp, content: @Composable () -> Unit) {
+private fun systemScale(): Float = LocalContext.current.resources.configuration.fontScale
+
+@Composable
+fun fontScale(): Float = minOf(systemScale(), MAX_SCALE)
+
+// The sp value to ask for so that, after the system scales it, it is at most MAX_SCALE × the design size.
+@Composable
+fun capped(size: Float): Float = size * fontScale() / systemScale()
+
+@Composable
+fun Body(text: String, color: ColorProvider, size: Float, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, modifier: GlanceModifier = GlanceModifier) {
+  Text(text = text, maxLines = maxLines, modifier = modifier, style = TextStyle(color = color, fontSize = capped(size).sp, fontWeight = weight))
+}
+
+@Composable
+fun WidgetCard(t: Tokens, url: String, content: @Composable () -> Unit) {
   val ctx = LocalContext.current
   Box(
     modifier = GlanceModifier
@@ -64,7 +84,7 @@ fun WidgetCard(t: Tokens, url: String, horizontal: Dp = 16.dp, vertical: Dp = 16
       .appWidgetBackground()
       .background(t.surface)
       .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-      .padding(horizontal = horizontal, vertical = vertical)
+      .padding(INSET.dp)
       .clickable(open(ctx, url)),
   ) {
     content()
@@ -73,12 +93,16 @@ fun WidgetCard(t: Tokens, url: String, horizontal: Dp = 16.dp, vertical: Dp = 16
 
 @Composable
 fun Label(text: String, color: ColorProvider, size: TextUnit = 12.sp, weight: FontWeight = FontWeight.Normal, modifier: GlanceModifier = GlanceModifier) {
-  Text(text = text, maxLines = 1, modifier = modifier, style = TextStyle(color = color, fontSize = size, fontWeight = weight))
+  Body(text, color, size.value, weight, 1, modifier)
 }
 
 @Composable
-fun Mono(text: String, sizeSp: Float, color: ColorProvider, description: String = text) {
-  val g = Glyphs.number(LocalContext.current, text, sizeSp)
+fun Mono(text: String, sizeSp: Float, color: ColorProvider, maxWidthDp: Float = Float.MAX_VALUE, description: String = text) {
+  val ctx = LocalContext.current
+  val size = capped(sizeSp)
+  val first = Glyphs.number(ctx, text, size)
+  // A long number in a narrow widget steps down in size instead of getting cut.
+  val g = if (first.widthDp <= maxWidthDp) first else Glyphs.number(ctx, text, size * maxWidthDp / first.widthDp)
   Image(
     provider = ImageProvider(g.bitmap),
     contentDescription = description,
@@ -119,49 +143,53 @@ fun Sparkline(values: List<Double>, widthDp: Float, heightDp: Float, color: Colo
   Image(ImageProvider(g.bitmap), null, GlanceModifier.size(widthDp.dp, heightDp.dp), ContentScale.FillBounds, ColorFilter.tint(color))
 }
 
-// Header: app badge and the team, with the time of the data when it is getting old.
+// A colored dot and a line of text, as in the status rows of the app.
 @Composable
-fun Header(t: Tokens, s: Summary, badge: Float = 24f) {
+fun Status(color: ColorProvider, text: String, textColor: ColorProvider = color) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Dot(color)
+    Spacer(GlanceModifier.width(6.dp))
+    Label(text, textColor)
+  }
+}
+
+private const val STALE_MS = 30 * 60_000L
+
+// Header: app badge and the team, with the time of the data once it is getting old.
+@Composable
+fun Header(t: Tokens, f: Format, team: Team) {
   Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Badge(badge)
+    Badge(24f)
     Spacer(GlanceModifier.width(8.dp))
-    Label(s.teamName ?: "re:", t.text, 13.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
-    if (System.currentTimeMillis() - s.updatedAt > STALE_MS) Label(stamp(s), t.muted, 11.sp)
+    Label(team.name, t.text, 13.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
+    if (System.currentTimeMillis() - team.updatedAt > STALE_MS) {
+      Spacer(GlanceModifier.width(8.dp))
+      Label(f.time(team.updatedAt), t.muted, 11.sp)
+    }
   }
 }
 
-private fun stamp(s: Summary): String {
-  val fmt = if (System.currentTimeMillis() - s.updatedAt > 86_400_000L) "dd/MM" else "HH:mm"
-  return java.text.SimpleDateFormat(fmt, java.util.Locale.ROOT).format(java.util.Date(s.updatedAt))
-}
-
-// Shared states: before the app wrote anything, signed out, and trial over without Pro.
-// Returns true when it drew a state and the widget should not draw its content.
+// What every widget shows before it has data: nothing written yet (or signed out) and no Pro.
+// Returns the active team when the widget can draw its content.
 @Composable
-fun Gate(t: Tokens, s: Summary?): Boolean {
+fun Gate(t: Tokens, s: Summary?): Team? {
   val ctx = LocalContext.current
-  val (text, cta, url) = when {
-    s == null -> Triple(ctx.getString(R.string.re_widget_open_app), null, Links.HOME)
-    !s.signedIn -> Triple(s.s("signIn", ctx.getString(R.string.re_widget_signed_out)), null, Links.HOME)
-    !s.pro -> Triple(
-      s.s("locked", ctx.getString(R.string.re_widget_locked)),
-      s.s("lockedCta", ctx.getString(R.string.re_widget_locked_cta)),
-      Links.PAYWALL,
-    )
-    else -> return false
-  }
-  WidgetCard(t, url) {
+  val team = s?.team
+  if (s != null && s.pro && team != null) return team
+  val f = Format(ctx, s?.lang ?: ctx.resources.configuration.locales[0].language)
+  val locked = s != null && !s.pro
+  WidgetCard(t, if (locked) Links.PAYWALL else Links.HOME) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Badge(24f)
       Spacer(GlanceModifier.defaultWeight())
-      Text(text = text, maxLines = 3, style = TextStyle(color = t.text, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-      if (cta != null) {
+      Body(f.s(if (locked) R.string.re_widget_locked else R.string.re_widget_open_app), t.text, 14f, FontWeight.Medium, 3)
+      if (locked) {
         Spacer(GlanceModifier.height(4.dp))
-        Label(cta, t.muted)
+        Label(f.s(R.string.re_widget_locked_cta), t.muted)
       }
     }
   }
-  return true
+  return null
 }
 
-fun tokensFor(s: Summary?) = Tokens(s?.theme ?: "system")
+fun tokensFor(s: Summary?) = Tokens(s?.theme ?: "dark")
