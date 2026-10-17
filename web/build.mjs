@@ -48,7 +48,39 @@ const SOCIAL = [
 ];
 const ext = (href, label, blurb) => `<li><a href="${href}" target="_blank" rel="noopener">${label}</a>${blurb ? `<span class="blurb">${blurb}</span>` : ''}</li>`;
 
-function layout({ L, page, title, description, body, hero = false }) {
+// Easter egg: every "re" in visible text gets <span class="re">, colored by the --re token (styles.css).
+// Skips <head>, scripts, SVG, form fields and logo reproductions (.wordmark, .app-ico). Entities stay intact.
+const VOID = new Set(['meta', 'link', 'br', 'img', 'input', 'hr', 'source', 'wbr']);
+const SKIP_TAG = new Set(['head', 'script', 'style', 'svg', 'textarea', 'noscript']);
+function subliminal(html) {
+  const stack = [];
+  return html.split(/(<!--[\s\S]*?-->|<[^>]+>)/).map((tok) => {
+    if (!tok || tok.startsWith('<!')) return tok;
+    if (tok.startsWith('</')) {
+      const name = tok.slice(2, -1).trim().toLowerCase();
+      const i = stack.map((e) => e.name).lastIndexOf(name);
+      if (i > -1) stack.length = i;
+      return tok;
+    }
+    if (tok.startsWith('<')) {
+      const name = (tok.match(/^<([a-z0-9-]+)/i) || [])[1]?.toLowerCase();
+      if (!name || VOID.has(name) || tok.endsWith('/>')) return tok;
+      const parentSkip = stack.length ? stack[stack.length - 1].skip : false;
+      stack.push({ name, skip: parentSkip || SKIP_TAG.has(name) || /class="[^"]*\b(wordmark|app-ico)\b/.test(tok) });
+      return tok;
+    }
+    if (stack.length && stack[stack.length - 1].skip) return tok;
+    if (!/re/i.test(tok)) return tok;
+    // One wrapper per text run, so flex containers see a single item instead of several spans.
+    return `<span class="rr">${tok.split(/(&[#a-z0-9]+;)/i).map((t) => (t.startsWith('&') ? t : t.replace(/re/gi, '<span class="re">$&</span>'))).join('')}</span>`;
+  }).join('');
+}
+
+function layout(opts) {
+  return subliminal(layoutRaw(opts));
+}
+
+function layoutRaw({ L, page, title, description, body, hero = false }) {
   const { t, prefix, other } = L;
   const isPt = prefix === '';
   const url = cfg.siteUrl + path(prefix, page);

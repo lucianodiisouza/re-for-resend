@@ -2,6 +2,8 @@
 // Everything decorative is skipped under prefers-reduced-motion; the page reads fine without JS.
 (function () {
   var root = document.documentElement;
+  // Same "re" highlight the build applies, for text set at runtime.
+  var hl = function (t) { return t.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/re/gi, '<span class="re">$&</span>'); };
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -77,7 +79,7 @@
     var b = island.querySelector('b'), s = island.querySelector('small');
     var show = function () {
       var ev = evs[n++ % evs.length];
-      b.textContent = ev.t; s.textContent = ev.b;
+      b.innerHTML = hl(ev.t); s.innerHTML = hl(ev.b);
       island.classList.add('open');
       setTimeout(function () { island.classList.remove('open'); }, 3200);
     };
