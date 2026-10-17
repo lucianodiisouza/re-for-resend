@@ -57,6 +57,7 @@ function Root() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="email/[id]" />
             <Stack.Screen name="email/rendered" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="domain/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />

@@ -52,6 +52,32 @@ export type Domain = {
   click_tracking?: boolean;
 };
 
+export type RecordStatus = 'not_started' | 'pending' | 'verified' | 'failed' | 'temporary_failure';
+
+export type DnsRecord = {
+  record: 'SPF' | 'DKIM' | 'DMARC' | 'Tracking' | 'Receiving' | string;
+  name: string;
+  type: string;
+  value: string;
+  ttl: string;
+  status: RecordStatus;
+  priority?: number;
+};
+
+export type DomainDetail = Domain & {
+  tracking_subdomain?: string;
+  capabilities?: { sending?: string; receiving?: string };
+  records: DnsRecord[];
+};
+
+export function getDomain(id: string) {
+  return api<DomainDetail>(`/domains/${encodeURIComponent(id)}`);
+}
+
+export function verifyDomain(id: string) {
+  return api<{ id: string }>(`/domains/${encodeURIComponent(id)}/verify`, { method: 'POST' });
+}
+
 export function listDomains() {
   return api<{ object: 'list'; has_more: boolean; data: Domain[] }>('/domains');
 }
