@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { sign } from '../src/svix.ts';
 
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
-// Against staging the Expo mock is unreachable: push checks are skipped, webhook intake is still checked.
+// Against a deployed relay the Expo mock is unreachable: push checks are skipped, webhook intake is still checked.
 const local = new URL(RELAY).hostname === 'localhost';
 const pushes: any[] = [];
 

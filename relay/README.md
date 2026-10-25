@@ -36,7 +36,7 @@ All `/v1` calls except registration take `Authorization: Bearer <deviceId>.<devi
 | POST | `/v1/store/apple/notifications` | App Store Server Notifications v2 (refunds) |
 | POST | `/v1/store/google/rtdn` | Play real-time developer notifications via Pub/Sub push (ID token of the service account, or `?token=`) |
 | POST | `/hook/:hookId` | Resend webhook target |
-| GET | `/health` | database + signature + Apple root check (Railway healthcheck) |
+| GET | `/health` | database + signature + Apple root check (Coolify healthcheck) |
 
 The full contract (payloads, identification design and its limits) is in the app repo's HANDOFF.md,
 section Arquitetura → "Relay: Pro, teste e regras".
@@ -64,10 +64,9 @@ npm test                  # unit tests
 npx tsx scripts/e2e.ts    # end to end, with EXPO_PUSH_URL=http://localhost:8790/--/api/v2/push
 ```
 
-Deploy: Railway, configured as code in `.railway/railway.ts` (variables stay in Railway). Two
-environments: `staging` deploys the `staging` branch (https://relay-staging-9d07.up.railway.app),
-`production` deploys `main` (https://relay.tryre.dev). Push to `staging`, check `/health` and the e2e
-(`RELAY=https://relay-staging-9d07.up.railway.app`), then fast-forward `main`. After editing
-`.railway/railway.ts`: `railway config plan --environment <env>` then `railway config apply`.
-Variables: `DATABASE_URL` (reference the Postgres service), `PUBLIC_URL`, optionally
-`EXPO_ACCESS_TOKEN`, the store keys and `GOOGLE_RTDN_TOKEN` (see `.env.example`).
+Deploy: Coolify at https://panel.oprimo.dev, project `re-relay`, one environment. Every push to `main`
+builds with Railpack (`npm run build`, `npm start`, port 8787) and deploys to https://relay.tryre.dev;
+the new container only takes traffic once `/health` passes. There is no staging, so run the tests and
+the local e2e before pushing. Variables live in Coolify: `DATABASE_URL` (internal URL of the `relay-db`
+resource), `PUBLIC_URL`, `PORT`, optionally `EXPO_ACCESS_TOKEN`, the store keys and `GOOGLE_RTDN_TOKEN`
+(see `.env.example`). `relay-db` is Postgres 18, backed up daily at 04:15 UTC to R2.
