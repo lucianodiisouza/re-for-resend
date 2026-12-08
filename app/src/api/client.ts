@@ -196,7 +196,7 @@ function buildUrl(path: string, query?: Query) {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; query?: Query; body?: unknown; team?: string } & Req = {},
+  init: { method?: string; query?: Query; body?: unknown; team?: string; headers?: Record<string, string> } & Req = {},
 ): Promise<T> {
   const { signal, priority = 'user' } = { ...ambient, ...init };
   const method = init.method ?? 'GET';
@@ -218,6 +218,7 @@ export async function api<T>(
           'User-Agent': USER_AGENT,
           Accept: 'application/json',
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+          ...init.headers,
         },
         body: init.body ? JSON.stringify(init.body) : undefined,
         signal,

@@ -1,6 +1,8 @@
-import { withReq } from '@/api/client';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Crypto from 'expo-crypto';
+import { useRef } from 'react';
 
+import { withReq } from '@/api/client';
 import {
   cancelEmail,
   getEmail,
@@ -131,12 +133,16 @@ export function useCancelEmail() {
 
 // Resend sends a copy of the original: same sender, recipients, content and tags. Attachments are not
 // returned by Retrieve Email, so they are not part of the copy.
+// A retry after a failed attempt reuses the idempotency key, so a send that reached Resend before the
+// connection dropped is not sent twice; after a success the next resend is a new email.
 export function useResendEmail() {
   const qc = useQueryClient();
+  const key = useRef<{ id: string; key: string } | null>(null);
   return useMutation({
     meta: { event: 'email_resent' },
-    mutationFn: (e: Email) =>
-      sendEmail({
+    mutationFn: (e: Email) => {
+      if (key.current?.id !== e.id) key.current = { id: e.id, key: Crypto.randomUUID() };
+      return sendEmail({
         from: e.from,
         to: e.to,
         subject: e.subject,
@@ -146,7 +152,11 @@ export function useResendEmail() {
         bcc: e.bcc?.length ? e.bcc : undefined,
         reply_to: e.reply_to?.length ? e.reply_to : undefined,
         tags: e.tags?.length ? e.tags : undefined,
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['emails'] }),
+      }, key.current.key);
+    },
+    onSuccess: () => {
+      key.current = null;
+      qc.invalidateQueries({ queryKey: ['emails'] });
+    },
   });
 }

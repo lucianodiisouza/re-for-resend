@@ -6,7 +6,11 @@ import {
   getLog,
   listApiKeys,
   listLogs,
+  getWebhookEvent,
+  listWebhookAttempts,
+  listWebhookEvents,
   listWebhooks,
+  replayWebhookEvent,
   updateWebhook,
   type ApiKey,
   type LogEntry,
@@ -81,4 +85,52 @@ export function useLogs() {
 // Fetched only when a row is expanded: the bodies are what explain an error.
 export function useLog(id: string | undefined) {
   return useQuery({ queryKey: ['log', id], enabled: !!id, staleTime: Infinity, queryFn: ({ signal }) => withReq({ signal }, () => getLog(id!)) });
+}
+
+// ---- Webhook deliveries: what was sent to an endpoint, each attempt, and replays ----
+
+export function useWebhookEvents(id: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ['webhook-events', id],
+    enabled: !!id,
+    staleTime: 30_000,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      withReq({ signal }, () => listWebhookEvents(id!, { limit: 50, after: pageParam })),
+    getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
+  });
+}
+
+export function useWebhookEvent(id: string | undefined, eventId: string | undefined) {
+  return useQuery({
+    queryKey: ['webhook-event', id, eventId],
+    enabled: !!id && !!eventId,
+    staleTime: 15_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => getWebhookEvent(id!, eventId!)),
+    // While Resend is still retrying, the status and next attempt move on their own.
+    refetchInterval: (q) => (q.state.data && ['attempting', 'pending'].includes(q.state.data.status) ? 15_000 : false),
+  });
+}
+
+export function useWebhookAttempts(id: string | undefined, eventId: string | undefined) {
+  return useQuery({
+    queryKey: ['webhook-attempts', id, eventId],
+    enabled: !!id && !!eventId,
+    staleTime: 15_000,
+    queryFn: ({ signal }) =>
+      withReq({ signal }, () => listWebhookAttempts(id!, eventId!, { limit: 100 }).then((r) => r.data)),
+  });
+}
+
+export function useReplayWebhookEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'webhook_event_replayed' },
+    mutationFn: ({ id, eventId }: { id: string; eventId: string }) => replayWebhookEvent(id, eventId),
+    onSuccess: (_r, { id, eventId }) => {
+      qc.invalidateQueries({ queryKey: ['webhook-event', id, eventId] });
+      qc.invalidateQueries({ queryKey: ['webhook-attempts', id, eventId] });
+      qc.invalidateQueries({ queryKey: ['webhook-events', id] });
+    },
+  });
 }

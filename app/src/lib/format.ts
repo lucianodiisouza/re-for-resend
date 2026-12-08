@@ -52,3 +52,9 @@ export function formatAgo(ms: number, now = Date.now()) {
   if (min < 24 * 60) return i18n.t('time.hours', { count: Math.floor(min / 60) });
   return formatDay(ms);
 }
+
+// File sizes: "312 KB", "4,2 MB" (decimal separator of the active language).
+export function formatBytes(b: number, locale: string = i18n.language) {
+  if (b < 1024 * 1024) return `${formatNumber(Math.max(1, Math.round(b / 1024)), locale)} KB`;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(b / 1048576)} MB`;
+}

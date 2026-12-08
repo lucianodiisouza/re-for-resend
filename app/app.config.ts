@@ -75,6 +75,15 @@ const config: ExpoConfig = {
     ],
     'expo-font',
     'expo-secure-store',
+    // Photos are picked to attach to an email (the system picker, no library access needed). No camera.
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'O re: abre suas fotos só quando você escolhe uma para anexar a um email.',
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
     [
       'expo-local-authentication',
       {

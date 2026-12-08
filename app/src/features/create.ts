@@ -8,6 +8,7 @@ import {
   sendBroadcast,
   sendEmail,
   type Domain,
+  type SendEmailBody,
 } from '@/api/resend';
 import { useDomains } from '@/features/overview';
 import { isRelayHook } from '@/lib/config';
@@ -61,21 +62,17 @@ export function useSendEmail() {
   return useMutation({
     meta: {
       event: 'email_sent',
-      props: (v: {
-        to: string[];
-        cc?: string[];
-        bcc?: string[];
-        scheduled_at?: string;
-        html?: string;
-        tags?: unknown[];
-      }) => ({
+      props: ({ body: v }: { body: SendEmailBody }) => ({
         recipients: v.to.length + (v.cc?.length ?? 0) + (v.bcc?.length ?? 0),
         scheduled: !!v.scheduled_at,
         html: !!v.html,
+        template: !!v.template,
+        attachments: v.attachments?.length ?? 0,
+        topic: !!v.topic_id,
         tags: v.tags?.length ?? 0,
       }),
     },
-    mutationFn: sendEmail,
+    mutationFn: ({ body, key }: { body: SendEmailBody; key?: string }) => sendEmail(body, key),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['emails'] }),
   });
 }

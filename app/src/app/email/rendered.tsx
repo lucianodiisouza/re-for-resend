@@ -9,21 +9,24 @@ import { WebView } from 'react-native-webview';
 import { Text } from '@/components/text';
 import { useBroadcast, useTemplate } from '@/features/audience';
 import { useEmail } from '@/features/emails';
+import { getPreview } from '@/lib/preview';
 import { useTheme } from '@/theme/theme';
 import { track } from '@/lib/analytics';
 
-// Renders the HTML of a sent email, a broadcast or a template (`kind`).
+// Renders the HTML of a sent email, a broadcast, a template or the form being written (`kind`).
 // Email HTML is untrusted: no JavaScript, and any link opens outside the app instead of inside the view.
 export default function Rendered() {
-  const { id, kind } = useLocalSearchParams<{ id: string; kind?: 'broadcast' | 'template' }>();
+  const { id, kind } = useLocalSearchParams<{ id: string; kind?: 'broadcast' | 'template' | 'draft' }>();
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   // iOS shows this as a sheet below the status bar; Android presents it full screen.
   const insets = useSafeAreaInsets();
   const email = useEmail(kind ? undefined : id);
+  const draft = kind === 'draft' ? getPreview() : null;
   const broadcast = useBroadcast(kind === 'broadcast' ? id : undefined);
   const template = useTemplate(kind === 'template' ? id : undefined);
-  const data = kind === 'broadcast' ? broadcast.data : kind === 'template' ? template.data : email.data;
+  const data =
+    kind === 'draft' ? draft : kind === 'broadcast' ? broadcast.data : kind === 'template' ? template.data : email.data;
   const html = data?.html;
 
   return (

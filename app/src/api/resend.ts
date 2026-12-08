@@ -164,10 +164,13 @@ export function cancelEmail(id: string) {
   return api<{ id: string }>(`/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 }
 
-export function sendEmail(body: {
+export type OutgoingAttachment = { filename: string; content: string; content_type?: string };
+
+export type SendEmailBody = {
   from: string;
   to: string[];
-  subject: string;
+  // Optional with a template that has its own default subject.
+  subject?: string;
   html?: string;
   text?: string;
   cc?: string[];
@@ -176,8 +179,21 @@ export function sendEmail(body: {
   tags?: { name: string; value: string }[];
   // ISO 8601 or natural language ("in 1 hour"), per the API.
   scheduled_at?: string;
-}) {
-  return api<{ id: string }>('/emails', { method: 'POST', body });
+  topic_id?: string;
+  // Base64 content; at most 40 MB per email after encoding.
+  attachments?: OutgoingAttachment[];
+  // A published template (id or alias). Excludes html and text.
+  template?: { id: string; variables?: Record<string, string | number> };
+};
+
+// `idempotencyKey`: the same key for the same email, so a retry after a dropped connection can never
+// send it twice. Resend keeps keys for 24 h and answers a reused key with the first result.
+export function sendEmail(body: SendEmailBody, idempotencyKey?: string) {
+  return api<{ id: string }>('/emails', {
+    method: 'POST',
+    body,
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+  });
 }
 
 // Retrieve and list return no token suffix and no permission: only name and usage dates.
@@ -202,6 +218,29 @@ export type Webhook = {
 
 export function listWebhooks() {
   return listAll<Webhook>('/webhooks');
+}
+
+// What Resend delivered to a webhook endpoint, and how each attempt went.
+export type WebhookEventStatus = 'success' | 'failed' | 'attempting' | 'pending';
+export type WebhookEvent = { id: string; type: string; created_at: string; status: WebhookEventStatus };
+export type WebhookEventDetail = WebhookEvent & { next_attempt_at: string | null; payload: unknown };
+export type WebhookAttempt = { id: string; http_status_code: number | null; response: string | null; sent_at: string };
+
+export function listWebhookEvents(id: string, q: { limit?: number; after?: string } = {}) {
+  return api<List<WebhookEvent>>(`/webhooks/${enc(id)}/events`, { query: q });
+}
+
+export function getWebhookEvent(id: string, eventId: string) {
+  return api<WebhookEventDetail>(`/webhooks/${enc(id)}/events/${enc(eventId)}`);
+}
+
+export function listWebhookAttempts(id: string, eventId: string, q: { limit?: number; after?: string } = {}) {
+  return api<List<WebhookAttempt>>(`/webhooks/${enc(id)}/events/${enc(eventId)}/attempts`, { query: q });
+}
+
+// Queues one more delivery of the same event.
+export function replayWebhookEvent(id: string, eventId: string) {
+  return api<{ id: string }>(`/webhooks/${enc(id)}/events/${enc(eventId)}/replay`, { method: 'POST' });
 }
 
 export function updateWebhook(id: string, body: { status?: Webhook['status'] }) {
