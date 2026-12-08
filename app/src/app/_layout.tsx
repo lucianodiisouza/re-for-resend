@@ -141,6 +141,8 @@ function Root() {
             <Stack.Screen name="widgets" />
             <Stack.Screen name="inboxes" />
             <Stack.Screen name="new/inbox" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="labels" />
+            <Stack.Screen name="inbox-agent" options={{ presentation: 'modal' }} />
             <Stack.Screen name="relay" />
             <Stack.Screen name="automations" />
             <Stack.Screen name="automation/[id]" />

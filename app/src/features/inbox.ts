@@ -34,6 +34,17 @@ import {
   type Folder,
   type Inbox,
   type Thread,
+  // Labels and agent settings
+  deleteLabel,
+  getInboxAgent,
+  getThread,
+  setThreadLabels,
+  updateInboxAgent,
+  updateLabel,
+  type AgentAction,
+  type AgentTone,
+  type Label,
+  type ThreadSummary,
 } from '@/api/inboxes';
 import { textToHtml } from '@/features/create';
 import { prefs } from '@/lib/storage';
@@ -105,7 +116,8 @@ export function useThreads(inboxId: string | undefined, folder: Folder) {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listThreads(inboxId!, { folders: [folder], limit: 30, after: pageParam })),
+    queryFn: ({ pageParam, signal }) =>
+      withReq({ signal }, () => listThreads(inboxId!, { folders: [folder], limit: 30, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
@@ -167,9 +179,8 @@ function patchThread(qc: QC, inboxId: string, threadId: string, patch: Partial<T
 
 // Moves the inbox's unread count by `delta` in the cache, instead of asking the server again.
 function bumpUnread(qc: QC, inboxId: string, delta: number) {
-  qc.setQueryData<Inbox[]>(
-    ['inboxes'],
-    (d) => d?.map((i) => (i.id === inboxId ? { ...i, unread: Math.max(0, i.unread + delta) } : i)),
+  qc.setQueryData<Inbox[]>(['inboxes'], (d) =>
+    d?.map((i) => (i.id === inboxId ? { ...i, unread: Math.max(0, i.unread + delta) } : i)),
   );
 }
 
@@ -390,5 +401,112 @@ export function useToggleLabel(inboxId: string, threadId: string) {
     mutationFn: ({ labelId, on }: { labelId: string; on: boolean }) =>
       on ? addThreadLabels(inboxId, threadId, [labelId]) : removeThreadLabel(inboxId, threadId, labelId),
     onSettled: () => qc.invalidateQueries({ queryKey: ['threads', inboxId] }),
+  });
+}
+
+// ---- Labels (manage, set on a thread) and agent settings
+
+type LabelRow = Label & { created_at?: string };
+
+// Rewrites the labels of every cached thread (lists and search), e.g. after a rename or a delete.
+function mapThreadLabels(qc: QC, inboxId: string, fn: (labels: Label[]) => Label[]) {
+  const apply = (t: Thread) => ({ ...t, labels: fn(t.labels ?? []) });
+  qc.setQueriesData<ThreadPages>(
+    { queryKey: ['threads', inboxId] },
+    (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, data: p.data.map(apply) })) },
+  );
+  qc.setQueriesData<Thread[]>({ queryKey: ['thread-search', inboxId] }, (d) => d?.map(apply));
+}
+
+export function useUpdateLabel(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: {
+      event: 'inbox_label_updated',
+      props: (v: { name?: string; color?: string }) => ({ renamed: !!v.name, recolored: !!v.color }),
+    },
+    mutationFn: ({ labelId, ...body }: { labelId: string; name?: string; color?: string }) =>
+      updateLabel(inboxId, labelId, body),
+    onSuccess: (_r, { labelId, ...patch }) => {
+      const set = (l: Label) => (l.id === labelId ? { ...l, ...patch } : l);
+      qc.setQueryData<LabelRow[]>(['labels', inboxId], (d) => d?.map(set));
+      mapThreadLabels(qc, inboxId, (ls) => ls.map(set));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['labels', inboxId] }),
+  });
+}
+
+export function useDeleteLabel(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'inbox_label_deleted' },
+    mutationFn: (labelId: string) => deleteLabel(inboxId, labelId),
+    // The API takes the label off every thread too.
+    onSuccess: (_r, labelId) => {
+      qc.setQueryData<LabelRow[]>(['labels', inboxId], (d) => d?.filter((l) => l.id !== labelId));
+      mapThreadLabels(qc, inboxId, (ls) => ls.filter((l) => l.id !== labelId));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['labels', inboxId] }),
+  });
+}
+
+// Replaces the thread's whole label set in one call (Set Thread Labels). Each tap sends the full set,
+// and calls for the same thread run one after another, so the last tap always wins.
+export function useSetThreadLabels(inboxId: string, threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'inbox_labels_set', props: (v: { ids: string[] }) => ({ count: v.ids.length }) },
+    scope: { id: `thread-labels.${threadId}` },
+    mutationFn: ({ ids }: { ids: string[] }) => setThreadLabels(inboxId, threadId, ids),
+    onMutate: ({ ids }) => {
+      const before = cachedThread(qc, inboxId, threadId)?.labels;
+      const known = qc.getQueryData<LabelRow[]>(['labels', inboxId]) ?? [];
+      const next = ids.map((id) => known.find((l) => l.id === id)).filter((l): l is LabelRow => !!l);
+      patchThread(qc, inboxId, threadId, { labels: next.map(({ id, name, color }) => ({ id, name, color })) });
+      return { before };
+    },
+    onSuccess: (r) => {
+      patchThread(qc, inboxId, threadId, { labels: r.data });
+      qc.setQueryData<ThreadSummary>(['thread-summary', inboxId, threadId], (d) => d && { ...d, labels: r.data });
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) patchThread(qc, inboxId, threadId, { labels: ctx.before });
+    },
+  });
+}
+
+// A thread the lists don't know (opened from a push or a link): its summary, so its labels are known
+// before they are replaced.
+export function useThreadSummary(inboxId: string, threadId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['thread-summary', inboxId, threadId],
+    enabled,
+    staleTime: 30_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => getThread(inboxId, threadId)),
+  });
+}
+
+export function useInboxAgent(inboxId: string | undefined) {
+  return useQuery({
+    queryKey: ['inbox-agent', inboxId],
+    enabled: !!inboxId,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => getInboxAgent(inboxId!)),
+  });
+}
+
+export function useUpdateInboxAgent(inboxId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: {
+      event: 'inbox_agent_updated',
+      props: (v: { tone?: AgentTone | null; actions?: AgentAction[] }) => ({
+        tone: v.tone ?? undefined,
+        actions: v.actions?.length,
+      }),
+    },
+    mutationFn: (body: { instructions?: string | null; tone?: AgentTone | null; actions?: AgentAction[] }) =>
+      updateInboxAgent(inboxId, body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['inbox-agent', inboxId] }),
   });
 }

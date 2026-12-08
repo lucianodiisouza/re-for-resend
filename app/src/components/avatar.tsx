@@ -4,7 +4,7 @@ import type { Label } from '@/api/inboxes';
 import { Text } from '@/components/text';
 import { toneIndex } from '@/features/inbox';
 import { useTheme } from '@/theme/theme';
-import { avatarTones, fonts } from '@/theme/tokens';
+import { avatarTones, fonts, labelPalette, labelTone } from '@/theme/tokens';
 
 export function Avatar({
   name,
@@ -34,15 +34,27 @@ export function Avatar({
   );
 }
 
-// Labels are the user's own, with their own color from Resend: tinted background, colored text.
+// Labels are the user's own. Their color comes from Resend as any hex and is shown through the label
+// palette (tokens.ts), so the chip stays readable in both themes.
+export function useLabelColors(color: string | null | undefined) {
+  const { scheme } = useTheme();
+  return labelPalette[labelTone(color)][scheme];
+}
+
 export function LabelPill({ label }: { label: Label }) {
+  const c = useLabelColors(label.color);
   return (
-    <View style={[styles.label, { backgroundColor: `${label.color}26` }]}>
-      <Text variant="caption" color={label.color} style={{ fontFamily: fonts.medium, fontSize: 11 }} numberOfLines={1}>
+    <View style={[styles.label, { backgroundColor: c.bg }]}>
+      <Text variant="caption" color={c.fg} style={{ fontFamily: fonts.medium, fontSize: 11 }} numberOfLines={1}>
         {label.name}
       </Text>
     </View>
   );
+}
+
+export function LabelDot({ color, size = 12 }: { color: string | null | undefined; size?: number }) {
+  const c = useLabelColors(color);
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.fg }} />;
 }
 
 const styles = StyleSheet.create({

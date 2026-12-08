@@ -2,24 +2,18 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   Bell,
+  Bot,
   Check,
   ChevronDown,
   ChevronRight,
   Inbox as InboxIcon,
   SlidersHorizontal,
+  Tag,
   Users,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Folder, Inbox, Thread } from '@/api/inboxes';
@@ -89,10 +83,7 @@ export default function InboxTab() {
   if (!inboxes.data.length) {
     // Pulling down also picks up an inbox created on the dashboard.
     return (
-      <Screen
-        refreshControl={
-          <PullRefresh onRefresh={() => inboxes.refetch()} />
-        }>
+      <Screen refreshControl={<PullRefresh onRefresh={() => inboxes.refetch()} />}>
         <Text variant="screenTitle" accessibilityRole="header">
           {tr('inbox.title')}
         </Text>
@@ -191,9 +182,7 @@ function InboxView() {
           data={drafts.data ?? []}
           keyExtractor={(d) => d.id}
           contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
-          refreshControl={
-            <PullRefresh onRefresh={() => drafts.refetch()} />
-          }
+          refreshControl={<PullRefresh onRefresh={() => drafts.refetch()} />}
           ListEmptyComponent={
             drafts.isPending ? (
               <SkeletonList />
@@ -237,9 +226,7 @@ function InboxView() {
           data={rows}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
-          refreshControl={
-            <PullRefresh onRefresh={() => Promise.all([threads.refetch(), inboxes.refetch()])} />
-          }
+          refreshControl={<PullRefresh onRefresh={() => Promise.all([threads.refetch(), inboxes.refetch()])} />}
           onEndReached={() =>
             !searching && threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()
           }
@@ -328,6 +315,32 @@ function InboxView() {
                 );
               })}
             </View>
+            {/* Tools of the selected inbox: its labels and its agent. */}
+            {(
+              [
+                { Icon: Tag, label: tr('inboxTools.labels'), path: '/labels' },
+                { Icon: Bot, label: tr('inboxTools.agent'), path: '/inbox-agent' },
+              ] as const
+            ).map(({ Icon, label, path }) => (
+              <Pressable
+                key={path}
+                accessibilityRole="button"
+                onPress={() => {
+                  setPicker(false);
+                  router.push({ pathname: path, params: { inbox: inbox.id } });
+                }}
+                style={({ pressed }) => [
+                  styles.manage,
+                  { backgroundColor: t.surface, borderColor: t.border },
+                  pressed && { opacity: 0.6 },
+                ]}>
+                <Icon size={18} color={t.text} strokeWidth={2} />
+                <Text variant="bodyMedium" style={{ flex: 1 }}>
+                  {label}
+                </Text>
+                <ChevronRight size={16} color={t.muted} strokeWidth={2} />
+              </Pressable>
+            ))}
             <Pressable
               accessibilityRole="button"
               onPress={() => {
