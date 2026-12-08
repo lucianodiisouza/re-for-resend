@@ -6,7 +6,7 @@ import { sql } from '../db.ts';
 import { env } from '../env.ts';
 import { checkQuota } from '../limits.ts';
 import { toTeamRef } from '../payload.ts';
-import { prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
+import { cleanPrefs, prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
 
 const quotas = { maxSubscriptionsPerDevice: env.MAX_SUBSCRIPTIONS_PER_DEVICE, maxDevicesPerTeam: env.MAX_DEVICES_PER_TEAM };
 
@@ -80,7 +80,7 @@ subscriptions.post('/', async (c) => {
     if (err) return err;
     await tx`
       insert into subscriptions (device_id, team_ref, label, hook_id, prefs)
-      values (${deviceId}, ${body.teamRef}, ${body.label ?? null}, ${newHookId()}, ${tx.json((body.prefs ?? {}) as never)})
+      values (${deviceId}, ${body.teamRef}, ${body.label ?? null}, ${newHookId()}, ${tx.json(cleanPrefs(body.prefs ?? {}) as never)})
       on conflict (device_id, team_ref) do update set label = excluded.label`;
     return null;
   });
@@ -105,7 +105,7 @@ subscriptions.patch('/:id', async (c) => {
     .parse(await c.req.json());
   const id = c.req.param('id');
   const deviceId = c.get('device').id;
-  if (body.prefs) await sql`update subscriptions set prefs = ${sql.json(body.prefs as never)} where id = ${id} and device_id = ${deviceId}`;
+  if (body.prefs) await sql`update subscriptions set prefs = ${sql.json(cleanPrefs(body.prefs) as never)} where id = ${id} and device_id = ${deviceId}`;
   if (body.label !== undefined) await sql`update subscriptions set label = ${body.label} where id = ${id} and device_id = ${deviceId}`;
   const row = (await select(deviceId)).find((r) => r.id === id);
   return row ? c.json(view(row)) : c.json({ error: 'not_found' }, 404);

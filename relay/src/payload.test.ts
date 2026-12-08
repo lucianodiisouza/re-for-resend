@@ -24,3 +24,15 @@ test('slimPayload keeps nothing of email.sent', () => {
 test('slimPayload copes with a payload without data', () => {
   assert.deepEqual(slimPayload('domain.updated', {}), { type: 'domain.updated', data: {} });
 });
+
+test('slimPayload keeps a bounce class but never its message or diagnostic', () => {
+  const p = slimPayload('email.bounced', {
+    data: {
+      email_id: 'e1',
+      bounce: { type: 'Permanent', subType: 'General', message: 'a@x.com does not exist', diagnosticCode: ['smtp; 550 a@x.com'] },
+    },
+  });
+  assert.deepEqual(p.data, { email_id: 'e1', bounce: { type: 'Permanent', subType: 'General' } });
+  const odd = slimPayload('email.bounced', { data: { bounce: { type: 'a@x.com', subType: 'General' } } });
+  assert.deepEqual(odd.data, {});
+});

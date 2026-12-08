@@ -4,7 +4,7 @@ import { sql } from './db.ts';
 import { env } from './env.ts';
 import { checkReceipts, push } from './expo.ts';
 import { compose, type Item, type Kind } from './messages.ts';
-import { readPrefs, wants } from './prefs.ts';
+import { muted, readPrefs, wants } from './prefs.ts';
 import { batches, crossesThreshold, dndEnd, groupDelay, inDnd, onCall, pushData } from './rules.ts';
 
 // The webhook handler only verifies, stores and enqueues. Everything else happens here, so a failure
@@ -53,6 +53,7 @@ const addr = (v: unknown) => {
   const raw = Array.isArray(v) ? String(v[0] ?? '') : typeof v === 'string' ? v : '';
   return (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim().toLowerCase();
 };
+const domainOf = (v: unknown) => addr(v).split('@')[1] ?? '';
 
 export async function handleEvent(eventId: string) {
   const [ev] = await sql<EventRow[]>`
@@ -76,7 +77,15 @@ export async function handleEvent(eventId: string) {
       await sql`
         insert into counters (subscription_id, minute, bounced) values (${ev.subscription_id}, ${minute}, 1)
         on conflict (subscription_id, minute) do update set bounced = counters.bounced + 1`;
-      if (wants(prefs, ev.type)) pick('bounce', { to: d.to, subject: d.subject, emailId: d.email_id });
+      const b = d.bounce as { type?: string; subType?: string | null } | undefined;
+      if (wants(prefs, ev.type) && !muted(prefs, domainOf(d.to)))
+        pick('bounce', {
+          to: d.to,
+          subject: d.subject,
+          emailId: d.email_id,
+          bounceType: b?.type,
+          bounceSubType: b?.subType ?? undefined,
+        });
       const [c] = await sql<{ sent: number; bounced: number }[]>`
         select coalesce(sum(sent), 0)::int as sent, coalesce(sum(bounced), 0)::int as bounced
         from counters where subscription_id = ${ev.subscription_id} and minute > now() - interval '1 hour'`;
@@ -88,7 +97,8 @@ export async function handleEvent(eventId: string) {
       break;
     }
     case 'email.complained':
-      if (wants(prefs, ev.type)) pick('complaint', { to: d.to, subject: d.subject, emailId: d.email_id });
+      if (wants(prefs, ev.type) && !muted(prefs, domainOf(d.to)))
+        pick('complaint', { to: d.to, subject: d.subject, emailId: d.email_id });
       break;
     case 'email.failed':
       if (wants(prefs, ev.type)) pick('failed', { to: d.to, subject: d.subject, emailId: d.email_id });

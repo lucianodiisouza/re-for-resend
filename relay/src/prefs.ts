@@ -16,6 +16,9 @@ export const WEBHOOK_EVENTS = ['email.sent', ...ALERT_EVENTS] as const;
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
+// A recipient domain, lowercase ("gmail.com"), as the app takes it from the bounced address.
+const domain = z.string().max(253).regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+
 export const prefsSchema = z.object({
   events: z
     .object(Object.fromEntries(ALERT_EVENTS.map((e) => [e, z.boolean()])) as Record<(typeof ALERT_EVENTS)[number], z.ZodBoolean>)
@@ -43,6 +46,9 @@ export const prefsSchema = z.object({
   grouping: z
     .object({ window: z.number().int().min(0).max(900).default(15), byKind: z.boolean().default(false) })
     .default({ window: 15, byKind: false }),
+  // Recipient domains whose bounces and spam complaints don't push until `until` ("mute for 24 h" on
+  // Bounces). They still count toward the bounce rate rule.
+  mutes: z.array(z.object({ domain, until: z.iso.datetime({ offset: true }) })).max(20).default([]),
 });
 
 export type Prefs = z.infer<typeof prefsSchema>;
@@ -58,6 +64,22 @@ export const DEFAULT_EVENTS: Record<(typeof ALERT_EVENTS)[number], boolean> = {
 export function readPrefs(raw: unknown): Prefs {
   const p = prefsSchema.parse(raw ?? {});
   return { ...p, events: { ...DEFAULT_EVENTS, ...p.events } };
+}
+
+// On save: expired mutes go (no domain is kept longer than it is muted), and none lasts past a week.
+const MAX_MUTE_MS = 7 * 24 * 3_600_000;
+export function cleanPrefs<T extends { mutes?: Prefs['mutes'] }>(p: T, now = new Date()): T {
+  if (!p.mutes) return p;
+  const cap = now.getTime() + MAX_MUTE_MS;
+  const mutes = p.mutes
+    .filter((m) => new Date(m.until).getTime() > now.getTime())
+    .map((m) => (new Date(m.until).getTime() > cap ? { ...m, until: new Date(cap).toISOString() } : m));
+  return { ...p, mutes };
+}
+
+// Whether bounces and complaints to this recipient domain are muted right now.
+export function muted(p: Prefs, domain: string, now = new Date()) {
+  return !!domain && p.mutes.some((m) => m.domain === domain && new Date(m.until).getTime() > now.getTime());
 }
 
 export function wants(p: Prefs, event: string) {

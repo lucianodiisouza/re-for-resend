@@ -11,9 +11,11 @@ pushes through Expo Push. It never sees a Resend token and keeps no email conten
 3. The app creates the Resend webhook with the user's own token, pointing at `hookUrl`, and sends back
    the webhook id and signing secret: `PUT /v1/subscriptions/:id/webhook`.
 4. Resend posts events to `/hook/:hookId`. The handler verifies the Svix signature, stores the fields a
-   push needs (recipient, sender, subject, ids, domain name and status; nothing of `email.sent`),
-   enqueues it and answers 200. A pg-boss worker applies the rules (event toggles, bounce rate over the
+   push needs (recipient, sender, subject, ids, domain name and status, a bounce's type/subType but
+   never its message or diagnostic; nothing of `email.sent`), enqueues it and answers 200. A pg-boss
+   worker applies the rules (event toggles, recipient domains muted for a while, bounce rate over the
    last hour, do not disturb with VIP/threshold exceptions), groups nearby events and sends one push.
+   Bounce/complaint pushes carry `emailIds` and, when Resend sent a class, `reasons` alongside them.
 
 One subscription per device and team: a device cannot receive another's events by claiming a team id.
 

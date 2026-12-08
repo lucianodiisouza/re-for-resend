@@ -96,3 +96,34 @@ test('push data: at most the 20 latest email ids', () => {
   assert.equal(ids[0], 'e5');
   assert.equal(ids.at(-1), 'e24');
 });
+
+test('mutes: a muted domain is quiet until its time, and saving drops expired ones', async () => {
+  const { muted, cleanPrefs } = await import('./prefs.ts');
+  const now = at('2026-12-08T12:00:00Z');
+  const m = readPrefs({ mutes: [{ domain: 'x.com', until: '2026-12-09T12:00:00Z' }] });
+  assert.equal(muted(m, 'x.com', now), true);
+  assert.equal(muted(m, 'y.com', now), false);
+  assert.equal(muted(m, 'x.com', at('2026-12-09T12:00:01Z')), false);
+  const saved = cleanPrefs(
+    {
+      mutes: [
+        { domain: 'old.com', until: '2026-12-08T11:00:00Z' },
+        { domain: 'far.com', until: '2027-01-08T12:00:00Z' },
+      ],
+    },
+    now,
+  );
+  assert.deepEqual(saved.mutes, [{ domain: 'far.com', until: '2026-12-15T12:00:00.000Z' }]);
+});
+
+test('pushData sends bounce reasons next to their email ids', async () => {
+  const { pushData } = await import('./rules.ts');
+  const { data } = pushData([
+    { kind: 'bounce', data: { emailId: 'e1', bounceType: 'Permanent', bounceSubType: 'General' } },
+    { kind: 'complaint', data: { emailId: 'e2' } },
+    { kind: 'bounce', data: { bounceType: 'Transient' } },
+  ]);
+  assert.deepEqual(data.emailIds, ['e1', 'e2']);
+  assert.deepEqual(data.reasons, ['Permanent/General', '']);
+  assert.equal(pushData([{ kind: 'complaint', data: { emailId: 'e2' } }]).data.reasons, undefined);
+});

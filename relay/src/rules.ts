@@ -100,7 +100,17 @@ export function pushData(batch: { kind: string; data: Record<string, unknown> }[
   }
   const suppressible = batch.every((i) => i.kind === 'bounce' || i.kind === 'complaint');
   // The app looks each id up with the user's token; 20 is plenty for one push and keeps the payload small.
-  if (suppressible) data.emailIds = batch.map((i) => str(i.data.emailId)).filter(Boolean).slice(-20);
+  // `reasons` runs alongside: "Permanent/General" for a bounce whose class Resend sent, '' otherwise.
+  if (suppressible) {
+    const withId = batch.filter((i) => str(i.data.emailId)).slice(-20);
+    data.emailIds = withId.map((i) => str(i.data.emailId));
+    const reasons = withId.map((i) => {
+      const t = str(i.data.bounceType);
+      const s = str(i.data.bounceSubType);
+      return t ? (s ? `${t}/${s}` : t) : '';
+    });
+    if (reasons.some(Boolean)) data.reasons = reasons;
+  }
   let categoryId: 'suppress' | 'reply' | undefined;
   if (suppressible && (data.emailIds as string[]).length) categoryId = 'suppress';
   if (batch.length === 1 && last.kind === 'received' && data.messageId) categoryId = 'reply';
