@@ -1,10 +1,12 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { syncDevice } from '@/features/alerts';
+import { useAuth } from '@/auth/auth';
+import { teamId } from '@/auth/tokens';
+import { syncDevice, teamForRef } from '@/features/alerts';
 import { rememberReasons } from '@/features/bounce-reasons';
-import { opensAppInstead, registerCategories, type PushData } from '@/features/push-actions';
+import { firstTime, opensAppInstead, registerCategories, type PushData } from '@/features/push-actions';
 import { setupChannels } from '@/features/channels';
 import { useLang } from '@/i18n';
 import { track } from '@/lib/analytics';
@@ -20,13 +22,19 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Opens what the push was about: the thread, the email, the domain, the inbox, or the activity feed.
-function open(r: Notifications.NotificationResponse) {
+// Opens what the push was about: the thread, the email, the domain, the inbox, or the activity feed,
+// under the team the push came from (switching to it first). A push from a team that is no longer on
+// this device opens nothing.
+async function open(r: Notifications.NotificationResponse, switchTeam: (team: string) => Promise<void>) {
   // Buttons run in push-actions.ts, except on Android with a lock on: then they open what the push is about.
   if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER && !opensAppInstead(r.actionIdentifier)) return;
   const data = r.notification.request.content.data as PushData;
   if (data.kind === 'action_result') return;
+  if (!firstTime(`${r.notification.request.identifier}:open`)) return;
   rememberReasons(data);
+  const team = data.teamRef ? await teamForRef(data.teamRef) : null;
+  if (data.teamRef && !team) return;
+  if (team && team !== (await teamId())) await switchTeam(team);
   // Several bounces or complaints in one push land on Bounces agrupados instead of the last email.
   const group = Array.isArray(data.emailIds) && data.emailIds.length > 1 ? data.emailIds : null;
   track('push_opened', {
@@ -74,10 +82,18 @@ export function PushBridge() {
     return () => sub.remove();
   }, []);
 
+  // The latest switchTeam, without re-subscribing (it changes identity when the auth state does).
+  const { switchTeam } = useAuth();
+  const switchRef = useRef(switchTeam);
   useEffect(() => {
+    switchRef.current = switchTeam;
+  }, [switchTeam]);
+
+  useEffect(() => {
+    const go = (r: Notifications.NotificationResponse) => void open(r, (t) => switchRef.current(t));
     const last = Notifications.getLastNotificationResponse();
-    if (last) open(last);
-    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    if (last) go(last);
+    const sub = Notifications.addNotificationResponseReceivedListener(go);
     return () => sub.remove();
   }, []);
 

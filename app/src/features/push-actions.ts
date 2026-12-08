@@ -68,8 +68,9 @@ export async function registerCategories() {
   ]).catch(() => {});
 }
 
-// The same response can reach both the listener and the Android task; it runs once.
-function firstTime(key: string) {
+// The same response can reach both the listener and the Android task; it runs once. Also keeps a push
+// that was already opened from opening again (getLastNotificationResponse returns it on every sign-in).
+export function firstTime(key: string) {
   const seen = (kv.get(DONE) ?? '').split('\n').filter(Boolean);
   if (seen.includes(key)) return false;
   kv.set(DONE, [...seen.slice(-49), key].join('\n'));
