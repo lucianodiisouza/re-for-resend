@@ -22,10 +22,11 @@ import { PullRefresh } from '@/components/pull-refresh';
 import { SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { useActivity, type ActivityItem, type ActivityKind } from '@/features/activity';
+import { useOverview } from '@/features/overview';
 import i18n from '@/i18n';
 import { daysAgo, formatDay, formatNumber, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
-import { fonts } from '@/theme/tokens';
+import { fonts, radius } from '@/theme/tokens';
 import type { Palette } from '@/theme/tokens';
 
 // Atividade (lt-Activity / dk-Activity): the last 7 days grouped by day, newest first. Opened from the
@@ -110,6 +111,8 @@ export default function Activity() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const a = useActivity({ deep: true });
+  // The week's totals come from Retrieve Metrics, which counts every email, not just the pages read.
+  const week = useOverview('7d').data;
 
   const days: { title: string; items: ActivityItem[] }[] = [];
   for (const i of a.items) {
@@ -143,6 +146,30 @@ export default function Activity() {
             a.pending ? ' ' : a.unread ? tr('activity.summary', { count: a.unread }) : tr('activity.allRead')
           }
         />
+
+        {!!week && (
+          <View style={[styles.totals, { backgroundColor: t.surface, borderColor: t.border }]}>
+            {(
+              [
+                ['bounced', week.bounced],
+                ['complained', week.complained],
+                ['failed', week.failed],
+              ] as const
+            ).map(([k, n]) => (
+              <View key={k} style={styles.total} accessible accessibilityLabel={`${tr(`activity.total.${k}`)}: ${n}`}>
+                <Text style={[styles.totalNum, { color: n ? t.warn : t.text }]}>{formatNumber(n)}</Text>
+                <Text variant="caption" muted numberOfLines={1}>
+                  {tr(`activity.total.${k}`)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {!a.pending && !a.scanned.covered && (
+          <Text variant="caption" muted>
+            {tr('activity.scanned', { count: a.scanned.emails, n: formatNumber(a.scanned.emails) })}
+          </Text>
+        )}
 
         {a.pending ? (
           <Group title={tr('activity.today')}>
@@ -231,4 +258,7 @@ const styles = StyleSheet.create({
   side: { alignItems: 'flex-end', gap: 8, paddingTop: 2 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   empty: { textAlign: 'center', paddingVertical: 32, paddingHorizontal: 12 },
+  totals: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.metric, paddingVertical: 14 },
+  total: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  totalNum: { fontFamily: fonts.mono, fontSize: 20, lineHeight: 26 },
 });

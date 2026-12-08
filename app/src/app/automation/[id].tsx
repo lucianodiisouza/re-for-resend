@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   View,
@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RunSummary } from '@/api/resend';
-import { Chips, Pill } from '@/components/controls';
+import { Chips, Pill, cardRow, divider } from '@/components/controls';
 import { Group, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
 import { STEP_ICON } from '@/components/steps';
@@ -59,6 +59,9 @@ export default function AutomationScreen() {
   const dup = useDuplicateAutomation();
   const del = useDeleteAutomation();
   const [renaming, setRenaming] = useState(false);
+  const [runFilter, setRunFilter] = useState<RunFilter>('all');
+  const runs = useRuns(id, runFilter);
+  const runRows = (runs.data?.pages ?? []).flatMap((p) => p.data);
   const a = q.data;
 
   if (!a) {
@@ -123,106 +126,121 @@ export default function AutomationScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar />
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => q.refetch()} />
-        }>
-        <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row' }}>
-            <Pill label={tr(`automations.status.${a.status}`)} fg={on ? t.ok : t.neutral} bg={on ? t.okBg : t.fill} />
+      {/* The runs are the screen's own list (virtualized): an automation can run thousands of times. */}
+      <FlatList
+        data={runRows}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
+        refreshControl={<PullRefresh onRefresh={() => Promise.all([q.refetch(), runs.refetch()])} />}
+        onEndReached={() => runs.hasNextPage && !runs.isFetchingNextPage && runs.fetchNextPage()}
+        onEndReachedThreshold={0.5}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row' }}>
+                <Pill label={tr(`automations.status.${a.status}`)} fg={on ? t.ok : t.neutral} bg={on ? t.okBg : t.fill} />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint={tr('automations.rename')}
+                onPress={() => setRenaming(true)}>
+                <Text variant="detailTitle" sensitive accessibilityRole="header">
+                  {a.name}
+                </Text>
+              </Pressable>
+              <Text variant="secondary" muted>
+                {editedLabel(tr, a.updated_at)}
+              </Text>
+            </View>
+
+            <Card style={styles.toggle}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text>{tr('automations.active')}</Text>
+                <Text variant="caption" muted>
+                  {trigger ? tr('automations.activeHint', { event: trigger }) : tr('automations.noTrigger')}
+                </Text>
+              </View>
+              {toggle.isPending ? (
+                <ActivityIndicator color={t.muted} />
+              ) : (
+                <Switch
+                  accessibilityLabel={tr('automations.active')}
+                  value={on}
+                  onValueChange={confirmToggle}
+                  trackColor={{ true: t.priBg, false: t.fill }}
+                  thumbColor={on ? t.priFg : t.surface}
+                  ios_backgroundColor={t.fill}
+                />
+              )}
+            </Card>
+
+            <View style={{ gap: 10 }}>
+              <Group title={tr('automations.flow')}>
+                {flow.map((f, n) => {
+                  const Icon = STEP_ICON[f.step.type];
+                  const detail = describeStep(tr, f.step, names);
+                  return (
+                    <View
+                      key={f.step.key}
+                      style={[
+                        styles.step,
+                        { paddingLeft: f.depth * 18 },
+                        n < flow.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+                      ]}>
+                      <View style={[styles.icon, { backgroundColor: t.fill }]}>
+                        {Icon && <Icon size={16} color={t.text} strokeWidth={2} />}
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        {!!f.via && f.via !== 'default' && (
+                          <Text variant="caption" color={t.info}>
+                            {tr(`automations.via.${f.via}`)}
+                          </Text>
+                        )}
+                        <Text>{tr(`automations.step.${f.step.type}`)}</Text>
+                        {!!detail && (
+                          <Text variant="caption" sensitive muted numberOfLines={3} style={{ fontFamily: fonts.mono }}>
+                            {detail}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })}
+              </Group>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  track('link_opened', { target: 'resend_automations' });
+                  WebBrowser.openBrowserAsync('https://resend.com/automations');
+                }}
+                style={styles.link}>
+                <Text variant="secondary" muted>
+                  {tr('automations.editInDashboard')}
+                </Text>
+              </Pressable>
+            </View>
+
+            <RunsHeader filter={runFilter} onFilter={setRunFilter} q={runs} />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={tr('automations.rename')}
-            onPress={() => setRenaming(true)}>
-            <Text variant="detailTitle" sensitive accessibilityRole="header">
-              {a.name}
-            </Text>
-          </Pressable>
-          <Text variant="secondary" muted>
-            {editedLabel(tr, a.updated_at)}
-          </Text>
-        </View>
+        }
+        renderItem={({ item, index }) => (
+          <RunRow automation={a.id} run={item} first={index === 0} last={index === runRows.length - 1} />
+        )}
+        ListFooterComponent={
+          <View style={styles.foot}>
+            {runs.isFetchingNextPage && <ActivityIndicator color={t.muted} />}
 
-        <Card style={styles.toggle}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text>{tr('automations.active')}</Text>
-            <Text variant="caption" muted>
-              {trigger ? tr('automations.activeHint', { event: trigger }) : tr('automations.noTrigger')}
-            </Text>
+            <View style={styles.links}>
+              <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
+                <Text>{dup.isPending ? '…' : tr('automations.duplicate')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
+                <Text color={t.warn}>{tr('automations.delete')}</Text>
+              </Pressable>
+            </View>
           </View>
-          {toggle.isPending ? (
-            <ActivityIndicator color={t.muted} />
-          ) : (
-            <Switch
-              accessibilityLabel={tr('automations.active')}
-              value={on}
-              onValueChange={confirmToggle}
-              trackColor={{ true: t.priBg, false: t.fill }}
-              thumbColor={on ? t.priFg : t.surface}
-              ios_backgroundColor={t.fill}
-            />
-          )}
-        </Card>
-
-        <View style={{ gap: 10 }}>
-          <Group title={tr('automations.flow')}>
-            {flow.map((f, n) => {
-              const Icon = STEP_ICON[f.step.type];
-              const detail = describeStep(tr, f.step, names);
-              return (
-                <View
-                  key={f.step.key}
-                  style={[
-                    styles.step,
-                    { paddingLeft: f.depth * 18 },
-                    n < flow.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
-                  ]}>
-                  <View style={[styles.icon, { backgroundColor: t.fill }]}>
-                    {Icon && <Icon size={16} color={t.text} strokeWidth={2} />}
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    {!!f.via && f.via !== 'default' && (
-                      <Text variant="caption" color={t.info}>
-                        {tr(`automations.via.${f.via}`)}
-                      </Text>
-                    )}
-                    <Text>{tr(`automations.step.${f.step.type}`)}</Text>
-                    {!!detail && (
-                      <Text variant="caption" sensitive muted numberOfLines={3} style={{ fontFamily: fonts.mono }}>
-                        {detail}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              );
-            })}
-          </Group>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => {
-              track('link_opened', { target: 'resend_automations' });
-              WebBrowser.openBrowserAsync('https://resend.com/automations');
-            }}
-            style={styles.link}>
-            <Text variant="secondary" muted>
-              {tr('automations.editInDashboard')}
-            </Text>
-          </Pressable>
-        </View>
-
-        <Runs id={a.id} />
-
-        <View style={styles.links}>
-          <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
-            <Text>{dup.isPending ? '…' : tr('automations.duplicate')}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
-            <Text color={t.warn}>{tr('automations.delete')}</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+        }
+      />
       <Prompt
         visible={renaming}
         title={tr('automations.rename')}
@@ -236,18 +254,23 @@ export default function AutomationScreen() {
   );
 }
 
-function Runs({ id }: { id: string }) {
+function RunsHeader({
+  filter,
+  onFilter,
+  q,
+}: {
+  filter: RunFilter;
+  onFilter: (f: RunFilter) => void;
+  q: ReturnType<typeof useRuns>;
+}) {
   const { t: tr } = useTranslation();
-  const [filter, setFilter] = useState<RunFilter>('all');
-  const q = useRuns(id, filter);
-  const runs = (q.data?.pages ?? []).flatMap((p) => p.data);
-
+  const empty = !q.isPending && !q.isError && !(q.data?.pages ?? []).some((p) => p.data.length);
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 10, marginBottom: 10 }}>
       <Text variant="section">{tr('automations.runs')}</Text>
       <Chips
         value={filter}
-        onChange={setFilter}
+        onChange={onFilter}
         options={RUN_FILTERS.map((f) => ({ value: f, label: tr(`automations.runFilter.${f}`) }))}
       />
       {q.isPending ? (
@@ -256,28 +279,24 @@ function Runs({ id }: { id: string }) {
         </Group>
       ) : q.isError ? (
         <Text muted>{tr('automations.runsError')}</Text>
-      ) : runs.length === 0 ? (
+      ) : empty ? (
         <Text muted>{tr('automations.noRuns')}</Text>
-      ) : (
-        <Group>
-          {runs.map((r, n) => (
-            <RunRow key={r.id} automation={id} run={r} last={n === runs.length - 1} />
-          ))}
-        </Group>
-      )}
-      {q.hasNextPage && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => !q.isFetchingNextPage && q.fetchNextPage()}
-          style={styles.link}>
-          <Text variant="secondary">{q.isFetchingNextPage ? '…' : tr('automations.more')}</Text>
-        </Pressable>
-      )}
+      ) : null}
     </View>
   );
 }
 
-function RunRow({ automation, run, last }: { automation: string; run: RunSummary; last: boolean }) {
+function RunRow({
+  automation,
+  run,
+  first,
+  last,
+}: {
+  automation: string;
+  run: RunSummary;
+  first: boolean;
+  last: boolean;
+}) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const c = runColors(t, run.status);
@@ -287,24 +306,24 @@ function RunRow({ automation, run, last }: { automation: string; run: RunSummary
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/automation/run', params: { id: automation, run: run.id } })}
-      style={({ pressed }) => [
-        styles.run,
-        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
-        pressed && { opacity: 0.6 },
-      ]}>
-      <Text style={{ flex: 1, fontFamily: fonts.mono, fontSize: 13 }}>{formatDateTime(start)}</Text>
-      {took != null && (
-        <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-          {formatDuration(took)}
-        </Text>
-      )}
-      <Pill label={tr(`automations.runStatus.${run.status}`)} fg={c.fg} bg={c.bg} />
+      style={({ pressed }) => [...cardRow(t, first, last), { marginHorizontal: 0 }, pressed && { backgroundColor: t.fill }]}>
+      <View style={[styles.run, divider(t, last)]}>
+        <Text style={{ flex: 1, fontFamily: fonts.mono, fontSize: 13 }}>{formatDateTime(start)}</Text>
+        {took != null && (
+          <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+            {formatDuration(took)}
+          </Text>
+        )}
+        <Pill label={tr(`automations.runStatus.${run.status}`)} fg={c.fg} bg={c.bg} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
+  list: { paddingHorizontal: 20 },
+  head: { paddingTop: 4, gap: 20 },
+  foot: { paddingTop: 20, gap: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },

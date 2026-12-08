@@ -292,6 +292,12 @@ export function useActivity({ deep = false }: { deep?: boolean } = {}) {
 
   // The inbox is optional (beta): without access it simply adds nothing.
   const inboxPending = !inboxes.error && (inboxes.isPending || (!!inbox && threads.isPending));
+  // How far back the email items reach. List Emails has no date filter, so a busy week can be longer
+  // than the pages read: then the list says "from the latest N emails" and the totals come from metrics.
+  const loaded = (pages ?? []).flatMap((p) => p.data);
+  const covered = !hasNextPage || (!!oldest && parseApiDate(oldest) <= Math.max(emails.dataUpdatedAt, 1) - WEEK);
+  const scanned = { emails: loaded.length, covered: !pages || covered };
+
   const pending = !items.length && (emails.isPending || domains.isPending || usage.isPending || inboxPending);
   const failed = !items.length && !!emails.error && !!domains.error && !!usage.error;
 
@@ -300,6 +306,7 @@ export function useActivity({ deep = false }: { deep?: boolean } = {}) {
     unread,
     pending,
     failed,
+    scanned,
     markRead: (items: ActivityItem[]) => markRead(t, items.flatMap((i) => i.members ?? [i.id])),
     markAllRead: () => markRead(t, items.filter((i) => i.unread).flatMap((i) => i.members ?? [i.id])),
     refetch: () =>

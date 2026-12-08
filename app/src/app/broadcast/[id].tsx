@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chips, Pill } from '@/components/controls';
+import { Chips, Pill, cardRow, divider } from '@/components/controls';
 import { Group, Row, TopBar } from '@/components/list';
 import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail, SkeletonRows } from '@/components/skeleton';
@@ -20,6 +20,7 @@ import {
   useSegments,
   useTopics,
 } from '@/features/audience';
+import type { Recipient } from '@/api/resend';
 import { useDeleteBroadcast, useDuplicateBroadcast, useRecipients } from '@/features/actions';
 import { useSendBroadcast } from '@/features/create';
 import { parseApiDate } from '@/features/emails';
@@ -45,6 +46,10 @@ export default function BroadcastScreen() {
   const b = q.data;
   const total = b?.segment_id ? counts.data?.by[b.segment_id] : undefined;
   useBroadcastActivity(b, total);
+  const showRecipients = !!b && ['sent', 'sending'].includes(broadcastGroup(b.status));
+  const [recType, setRecType] = useState<RecipientType>('delivered');
+  const rec = useRecipients(showRecipients ? id : undefined, recType);
+  const recRows = showRecipients ? (rec.data?.pages ?? []).flatMap((p) => p.data) : [];
 
   if (!b) {
     return (
@@ -132,67 +137,85 @@ export default function BroadcastScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar />
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+      <FlatList
+        data={recRows}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <PullRefresh onRefresh={() => q.refetch()} />
-        }>
-        <View style={{ gap: 8, alignItems: 'flex-start' }}>
-          <Pill label={tr(`broadcasts.status.${group}`)} fg={c.fg} bg={c.bg} caps />
-          <Text variant="detailTitle" sensitive accessibilityRole="header">
-            {b.name || tr('broadcasts.untitled')}
-          </Text>
-          {!!b.subject && <Text sensitive muted>{b.subject}</Text>}
-          {!!b.preview_text && (
-            <Text variant="secondary" sensitive muted numberOfLines={2}>
-              {b.preview_text}
-            </Text>
-          )}
-        </View>
+          <PullRefresh onRefresh={() => Promise.all([q.refetch(), showRecipients ? rec.refetch() : null])} />
+        }
+        onEndReached={() => rec.hasNextPage && !rec.isFetchingNextPage && rec.fetchNextPage()}
+        onEndReachedThreshold={0.5}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <View style={{ gap: 8, alignItems: 'flex-start' }}>
+              <Pill label={tr(`broadcasts.status.${group}`)} fg={c.fg} bg={c.bg} caps />
+              <Text variant="detailTitle" sensitive accessibilityRole="header">
+                {b.name || tr('broadcasts.untitled')}
+              </Text>
+              {!!b.subject && <Text sensitive muted>{b.subject}</Text>}
+              {!!b.preview_text && (
+                <Text variant="secondary" sensitive muted numberOfLines={2}>
+                  {b.preview_text}
+                </Text>
+              )}
+            </View>
 
-        <Group>
-          {info.map((i, n) => (
-            <Row
-              key={i.label}
-              label={i.label}
-              meta={i.value ?? undefined}
-              mono={i.mono}
-              sensitive={i.sensitive && 'meta'}
-              last={n === info.length - 1}
-            />
-          ))}
-        </Group>
+            <Group>
+              {info.map((i, n) => (
+                <Row
+                  key={i.label}
+                  label={i.label}
+                  meta={i.value ?? undefined}
+                  mono={i.mono}
+                  sensitive={i.sensitive && 'meta'}
+                  last={n === info.length - 1}
+                />
+              ))}
+            </Group>
 
-        {(group === 'sent' || group === 'sending') && <Recipients id={b.id} />}
+            {showRecipients && <RecipientsHeader type={recType} onType={setRecType} q={rec} />}
+          </View>
+        }
+        renderItem={({ item, index }) => (
+          <RecipientRow r={item} type={recType} first={index === 0} last={index === recRows.length - 1} />
+        )}
+        ListFooterComponent={
+          <View style={styles.foot}>
+            {rec.isFetchingNextPage && <SkeletonRows rows={2} h={40} />}
 
-        <View style={styles.actions}>
-          {!!b.html && (
-            <Button
-              label={tr('broadcasts.viewContent')}
-              kind="secondary"
-              onPress={() => router.push({ pathname: '/email/rendered', params: { id: b.id, kind: 'broadcast' } })}
-            />
-          )}
-          {group === 'scheduled' && <Button label={tr('broadcasts.cancelSend')} onPress={confirmCancel} />}
-          {group === 'draft' && <Button label={tr('newBroadcast.send')} onPress={confirmSend} />}
-        </View>
-        <View style={styles.links}>
-          <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
-            <Text>{dup.isPending ? '…' : tr('broadcasts.duplicate')}</Text>
-          </Pressable>
-          {group === 'draft' && (
-            <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
-              <Text color={t.warn}>{tr('broadcasts.delete')}</Text>
-            </Pressable>
-          )}
-        </View>
-      </ScrollView>
+            <View style={styles.actions}>
+              {!!b.html && (
+                <Button
+                  label={tr('broadcasts.viewContent')}
+                  kind="secondary"
+                  onPress={() => router.push({ pathname: '/email/rendered', params: { id: b.id, kind: 'broadcast' } })}
+                />
+              )}
+              {group === 'scheduled' && <Button label={tr('broadcasts.cancelSend')} onPress={confirmCancel} />}
+              {group === 'draft' && <Button label={tr('newBroadcast.send')} onPress={confirmSend} />}
+            </View>
+            <View style={styles.links}>
+              <Pressable accessibilityRole="button" onPress={doDuplicate} disabled={dup.isPending} style={styles.link}>
+                <Text>{dup.isPending ? '…' : tr('broadcasts.duplicate')}</Text>
+              </Pressable>
+              {group === 'draft' && (
+                <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.link}>
+                  <Text color={t.warn}>{tr('broadcasts.delete')}</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        }
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
+  list: { paddingHorizontal: 20 },
+  head: { paddingTop: 4, gap: 20 },
+  foot: { paddingTop: 20, gap: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -204,62 +227,72 @@ const styles = StyleSheet.create({
 const EVENTS = ['delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed'] as const;
 type RecipientType = (typeof EVENTS)[number];
 
-// Who got it, opened, clicked or bounced: the API lists recipients per event, not totals.
-function Recipients({ id }: { id: string }) {
+// Who got it, opened, clicked or bounced: the API lists recipients per event, not totals. The rows are
+// the screen's own list (virtualized), so a broadcast to thousands scrolls as smoothly as one to ten.
+function RecipientsHeader({
+  type,
+  onType,
+  q,
+}: {
+  type: RecipientType;
+  onType: (t: RecipientType) => void;
+  q: ReturnType<typeof useRecipients>;
+}) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  const [type, setType] = useState<RecipientType>('delivered');
-  const q = useRecipients(id, type);
-  const rows = (q.data?.pages ?? []).flatMap((p) => p.data);
-  const more = q.hasNextPage;
-
+  const empty = !q.isPending && !q.isError && !(q.data?.pages ?? []).some((p) => p.data.length);
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 10, marginBottom: 10 }}>
       <Text variant="section">{tr('broadcasts.recipients')}</Text>
       <Chips
         value={type}
-        onChange={setType}
+        onChange={onType}
         options={EVENTS.map((e) => ({ value: e, label: tr(`broadcasts.event.${e}`) }))}
       />
-      <View style={[styles.recCard, { backgroundColor: t.surface, borderColor: t.border }]}>
-        {q.isPending ? (
-          <SkeletonRows rows={3} h={40} />
-        ) : q.isError ? (
-          <Text muted style={{ paddingVertical: 12 }}>
-            {tr('broadcasts.recipientsError')}
-          </Text>
-        ) : rows.length === 0 ? (
-          <Text muted style={{ paddingVertical: 12 }}>
-            {tr('broadcasts.noRecipients')}
-          </Text>
-        ) : (
-          rows.map((r, n) => (
-            <Pressable
-              key={r.id}
-              accessibilityRole={r.contact_id ? 'button' : undefined}
-              disabled={!r.contact_id}
-              onPress={() => r.contact_id && router.push({ pathname: '/contact/[id]', params: { id: r.contact_id } })}
-              style={[
-                styles.recRow,
-                n < rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
-              ]}>
-              <Text sensitive style={{ flex: 1 }} numberOfLines={1}>
-                {r.email}
-              </Text>
-              {type === 'clicked' && r.count != null && (
-                <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-                  {tr('broadcasts.clicks', { count: r.count })}
-                </Text>
-              )}
-            </Pressable>
-          ))
-        )}
-      </View>
-      {more && (
-        <Pressable accessibilityRole="button" onPress={() => q.fetchNextPage()} style={styles.link}>
-          <Text variant="secondary">{q.isFetchingNextPage ? '…' : tr('logs.loadMore')}</Text>
-        </Pressable>
+      {(q.isPending || q.isError || empty) && (
+        <View style={[styles.recCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+          {q.isPending ? (
+            <SkeletonRows rows={3} h={40} />
+          ) : (
+            <Text muted style={{ paddingVertical: 12 }}>
+              {tr(q.isError ? 'broadcasts.recipientsError' : 'broadcasts.noRecipients')}
+            </Text>
+          )}
+        </View>
       )}
     </View>
+  );
+}
+
+function RecipientRow({
+  r,
+  type,
+  first,
+  last,
+}: {
+  r: Recipient;
+  type: RecipientType;
+  first: boolean;
+  last: boolean;
+}) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  return (
+    <Pressable
+      accessibilityRole={r.contact_id ? 'button' : undefined}
+      disabled={!r.contact_id}
+      onPress={() => r.contact_id && router.push({ pathname: '/contact/[id]', params: { id: r.contact_id } })}
+      style={({ pressed }) => [...cardRow(t, first, last), { marginHorizontal: 0 }, pressed && { backgroundColor: t.fill }]}>
+      <View style={[styles.recRow, divider(t, last)]}>
+        <Text sensitive style={{ flex: 1 }} numberOfLines={1}>
+          {r.email}
+        </Text>
+        {type === 'clicked' && r.count != null && (
+          <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+            {tr('broadcasts.clicks', { count: r.count })}
+          </Text>
+        )}
+      </View>
+    </Pressable>
   );
 }
