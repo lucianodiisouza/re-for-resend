@@ -743,7 +743,8 @@ export type AutomationConnection = { from: string; to: string; type?: Connection
 
 export type Automation = AutomationSummary & { steps: AutomationStep[]; connections: AutomationConnection[] };
 
-export type RunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped';
+export type RunStatus =
+  'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'quota_exceeded' | 'waiting' | 'pending';
 
 export type RunSummary = {
   id: string;
@@ -799,6 +800,34 @@ export type EventDef = {
 
 export function listEvents(q: { limit?: number; after?: string } = {}) {
   return api<List<EventDef>>('/events', { query: q });
+}
+
+export type EventFieldType = 'string' | 'number' | 'boolean' | 'date';
+
+// `schema`: flat field -> type pairs. Update only takes the schema (null clears it); the name is fixed.
+export function createEvent(body: { name: string; schema?: Record<string, EventFieldType> }) {
+  return api<{ id: string }>('/events', { method: 'POST', body });
+}
+
+export function updateEvent(name: string, schema: Record<string, EventFieldType> | null) {
+  return api<{ id: string }>(`/events/${enc(name)}`, { method: 'PATCH', body: { schema } });
+}
+
+export function deleteEvent(name: string) {
+  return api<unknown>(`/events/${enc(name)}`, { method: 'DELETE' });
+}
+
+// Fires the event for one contact (by email; Resend creates the contact if needed), starting every
+// enabled automation it triggers. The key makes a retry replay the first response instead of running again.
+export function sendEvent(body: { event: string; email: string; payload?: Record<string, unknown> }, key: string) {
+  return api<{ event: string }>('/events/send', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+}
+
+// Only for running or quota_exceeded runs; emails already sent stay sent.
+export function cancelAutomationRun(id: string, runId: string) {
+  return api<{ id: string; status: RunStatus }>(`/automations/${enc(id)}/runs/${enc(runId)}/cancel`, {
+    method: 'POST',
+  });
 }
 
 export function stopAutomation(id: string) {

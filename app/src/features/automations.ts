@@ -10,6 +10,12 @@ import {
   getAutomationRun,
   listAutomationRuns,
   listEvents,
+  cancelAutomationRun,
+  createEvent,
+  deleteEvent,
+  sendEvent,
+  updateEvent,
+  type EventFieldType,
   listAutomations,
   stopAutomation,
   updateAutomation,
@@ -70,6 +76,41 @@ export function useEvents() {
   return useCursorList(['events'], (after) => listEvents({ limit: 100, after }));
 }
 
+export type EventSchema = Record<string, EventFieldType>;
+
+export const useSaveEvent = () =>
+  useAction(
+    { event: 'event_saved', props: (v: { created: boolean }) => ({ created: v.created }) },
+    ({ name, schema, created }: { name: string; schema: EventSchema | null; created: boolean }) =>
+      created ? createEvent({ name, schema: schema ?? undefined }) : updateEvent(name, schema),
+    () => [['events']],
+  );
+
+export const useDeleteEvent = () =>
+  useAction(
+    { event: 'event_deleted' },
+    (name: string) => deleteEvent(name),
+    () => [['events']],
+  );
+
+export const useSendEvent = () =>
+  useAction(
+    { event: 'event_sent' },
+    ({ key, ...body }: { event: string; email: string; payload?: Record<string, unknown>; key: string }) =>
+      sendEvent(body, key),
+    () => [['automation-runs']],
+  );
+
+export const useCancelRun = () =>
+  useAction(
+    { event: 'automation_run_cancelled' },
+    ({ id, run }: { id: string; run: string }) => cancelAutomationRun(id, run),
+    (v) => [
+      ['automation-run', v.id, v.run],
+      ['automation-runs', v.id],
+    ],
+  );
+
 type Save = { id?: string; name?: string; graph: AutomationGraph };
 
 // Creates a disabled automation, or replaces the graph (and name) of an existing one.
@@ -115,8 +156,8 @@ export const useDeleteAutomation = () =>
 
 export function runColors(t: Palette, s: RunStatus) {
   if (s === 'completed') return { fg: t.ok, bg: t.okBg };
-  if (s === 'failed') return { fg: t.warn, bg: t.warnBg };
-  if (s === 'running') return { fg: t.info, bg: t.infoBg };
+  if (s === 'failed' || s === 'quota_exceeded') return { fg: t.warn, bg: t.warnBg };
+  if (s === 'running' || s === 'waiting') return { fg: t.info, bg: t.infoBg };
   return { fg: t.neutral, bg: t.fill };
 }
 

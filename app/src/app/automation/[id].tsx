@@ -167,26 +167,35 @@ export default function AutomationScreen() {
               </Text>
             </View>
 
-            <Card style={styles.toggle}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text>{tr('automations.active')}</Text>
-                <Text variant="caption" muted>
-                  {trigger ? tr('automations.activeHint', { event: trigger }) : tr('automations.noTrigger')}
-                </Text>
-              </View>
-              {toggle.isPending ? (
-                <ActivityIndicator color={t.muted} />
-              ) : (
-                <Switch
-                  accessibilityLabel={tr('automations.active')}
-                  value={on}
-                  onValueChange={confirmToggle}
-                  trackColor={{ true: t.priBg, false: t.fill }}
-                  thumbColor={on ? t.priFg : t.surface}
-                  ios_backgroundColor={t.fill}
-                />
-              )}
-            </Card>
+            {/* The whole row toggles: a bigger target than the switch, and one control for VoiceOver. */}
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel={tr('automations.active')}
+              accessibilityState={{ checked: on, busy: toggle.isPending }}
+              disabled={toggle.isPending}
+              onPress={() => confirmToggle(!on)}>
+              <Card style={styles.toggle}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text>{tr('automations.active')}</Text>
+                  <Text variant="caption" muted>
+                    {trigger ? tr('automations.activeHint', { event: trigger }) : tr('automations.noTrigger')}
+                  </Text>
+                </View>
+                {toggle.isPending ? (
+                  <ActivityIndicator color={t.muted} />
+                ) : (
+                  <Switch
+                    accessible={false}
+                    importantForAccessibility="no-hide-descendants"
+                    value={on}
+                    onValueChange={confirmToggle}
+                    trackColor={{ true: t.priBg, false: t.fill }}
+                    thumbColor={on ? t.priFg : t.surface}
+                    ios_backgroundColor={t.fill}
+                  />
+                )}
+              </Card>
+            </Pressable>
 
             <View style={{ gap: 10 }}>
               <Group title={tr('automations.flow')}>
@@ -224,6 +233,15 @@ export default function AutomationScreen() {
               <View style={{ flexDirection: 'row' }}>
                 <Button label={tr('flowEdit.edit')} kind="secondary" onPress={editFlow} />
               </View>
+              {!!trigger && (
+                <View style={{ flexDirection: 'row' }}>
+                  <Button
+                    label={tr('events.sendTest')}
+                    kind="secondary"
+                    onPress={() => router.push({ pathname: '/new/event-send', params: { event: trigger } })}
+                  />
+                </View>
+              )}
             </View>
 
             <RunsHeader filter={runFilter} onFilter={setRunFilter} q={runs} />

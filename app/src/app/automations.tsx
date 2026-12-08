@@ -34,7 +34,12 @@ export default function Automations() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar>
-        <AddButton label={tr('flowEdit.newTitle')} onPress={() => router.push('/new/automation')} />
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/events')} style={styles.events}>
+            <Text>{tr('events.title')}</Text>
+          </Pressable>
+          <AddButton label={tr('flowEdit.newTitle')} onPress={() => router.push('/new/automation')} />
+        </View>
       </TopBar>
       <View style={styles.header}>
         <Title
@@ -109,6 +114,8 @@ function Row({ item, first, last }: { item: AutomationSummary; first: boolean; l
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  events: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   header: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
 });

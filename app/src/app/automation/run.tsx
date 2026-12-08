@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RunStep } from '@/api/resend';
@@ -10,8 +10,9 @@ import { STEP_ICON } from '@/components/steps';
 import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { Button } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
-import { formatDuration, runColors, useAutomation, useRun } from '@/features/automations';
+import { formatDuration, runColors, useAutomation, useCancelRun, useRun } from '@/features/automations';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -25,6 +26,7 @@ export default function RunScreen() {
   const insets = useSafeAreaInsets();
   const q = useRun(id, run);
   const automation = useAutomation(id);
+  const cancel = useCancelRun();
   const r = q.data;
 
   if (!r) {
@@ -48,18 +50,32 @@ export default function RunScreen() {
   const c = runColors(t, r.status);
   const start = parseApiDate(r.started_at ?? r.created_at);
   const took = r.completed_at ? parseApiDate(r.completed_at) - start : null;
+  const cancellable = r.status === 'running' || r.status === 'quota_exceeded';
+
+  // Stops what's left of this run only; emails already sent stay sent and the automation stays on.
+  const confirmCancel = () =>
+    Alert.alert(tr('automations.cancelRunTitle'), tr('automations.cancelRunBody'), [
+      { text: tr('automations.keepRun'), style: 'cancel' },
+      {
+        text: tr('automations.cancelRun'),
+        style: 'destructive',
+        onPress: () =>
+          cancel.mutate(
+            { id: id!, run: r.id },
+            { onError: (e) => Alert.alert(tr('automations.actionError'), e.message) },
+          ),
+      },
+    ]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar />
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => q.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => q.refetch()} />}>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row' }}>
-            <Pill label={tr(`automations.runStatus.${r.status}`)} fg={c.fg} bg={c.bg} />
+            <Pill label={tr(`automations.runStatus.${r.status}`, { defaultValue: r.status })} fg={c.fg} bg={c.bg} />
           </View>
           <Text variant="detailTitle" sensitive accessibilityRole="header">
             {automation.data?.name ?? tr('automations.run')}
@@ -71,6 +87,16 @@ export default function RunScreen() {
             {r.id}
           </Text>
         </View>
+
+        {cancellable && (
+          <View style={{ flexDirection: 'row' }}>
+            <Button
+              label={cancel.isPending ? '…' : tr('automations.cancelRun')}
+              kind="secondary"
+              onPress={cancel.isPending ? undefined : confirmCancel}
+            />
+          </View>
+        )}
 
         <Group title={tr('automations.steps')}>
           {r.steps.map((s, n) => (
@@ -101,7 +127,7 @@ function StepRow({ step, last }: { step: RunStep; last: boolean }) {
           <Text style={{ flex: 1 }} numberOfLines={1}>
             {tr(`automations.step.${step.type}`)}
           </Text>
-          <Pill label={tr(`automations.runStatus.${step.status}`)} fg={c.fg} bg={c.bg} />
+          <Pill label={tr(`automations.runStatus.${step.status}`, { defaultValue: step.status })} fg={c.fg} bg={c.bg} />
         </View>
         <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
           {[step.key, start != null && formatTime(start), took != null && formatDuration(took)]

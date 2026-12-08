@@ -157,15 +157,19 @@ export function ValueInput({
   onChange,
   kinds,
   paths,
+  labels,
 }: {
   label: string;
   value: unknown;
   onChange: (v: unknown) => void;
   kinds: ValueKind[];
   paths: string[];
+  labels?: Partial<Record<ValueKind, string>>;
 }) {
   const { t: tr } = useTranslation();
-  const kind = kindOf(value);
+  // A number still being typed is held as '' (reads as text): keep showing it as a number.
+  const raw = kindOf(value);
+  const kind: ValueKind = raw === 'text' && !kinds.includes('text') && kinds.includes('number') ? 'number' : raw;
   const [text, setText] = useState(() =>
     kind === 'var'
       ? String((value as { var: unknown }).var ?? '')
@@ -197,7 +201,7 @@ export function ValueInput({
         <Chips
           value={kind}
           onChange={switchTo}
-          options={kinds.map((k) => ({ value: k, label: tr(`flowEdit.kind.${k}`) }))}
+          options={kinds.map((k) => ({ value: k, label: labels?.[k] ?? tr(`flowEdit.kind.${k}`) }))}
         />
       )}
       {kind === 'bool' ? (
