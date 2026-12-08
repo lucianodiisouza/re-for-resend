@@ -7,6 +7,8 @@ import {
   createWebhook,
   sendBroadcast,
   sendEmail,
+  updateBroadcast,
+  type BroadcastPatch,
   type Domain,
   type SendEmailBody,
 } from '@/api/resend';
@@ -91,6 +93,18 @@ export function useSendBroadcast() {
   return useMutation({
     meta: { event: 'broadcast_sent', props: (v: { at?: string }) => ({ scheduled: !!v.at }) },
     mutationFn: ({ id, at }: { id: string; at?: string }) => sendBroadcast(id, at),
+    onSettled: (_r, _e, { id }) => {
+      qc.invalidateQueries({ queryKey: ['broadcast', id] });
+      qc.invalidateQueries({ queryKey: ['broadcasts'] });
+    },
+  });
+}
+
+export function useUpdateBroadcast() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'broadcast_updated' },
+    mutationFn: ({ id, body }: { id: string; body: BroadcastPatch }) => updateBroadcast(id, body),
     onSettled: (_r, _e, { id }) => {
       qc.invalidateQueries({ queryKey: ['broadcast', id] });
       qc.invalidateQueries({ queryKey: ['broadcasts'] });

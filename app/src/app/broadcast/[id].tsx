@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { Group, Row, TopBar } from '@/components/list';
 import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
+import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import {
@@ -20,11 +22,12 @@ import {
   useSegments,
   useTopics,
 } from '@/features/audience';
-import type { Recipient } from '@/api/resend';
-import { useDeleteBroadcast, useDuplicateBroadcast, useRecipients } from '@/features/actions';
+import type { ClickedLink, Recipient } from '@/api/resend';
+import { useClickedLinks, useDeleteBroadcast, useDuplicateBroadcast, useRecipients } from '@/features/actions';
 import { useSendBroadcast } from '@/features/create';
 import { parseApiDate } from '@/features/emails';
 import { useBroadcastActivity } from '@/features/live-activity';
+import { track } from '@/lib/analytics';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -50,6 +53,7 @@ export default function BroadcastScreen() {
   const [recType, setRecType] = useState<RecipientType>('delivered');
   const rec = useRecipients(showRecipients ? id : undefined, recType);
   const recRows = showRecipients ? (rec.data?.pages ?? []).flatMap((p) => p.data) : [];
+  const links = useClickedLinks(showRecipients ? id : undefined);
 
   if (!b) {
     return (
@@ -136,13 +140,27 @@ export default function BroadcastScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        {group === 'draft' && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/new/broadcast', params: { id: b.id } })}
+            hitSlop={8}
+            style={styles.edit}>
+            <Text variant="bodyMedium">{tr('broadcasts.edit')}</Text>
+          </Pressable>
+        )}
+      </TopBar>
       <FlatList
         data={recRows}
         keyExtractor={(r) => r.id}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
-          <PullRefresh onRefresh={() => Promise.all([q.refetch(), showRecipients ? rec.refetch() : null])} />
+          <PullRefresh
+            onRefresh={() =>
+              Promise.all([q.refetch(), showRecipients ? rec.refetch() : null, showRecipients ? links.refetch() : null])
+            }
+          />
         }
         onEndReached={() => rec.hasNextPage && !rec.isFetchingNextPage && rec.fetchNextPage()}
         onEndReachedThreshold={0.5}
@@ -173,6 +191,8 @@ export default function BroadcastScreen() {
                 />
               ))}
             </Group>
+
+            {showRecipients && <LinksSection q={links} />}
 
             {showRecipients && <RecipientsHeader type={recType} onType={setRecType} q={rec} />}
           </View>
@@ -220,8 +240,10 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
   link: { minHeight: 44, justifyContent: 'center' },
+  edit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   recCard: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
   recRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
 });
 
 const EVENTS = ['delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed'] as const;
@@ -292,6 +314,69 @@ function RecipientRow({
             {tr('broadcasts.clicks', { count: r.count })}
           </Text>
         )}
+      </View>
+    </Pressable>
+  );
+}
+
+const TOP = 5;
+
+// Which links people clicked, ranked by clicks. The first five show; the rest open on demand.
+function LinksSection({ q }: { q: ReturnType<typeof useClickedLinks> }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  const [all, setAll] = useState(false);
+  const rows = (q.data?.pages ?? []).flatMap((p) => p.data);
+  if (q.isError || (!q.isPending && rows.length === 0)) return null;
+  const shown = all ? rows : rows.slice(0, TOP);
+  const more = !all ? rows.length > TOP || q.hasNextPage : q.hasNextPage;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text variant="section">{tr('broadcasts.links')}</Text>
+      <View style={[styles.recCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+        {q.isPending ? (
+          <SkeletonRows rows={2} h={40} />
+        ) : (
+          shown.map((l, i) => <LinkRow key={l.id} l={l} last={i === shown.length - 1 && !more} />)
+        )}
+        {more && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (all ? q.fetchNextPage() : setAll(true))}
+            disabled={q.isFetchingNextPage}
+            style={styles.link}>
+            <Text variant="bodyMedium">{q.isFetchingNextPage ? '…' : tr('broadcasts.moreLinks')}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function LinkRow({ l, last }: { l: ClickedLink; last: boolean }) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${l.url}, ${tr('broadcasts.clicks', { count: l.clicks })}`}
+      accessibilityHint={tr('broadcasts.copyLink')}
+      onPress={() =>
+        (track('copied', { what: 'clicked_link' }), Clipboard.setStringAsync(l.url)).then(() =>
+          toast(tr('common.copied')),
+        )
+      }
+      style={({ pressed }) => [styles.linkRow, divider(t, last), pressed && { opacity: 0.6 }]}>
+      <Text variant="secondary" sensitive numberOfLines={2} style={{ flex: 1, fontFamily: fonts.mono }}>
+        {l.url}
+      </Text>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text variant="secondary" style={{ fontFamily: fonts.monoMedium }}>
+          {formatNumber(l.clicks)}
+        </Text>
+        <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
+          {tr('broadcasts.uniqueClicks', { n: formatNumber(l.unique_clicks) })}
+        </Text>
       </View>
     </Pressable>
   );

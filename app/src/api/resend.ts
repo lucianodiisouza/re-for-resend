@@ -547,6 +547,22 @@ export function createBroadcast(body: {
   return api<{ id: string }>('/broadcasts', { method: 'POST', body });
 }
 
+// Only drafts can change. A null topic_id takes the broadcast out of its topic.
+export type BroadcastPatch = {
+  segment_id?: string;
+  from?: string;
+  subject?: string;
+  reply_to?: string | null;
+  html?: string;
+  text?: string;
+  name?: string;
+  topic_id?: string | null;
+};
+
+export function updateBroadcast(id: string, body: BroadcastPatch) {
+  return api<{ id: string }>(`/broadcasts/${enc(id)}`, { method: 'PATCH', body });
+}
+
 export function sendBroadcast(id: string, scheduled_at?: string) {
   return api<{ id: string }>(`/broadcasts/${enc(id)}/send`, {
     method: 'POST',
@@ -601,6 +617,23 @@ export function createSegment(name: string) {
   return api<{ id: string; name: string }>('/segments', { method: 'POST', body: { name } });
 }
 
+export function renameSegment(id: string, name: string) {
+  return api<{ id: string }>(`/segments/${enc(id)}`, { method: 'PATCH', body: { name } });
+}
+
+// Contacts stay; they only leave the segment.
+export function deleteSegment(id: string) {
+  return api<unknown>(`/segments/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function updateTopic(id: string, body: { name?: string; description?: string }) {
+  return api<{ id: string }>(`/topics/${enc(id)}`, { method: 'PATCH', body });
+}
+
+export function deleteTopic(id: string) {
+  return api<unknown>(`/topics/${enc(id)}`, { method: 'DELETE' });
+}
+
 export function createTopic(body: { name: string; default_subscription: Subscription; description?: string }) {
   return api<{ id: string }>('/topics', { method: 'POST', body });
 }
@@ -629,6 +662,13 @@ export type Recipient = {
 
 export function listBroadcastRecipients(id: string, q: { type: RecipientEvent; limit?: number; after?: string }) {
   return api<List<Recipient>>(`/broadcasts/${enc(id)}/recipients`, { query: q });
+}
+
+export type ClickedLink = { id: string; url: string; clicks: number; unique_clicks: number };
+
+// Ranked by total clicks; the API caches it for up to 15 min.
+export function listBroadcastClickedLinks(id: string, q: { limit?: number; after?: string } = {}) {
+  return api<List<ClickedLink>>(`/broadcasts/${enc(id)}/clicked-links`, { query: q });
 }
 
 export function publishTemplate(id: string) {

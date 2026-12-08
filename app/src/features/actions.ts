@@ -16,18 +16,23 @@ import {
   deleteBroadcast,
   deleteContact,
   deleteDomain,
+  deleteSegment,
   deleteTemplate,
+  deleteTopic,
   deleteWebhook,
   duplicateBroadcast,
   duplicateTemplate,
+  listBroadcastClickedLinks,
   listBroadcastRecipients,
   listEmailAttachments,
   publishTemplate,
   renameApiKey,
+  renameSegment,
   rescheduleEmail,
   rotateWebhookSecret,
   setWebhookEvents,
   updateDomain,
+  updateTopic,
   type RecipientEvent,
 } from '@/api/resend';
 
@@ -109,6 +114,30 @@ export const useCreateSegment = () =>
     () => [['segments']],
   );
 export const useCreateTopic = () => useAction({ event: 'topic_created' }, createTopic, () => [['topics']]);
+export const useRenameSegment = () =>
+  useAction(
+    { event: 'segment_renamed' },
+    ({ id, name }: { id: string; name: string }) => renameSegment(id, name),
+    () => [['segments']],
+  );
+export const useDeleteSegment = () =>
+  useAction(
+    { event: 'segment_deleted' },
+    (id: string) => deleteSegment(id),
+    () => [['segments'], ['segment-counts']],
+  );
+export const useRenameTopic = () =>
+  useAction(
+    { event: 'topic_renamed' },
+    ({ id, name }: { id: string; name: string }) => updateTopic(id, { name }),
+    () => [['topics']],
+  );
+export const useDeleteTopic = () =>
+  useAction(
+    { event: 'topic_deleted' },
+    (id: string) => deleteTopic(id),
+    () => [['topics']],
+  );
 export const useAddSuppression = () =>
   useAction(
     { event: 'suppression_added' },
@@ -162,6 +191,18 @@ export function useRecipients(id: string | undefined, type: RecipientEvent) {
     staleTime: 60_000,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listBroadcastRecipients(id!, { type, limit: 50, after: pageParam })),
+    getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
+  });
+}
+
+export function useClickedLinks(id: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ['clicked-links', id],
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      withReq({ signal }, () => listBroadcastClickedLinks(id!, { limit: 50, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }

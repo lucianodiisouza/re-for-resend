@@ -28,6 +28,7 @@ export function Row({
   mono,
   last,
   onPress,
+  onLongPress,
   right,
   sensitive,
 }: {
@@ -38,6 +39,8 @@ export function Row({
   mono?: boolean;
   last?: boolean;
   onPress?: () => void;
+  // Secondary actions (rename, delete); VoiceOver reaches them through the actions rotor.
+  onLongPress?: () => void;
   right?: ReactNode;
   // Blurred in privacy mode: the label, the meta, or both (true).
   sensitive?: boolean | 'label' | 'meta';
@@ -47,8 +50,11 @@ export function Row({
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={meta ? `${label}, ${meta}` : label}
-      disabled={!onPress}
+      disabled={!onPress && !onLongPress}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={onLongPress ? [{ name: 'longpress' }] : undefined}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && onLongPress?.()}
       style={({ pressed }) => [
         styles.row,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
