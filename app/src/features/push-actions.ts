@@ -25,6 +25,8 @@ export type PushData = {
   count?: number;
   emailId?: string;
   emailIds?: string[];
+  // Bounce class per email id ("Permanent/General"), '' where unknown: see features/bounce-reasons.ts.
+  reasons?: string[];
   domainId?: string;
   inboxId?: string;
   threadId?: string;

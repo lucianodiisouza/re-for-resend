@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import type { TFunction } from 'i18next';
+import { useState } from 'react';
 
 import {
   connectWebhook,
@@ -168,16 +169,17 @@ export function useAlerts() {
   return useQuery({
     queryKey: ['alerts'],
     staleTime: 30_000,
-    queryFn: ({ signal }): Promise<AlertsState> => withReq({ signal }, async () => {
-      if (!(await hasDevice())) return { kind: 'off' };
-      const team = await teamId();
-      const ref = team ? await teamRef(team) : null;
-      const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
-      if ((await permission()) === 'denied') return { kind: 'denied', sub };
-      if (!sub) return { kind: 'off' };
-      if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
-      return { kind: 'on', sub };
-    }),
+    queryFn: ({ signal }): Promise<AlertsState> =>
+      withReq({ signal }, async () => {
+        if (!(await hasDevice())) return { kind: 'off' };
+        const team = await teamId();
+        const ref = team ? await teamRef(team) : null;
+        const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
+        if ((await permission()) === 'denied') return { kind: 'denied', sub };
+        if (!sub) return { kind: 'off' };
+        if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
+        return { kind: 'on', sub };
+      }),
   });
 }
 
@@ -279,4 +281,33 @@ export async function syncDevice() {
   const patch: Parameters<typeof updateDevice>[0] = { locale: i18n.language, pushDenied: status === 'denied' };
   if (status === 'granted' && pushAvailable()) patch.pushToken = await pushToken().catch(() => undefined);
   await updateDevice(patch).catch(() => {});
+}
+
+const MUTE_MS = 24 * 3_600_000;
+
+// "Silenciar esse domínio por 24 h" on Bounces: the relay skips bounce and complaint pushes for that
+// recipient domain until then. Only while alerts are on for the team; `until` is when it ends, if muted.
+export function useDomainMute(domain: string) {
+  const alerts = useAlerts();
+  const update = useUpdatePrefs();
+  const sub = alerts.data?.kind === 'on' ? alerts.data.sub : null;
+  // When the screen opened: enough to tell whether a mute is still on while it is shown.
+  const [openedAt] = useState(() => Date.now());
+  const live = (at: number) => (sub?.prefs.mutes ?? []).filter((m) => Date.parse(m.until) > at);
+  const current = live(openedAt).find((m) => m.domain === domain);
+  const save = (mutes: { domain: string; until: string }[]) =>
+    sub ? update.mutateAsync({ id: sub.id, prefs: { ...sub.prefs, mutes } }) : Promise.reject(new Error('alerts_off'));
+  return {
+    available: !!sub && !!domain,
+    until: current ? Date.parse(current.until) : null,
+    pending: update.isPending,
+    mute: () => {
+      const now = Date.now();
+      return save([
+        ...live(now).filter((m) => m.domain !== domain),
+        { domain, until: new Date(now + MUTE_MS).toISOString() },
+      ]);
+    },
+    unmute: () => save(live(Date.now()).filter((m) => m.domain !== domain)),
+  };
 }

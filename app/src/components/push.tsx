@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { syncDevice } from '@/features/alerts';
+import { rememberReasons } from '@/features/bounce-reasons';
 import { registerCategories, type PushData } from '@/features/push-actions';
 import { setupChannels } from '@/features/channels';
 import { useLang } from '@/i18n';
@@ -24,6 +25,7 @@ function open(r: Notifications.NotificationResponse) {
   if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return; // buttons: push-actions.ts
   const data = r.notification.request.content.data as PushData;
   if (data.kind === 'action_result') return;
+  rememberReasons(data);
   // Several bounces or complaints in one push land on Bounces agrupados instead of the last email.
   const group = Array.isArray(data.emailIds) && data.emailIds.length > 1 ? data.emailIds : null;
   track('push_opened', {
@@ -56,6 +58,17 @@ export function PushBridge() {
   useEffect(() => {
     void registerCategories();
   }, [lang, lockOpen, lockDestructive]);
+
+  // Bounce reasons arrive only in pushes: keep them from every push seen, opened or not.
+  useEffect(() => {
+    void Notifications.getPresentedNotificationsAsync()
+      .then((list) => list.forEach((n) => rememberReasons(n.request.content.data as PushData)))
+      .catch(() => {});
+    const sub = Notifications.addNotificationReceivedListener((n) =>
+      rememberReasons(n.request.content.data as PushData),
+    );
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     const last = Notifications.getLastNotificationResponse();

@@ -12,6 +12,8 @@ import { SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Card } from '@/components/ui';
+import { useDomainMute } from '@/features/alerts';
+import { reasonOf, type BounceReason } from '@/features/bounce-reasons';
 import { useBounceGroup, useSuppressMany, type BounceRow } from '@/features/bounces';
 import i18n from '@/i18n';
 import { guard } from '@/lib/biometric';
@@ -22,9 +24,10 @@ import { fonts, radius } from '@/theme/tokens';
 // Bounces agrupados (lt-PushLanding / dk-PushLanding): where a push or an Atividade item about several
 // bounces (or spam complaints) lands. `ids` is a comma-separated list of email ids.
 //
-// Left out of the mockup on purpose: the "Motivo" card (List/Retrieve Email carry no bounce type,
-// reason or SMTP code, so the pill says "Bounce" instead of "Hard bounce") and "Silenciar esse domínio
-// por 24 h" (the relay has no per-domain mute yet).
+// "Motivo" shows Resend's bounce class (Permanent/General...), which no API returns: it comes from the
+// pushes (features/bounce-reasons.ts), so emails seen only in the list have none and the card hides.
+// There is no SMTP code: the relay never keeps the diagnostic, which can quote the address.
+// "Silenciar esse domínio por 24 h" asks the relay to skip bounce/complaint pushes for that domain.
 
 const MARK = '\u0000';
 
@@ -58,6 +61,31 @@ export default function Bounces() {
     domain: MARK,
   }).split(MARK);
   const n = g.addresses.length;
+  const mute = useDomainMute(g.domain);
+
+  // Reasons the pushes brought, grouped by class: "Permanent · General" × 3.
+  const known = g.rows.map((e) => reasonOf(e.id)).filter((r): r is BounceReason => !!r);
+  const groups = [...new Map(known.map((r) => [`${r.type}/${r.subType ?? ''}`, r])).entries()].map(([k, r]) => ({
+    r,
+    count: known.filter((x) => `${x.type}/${x.subType ?? ''}` === k).length,
+  }));
+  const types = new Set(known.map((r) => r.type));
+  const whole = g.kind === 'bounced' && known.length === g.rows.length && types.size === 1;
+  const pill = whole && types.has('Permanent') ? 'hard' : whole && types.has('Transient') ? 'soft' : g.kind;
+
+  async function toggleMute() {
+    try {
+      if (mute.until) {
+        await mute.unmute();
+        toast(tr('bounces.unmuted', { domain: g.domain }));
+      } else {
+        await mute.mute();
+        toast(tr('bounces.muted', { domain: g.domain }));
+      }
+    } catch {
+      toast(tr('bounces.muteFailed'), { kind: 'warn' });
+    }
+  }
 
   async function run() {
     if (!n || suppress.isPending || !(await guard(tr('bounces.guard', { count: n })))) return;
@@ -94,7 +122,7 @@ export default function Bounces() {
           <View style={[styles.pill, { backgroundColor: t.warnBg }]}>
             <View style={[styles.pillDot, { backgroundColor: t.warn }]} />
             <Text variant="caption" color={t.warn} style={{ fontFamily: fonts.medium }}>
-              {tr(`bounces.pill.${g.kind}`)}
+              {tr(`bounces.pill.${pill}`)}
             </Text>
           </View>
           <Text variant="detailTitle" style={styles.title} accessibilityRole="header">
@@ -115,6 +143,25 @@ export default function Bounces() {
             </Text>
           )}
         </View>
+
+        {g.kind === 'bounced' && groups.length > 0 && (
+          <View style={styles.section}>
+            <Text variant="section">{tr('bounces.reason')}</Text>
+            <Card style={{ ...styles.card, ...styles.reason }}>
+              {groups.map(({ r, count }) => (
+                <View key={`${r.type}/${r.subType}`} style={{ gap: 4 }}>
+                  <Text style={{ fontFamily: fonts.mono }}>
+                    {[r.type, r.subType].filter(Boolean).join(' · ')}
+                    {groups.length > 1 ? ` × ${count}` : ''}
+                  </Text>
+                  <Text variant="secondary" muted style={{ lineHeight: 18 }}>
+                    {tr(`bounces.why.${['Permanent', 'Transient'].includes(r.type) ? r.type : 'other'}`, { count })}
+                  </Text>
+                </View>
+              ))}
+            </Card>
+          </View>
+        )}
 
         <View style={styles.section}>
           <Text variant="section">{tr('bounces.affected')}</Text>
@@ -193,6 +240,18 @@ export default function Bounces() {
             ]}>
             <Text variant="bodyMedium">{tr('bounces.viewInEmails')}</Text>
           </Pressable>
+          {mute.available && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: mute.pending }}
+              disabled={mute.pending}
+              onPress={() => void toggleMute()}
+              style={({ pressed }) => [styles.mute, pressed && { opacity: 0.6 }]}>
+              <Text variant="secondary" muted style={{ textAlign: 'center' }}>
+                {mute.until ? tr('bounces.mutedUntil', { time: formatTime(mute.until) }) : tr('bounces.mute')}
+              </Text>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -257,6 +316,8 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   unseen: { paddingHorizontal: 4 },
+  reason: { paddingVertical: 14, gap: 12 },
+  mute: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   hint: {
     flexDirection: 'row',
     gap: 10,

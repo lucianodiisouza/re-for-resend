@@ -21,6 +21,8 @@ export type AlertPrefs = {
   // Modo plantão: every alert right away and loud (Time Sensitive / "oncall" channel), through do not
   // disturb, until `until` or turned off.
   onCall?: { enabled: boolean; until: string | null };
+  // Recipient domains whose bounces and complaints don't push until `until` (Bounces, "mute for 24 h").
+  mutes?: { domain: string; until: string }[];
   dnd: {
     enabled: boolean;
     start: string;
@@ -135,4 +137,3 @@ export const connectWebhook = (id: string, body: { webhookId: string; signingSec
 export const updateSubscription = (id: string, body: { prefs?: AlertPrefs; label?: string | null }) =>
   call<Subscription>(`/v1/subscriptions/${id}`, { method: 'PATCH', body });
 export const removeSubscription = (id: string) => call<void>(`/v1/subscriptions/${id}`, { method: 'DELETE' });
-
