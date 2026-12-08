@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import { ChevronRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -191,6 +192,15 @@ function HookCard({ item }: { item: Webhook }) {
       </View>
 
       <View style={[styles.divider, { backgroundColor: t.divider }]} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/webhook/[id]', params: { id: item.id, endpoint: item.endpoint } })}
+        style={styles.deliveries}>
+        <Text variant="secondary">{tr('webhooks.deliveries')}</Text>
+        <ChevronRight size={16} color={t.muted} strokeWidth={2} />
+      </Pressable>
+
+      <View style={[styles.divider, { backgroundColor: t.divider }]} />
       {managed ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/alerts')} style={styles.action}>
           <Text variant="secondary" muted>
@@ -227,6 +237,7 @@ function HookCard({ item }: { item: Webhook }) {
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   action: { minHeight: 36, justifyContent: 'center' },
+  deliveries: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

@@ -96,6 +96,8 @@ function Root() {
             <Stack.Screen name="settings" />
             <Stack.Screen name="api-keys" />
             <Stack.Screen name="webhooks" />
+            <Stack.Screen name="webhook/[id]" />
+            <Stack.Screen name="webhook/event" />
             <Stack.Screen name="logs" />
             <Stack.Screen name="broadcasts" />
             <Stack.Screen name="broadcast/[id]" />
