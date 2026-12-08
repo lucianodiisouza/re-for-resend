@@ -56,7 +56,7 @@ const APPS = [
   ['Notchy', 'https://github.com/lucianodiisouza/notchy-desktop-macos'], ['CameraMan', 'https://github.com/lucianodiisouza/camera-man-macos'],
   ['DailyNotch', 'https://github.com/lucianodiisouza/daily-notch-tracker'], ['Recta', 'https://recta.app'], ['FDBK', 'https://fdbk.online'],
 ];
-const PRIMO = ['https://media.oprimo.dev', 'https://aprenda.oprimo.dev', 'https://ai.oprimo.dev', 'https://poker.oprimo.dev', 'https://apps.oprimo.dev', 'https://oprimo.dev'];
+const PRIMO = ['https://media.oprimo.dev', 'https://aprenda.oprimo.dev', 'https://poker.oprimo.dev', 'https://apps.oprimo.dev', 'https://oprimo.dev'];
 const SOCIAL = [
   ['YouTube', 'https://youtube.com/@oprimodev'], ['Instagram', 'https://instagram.com/oprimo.dev'], ['LinkedIn', 'https://linkedin.com/in/lucianodiisouza'],
   ['X', 'https://x.com/oprimodev'], ['TikTok', 'https://tiktok.com/@oprimodev'], ['Bluesky', 'https://bsky.app/profile/oprimo.dev'],

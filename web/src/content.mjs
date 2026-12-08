@@ -20,8 +20,8 @@ export const pt = (c) => ({
     features: 'Recursos', openSource: 'Código aberto', support: 'Suporte', feedback: 'Quadro de feedback',
     terms: 'Termos', privacy: 'Privacidade',
     apps: ['Um Dock por mesa', 'Wallpapers vivos', 'Câmera para creators no iPhone', 'Teleprompter no notch', 'Câmera para gravar a tela', 'Foco e tarefas no notch', 'Finanças pessoais', 'Feedback boards para times de produto'],
-    primo: ['Media kit e brand book', 'Roadmaps de programação em português', 'Uso de IA no Brasil', 'Planning poker open source', 'Catálogo completo, open source', 'O Primo Dev'],
-    primoNames: ['Media Kit', 'Primo Academy', 'Censo de IA', 'Pokerface', 'Todos os apps', 'Portfólio'],
+    primo: ['Media kit e brand book', 'Roadmaps de programação em português', 'Planning poker open source', 'Catálogo completo, open source', 'O Primo Dev'],
+    primoNames: ['Media Kit', 'Primo Academy', 'Pokerface', 'Todos os apps', 'Portfólio'],
     rights: '© 2026 OPrimoDev. Todos os direitos reservados.',
   },
 
@@ -187,8 +187,8 @@ export const en = (c) => ({
     features: 'Features', openSource: 'Open source', support: 'Support', feedback: 'Feedback board',
     terms: 'Terms', privacy: 'Privacy',
     apps: ['A Dock per workspace', 'Living wallpapers', 'A camera for creators on iPhone', 'Teleprompter in the notch', 'Camera overlay for creators', 'Focus and tasks in the notch', 'Personal finance', 'Feedback boards for product teams'],
-    primo: ['Media kit and brand book', 'Coding roadmaps in Portuguese', 'How Brazil uses AI', 'Open-source planning poker', 'Full catalog, open source', 'O Primo Dev'],
-    primoNames: ['Media Kit', 'Primo Academy', 'AI Census', 'Pokerface', 'All apps', 'Portfolio'],
+    primo: ['Media kit and brand book', 'Coding roadmaps in Portuguese', 'Open-source planning poker', 'Full catalog, open source', 'O Primo Dev'],
+    primoNames: ['Media Kit', 'Primo Academy', 'Pokerface', 'All apps', 'Portfolio'],
     rights: '© 2026 OPrimoDev. All rights reserved.',
   },
 
