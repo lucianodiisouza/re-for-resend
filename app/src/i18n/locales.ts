@@ -336,6 +336,16 @@ export const ptBR = {
       no_project: 'Este build não tem projeto EAS configurado, então não consegue gerar o token de push.',
       no_team: 'Não deu pra identificar o time da sessão. Entre de novo.',
     },
+    relayError: {
+      rate_limited: 'O relay recebeu pedidos demais deste aparelho. Espere um minuto e tente de novo.',
+      rate_limited_in_one: 'O relay recebeu pedidos demais deste aparelho. Tente de novo em {{count}} segundo.',
+      rate_limited_in_other: 'O relay recebeu pedidos demais deste aparelho. Tente de novo em {{count}} segundos.',
+      too_many_subscriptions:
+        'Este aparelho já recebe alertas de {{limit}} times, o máximo do relay. Desligue os alertas de outro time neste aparelho pra ligar este.',
+      too_many_devices_for_team:
+        'Este time já tem alertas ligados em {{limit}} aparelhos, o máximo do relay. Desligue os alertas num aparelho que você não usa mais. Aparelhos sem abrir o re: por muito tempo deixam de contar.',
+      no_push_token: 'Este aparelho ainda não tem token de push. Desligue e ligue os alertas de novo.',
+    },
     deniedTitle: 'Notificações desligadas no aparelho.',
     deniedBody:
       'O relay continua recebendo os eventos, mas não consegue avisar você. Suas escolhas abaixo voltam a valer assim que liberar.',
@@ -1579,6 +1589,16 @@ export const en: Shape<typeof ptBR> = {
       denied: 'Notifications are blocked on this device.',
       no_project: 'This build has no EAS project configured, so it cannot get a push token.',
       no_team: 'Could not tell the session’s team. Sign in again.',
+    },
+    relayError: {
+      rate_limited: 'The relay got too many requests from this device. Wait a minute and try again.',
+      rate_limited_in_one: 'The relay got too many requests from this device. Try again in {{count}} second.',
+      rate_limited_in_other: 'The relay got too many requests from this device. Try again in {{count}} seconds.',
+      too_many_subscriptions:
+        'This device already gets alerts for {{limit}} teams, the relay’s maximum. Turn off alerts for another team on this device to turn on this one.',
+      too_many_devices_for_team:
+        'This team already has alerts on {{limit}} devices, the relay’s maximum. Turn off alerts on a device you no longer use. Devices that haven’t opened re: in a long time stop counting.',
+      no_push_token: 'This device has no push token yet. Turn alerts off and on again.',
     },
     deniedTitle: 'Notifications are off on this device.',
     deniedBody:

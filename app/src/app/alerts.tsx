@@ -24,7 +24,9 @@ import { Bone, Pulse, SkeletonList } from '@/components/skeleton';
 import {
   ALERT_EVENTS,
   AlertsError,
+  alertsErrorMessage,
   pushAvailable,
+  relayErrorMessage,
   useAlerts,
   useDisableAlerts,
   useEnableAlerts,
@@ -62,7 +64,7 @@ export default function Alerts() {
       {
         onError: (e) => {
           if (e instanceof AlertsError && e.code === 'denied') return; // the denied state explains it
-          Alert.alert(tr('alerts.enableError'), e instanceof AlertsError ? tr(`alerts.error.${e.code}`) : e.message);
+          Alert.alert(tr('alerts.enableError'), alertsErrorMessage(tr, e));
         },
       },
     );
@@ -204,7 +206,10 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
   const [vips, setVips] = useState(p.dnd.vips.join(', '));
 
   const save = (next: AlertPrefs) =>
-    update.mutate({ id: sub.id, prefs: next }, { onError: () => Alert.alert(tr('alerts.saveError')) });
+    update.mutate(
+      { id: sub.id, prefs: next },
+      { onError: (e) => Alert.alert(tr('alerts.saveError'), relayErrorMessage(tr, e) ?? undefined) },
+    );
   const setDnd = (patch: Partial<AlertPrefs['dnd']>) => save({ ...p, dnd: { ...p.dnd, ...patch } });
   const onCall = p.onCall ?? { enabled: false, until: null };
   const setOnCall = (patch: Partial<NonNullable<AlertPrefs['onCall']>>) =>
@@ -452,7 +457,7 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
             onPress={() =>
               test.mutate(undefined, {
                 onSuccess: () => toast(tr('alerts.testSent')),
-                onError: (e) => Alert.alert(tr('alerts.testError'), e.message),
+                onError: (e) => Alert.alert(tr('alerts.testError'), alertsErrorMessage(tr, e)),
               })
             }
           />

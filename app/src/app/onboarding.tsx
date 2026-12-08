@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ChevronRight, Globe, Inbox, Send, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AlertPrefs } from '@/api/relay';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui';
 import {
   ALERT_EVENTS,
   defaultPrefs,
+  relayErrorMessage,
   saveDraftPrefs,
   useAlerts,
   useEnableAlerts,
@@ -185,7 +186,21 @@ function Push({ onNext }: { onNext: () => void }) {
           <View style={{ flexDirection: 'row' }}>
             <Button
               label={enable.isPending ? tr('alerts.testing') : tr('alerts.enable')}
-              onPress={() => !enable.isPending && enable.mutate({ label: team.name }, { onSettled: onNext })}
+              onPress={() =>
+                !enable.isPending &&
+                enable.mutate(
+                  { label: team.name },
+                  {
+                    // Onboarding moves on either way (alerts can be turned on later in Ajustes), but a relay
+                    // limit is worth saying, or the user would think alerts are on.
+                    onError: (e) => {
+                      const msg = relayErrorMessage(tr, e);
+                      if (msg) Alert.alert(tr('alerts.enableError'), msg);
+                    },
+                    onSettled: onNext,
+                  },
+                )
+              }
             />
           </View>
           <Pressable accessibilityRole="button" onPress={onNext} style={styles.link}>

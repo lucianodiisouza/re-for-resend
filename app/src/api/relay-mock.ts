@@ -25,10 +25,14 @@ class MockError extends Error {
   constructor(
     public status: number,
     message: string,
+    public detail: { retryAfter?: number; limit?: number } = {},
   ) {
     super(message);
   }
 }
+
+// Same default as the relay's MAX_SUBSCRIPTIONS_PER_DEVICE.
+const MAX_SUBS = 10;
 
 export async function mockRelay<T>(path: string, method: string, body: unknown, cred: string | null): Promise<T> {
   await new Promise((r) => setTimeout(r, 250));
@@ -73,6 +77,7 @@ export async function mockRelay<T>(path: string, method: string, body: unknown, 
   if (path === '/v1/subscriptions' && method === 'GET') return subs.map(view) as T;
   if (path === '/v1/subscriptions' && method === 'POST') {
     let sub = subs.find((x) => x.teamRef === b.teamRef);
+    if (!sub && subs.length >= MAX_SUBS) throw new MockError(409, 'too_many_subscriptions', { limit: MAX_SUBS });
     if (!sub)
       subs.push((sub = { id: id(), teamRef: b.teamRef, label: b.label ?? null, webhookId: null, prefs: b.prefs }));
     return save(view(sub));

@@ -41,14 +41,20 @@ export type Subscription = {
   connected: boolean;
   prefs: AlertPrefs;
   lastEventAt: string | null;
-  today: { received: number; delivered: number };
+  // dropped: events past the relay's per-hook limit, acknowledged but not pushed (older relays omit it).
+  today: { received: number; delivered: number; dropped?: number };
   events: string[];
 };
+
+// The message is the relay's error code (rate_limited, too_many_subscriptions, …). Limit errors also
+// carry `retryAfter` (seconds, on 429) or `limit` (the quota, on 409).
+export type RelayErrorDetail = { retryAfter?: number; limit?: number };
 
 export class RelayError extends Error {
   constructor(
     public status: number,
     message: string,
+    public detail: RelayErrorDetail = {},
   ) {
     super(message);
   }
@@ -69,7 +75,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; au
   const cred = init.auth === false ? null : await credential();
   if (RELAY_URL === 'mock')
     return mockRelay<T>(path, init.method ?? 'GET', init.body, cred).catch((e) => {
-      throw new RelayError(e.status ?? 500, e.message);
+      throw new RelayError(e.status ?? 500, e.message, e.detail);
     });
   const res = await fetch(RELAY_URL + path, {
     method: init.method ?? 'GET',
@@ -81,7 +87,14 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; au
   });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new RelayError(res.status, json?.error ?? `HTTP ${res.status}`);
+  if (!res.ok) {
+    const retryAfter = Number(json?.retryAfter ?? res.headers.get('retry-after'));
+    const limit = Number(json?.limit);
+    throw new RelayError(res.status, json?.error ?? `HTTP ${res.status}`, {
+      ...(retryAfter > 0 ? { retryAfter } : {}),
+      ...(limit > 0 ? { limit } : {}),
+    });
+  }
   return json as T;
 }
 

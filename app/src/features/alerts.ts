@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import type { TFunction } from 'i18next';
 
 import {
   connectWebhook,
@@ -8,6 +9,7 @@ import {
   forgetDevice,
   hasDevice,
   listSubscriptions,
+  RelayError,
   removeSubscription,
   reserveSubscription,
   sendTest,
@@ -87,6 +89,27 @@ export class AlertsError extends Error {
   constructor(public code: 'denied' | 'no_project' | 'no_team') {
     super(code);
   }
+}
+
+// What the relay's limits mean for the user (relay/README.md, "Limits"). null for anything else, so
+// callers keep their own message.
+const RELAY_LIMITS = ['rate_limited', 'too_many_subscriptions', 'too_many_devices_for_team', 'no_push_token'] as const;
+
+export function relayErrorMessage(tr: TFunction, e: unknown): string | null {
+  if (!(e instanceof RelayError)) return null;
+  const code = RELAY_LIMITS.find((c) => c === e.message);
+  if (!code) return null;
+  if (code === 'rate_limited') {
+    const s = e.detail.retryAfter;
+    return s ? tr('alerts.relayError.rate_limited_in', { count: s }) : tr('alerts.relayError.rate_limited');
+  }
+  return tr(`alerts.relayError.${code}`, { limit: e.detail.limit ?? '—' });
+}
+
+// Message for a failed relay or alerts action: the limits above, the AlertsError codes, else the raw text.
+export function alertsErrorMessage(tr: TFunction, e: Error): string {
+  if (e instanceof AlertsError) return tr(`alerts.error.${e.code}`);
+  return relayErrorMessage(tr, e) ?? e.message;
 }
 
 async function permission() {
