@@ -1,7 +1,17 @@
 // Push text per locale. One push per flush: a single item reads as itself, several of one kind are
 // counted, and a mix (typically the do-not-disturb digest) becomes a summary.
 
-export type Kind = 'bounce' | 'complaint' | 'failed' | 'received' | 'domain' | 'threshold';
+export type Kind =
+  | 'bounce'
+  | 'complaint'
+  | 'failed'
+  | 'received'
+  | 'domain'
+  | 'threshold'
+  | 'delayed'
+  | 'suppressed'
+  | 'domainDeleted'
+  | 'assigned';
 
 export type Item = { kind: Kind; data: Record<string, unknown> };
 
@@ -24,6 +34,10 @@ const T = {
     failed: ['Falha no envio', (d: any) => `"${s(d.subject)}" para ${s(d.to)} não saiu`],
     received: ['Email recebido', (d: any) => `${who(d.from)} escreveu para ${s(d.to)}: "${s(d.subject)}"`],
     domain: ['Domínio alterado', (d: any) => `${s(d.name)} agora está ${statusPt(s(d.status))}`],
+    delayed: ['Entrega atrasada', (d: any) => `"${s(d.subject)}" para ${s(d.to)} ainda não foi entregue`],
+    suppressed: ['Envio suprimido', (d: any) => `${s(d.to)} está na lista de supressão; "${s(d.subject)}" não saiu`],
+    domainDeleted: ['Domínio removido', (d: any) => `${s(d.name)} foi removido da conta`],
+    assigned: ['Conversa atribuída', (d: any) => `"${s(d.subject)}" agora é de ${s(d.assignee)}`],
     threshold: [
       'Bounce acima do limite',
       (d: any) => `${d.rate}% de bounce na última hora (${d.bounced} de ${d.sent} envios)`,
@@ -35,6 +49,10 @@ const T = {
       received: (n: number) => `${n} emails recebidos`,
       domain: (n: number) => `${n} mudanças de domínio`,
       threshold: (n: number) => `${n} alertas de bounce`,
+      delayed: (n: number) => `${n} entregas atrasadas`,
+      suppressed: (n: number) => `${n} envios suprimidos`,
+      domainDeleted: (n: number) => `${n} domínios removidos`,
+      assigned: (n: number) => `${n} conversas atribuídas`,
     },
     latest: (b: string) => `Último: ${b}`,
     digest: 'Resumo do não perturbe',
@@ -47,6 +65,10 @@ const T = {
     failed: ['Send failed', (d: any) => `"${s(d.subject)}" to ${s(d.to)} did not go out`],
     received: ['Email received', (d: any) => `${who(d.from)} wrote to ${s(d.to)}: "${s(d.subject)}"`],
     domain: ['Domain changed', (d: any) => `${s(d.name)} is now ${s(d.status).replace(/_/g, ' ')}`],
+    delayed: ['Delivery delayed', (d: any) => `"${s(d.subject)}" to ${s(d.to)} is not delivered yet`],
+    suppressed: ['Send suppressed', (d: any) => `${s(d.to)} is on the suppression list; "${s(d.subject)}" did not go out`],
+    domainDeleted: ['Domain removed', (d: any) => `${s(d.name)} was removed from the account`],
+    assigned: ['Thread assigned', (d: any) => `"${s(d.subject)}" is now ${s(d.assignee)}'s`],
     threshold: [
       'Bounce rate over limit',
       (d: any) => `${d.rate}% bounced in the last hour (${d.bounced} of ${d.sent} sends)`,
@@ -58,6 +80,10 @@ const T = {
       received: (n: number) => `${n} emails received`,
       domain: (n: number) => `${n} domain changes`,
       threshold: (n: number) => `${n} bounce alerts`,
+      delayed: (n: number) => `${n} delayed deliveries`,
+      suppressed: (n: number) => `${n} suppressed sends`,
+      domainDeleted: (n: number) => `${n} domains removed`,
+      assigned: (n: number) => `${n} threads assigned`,
     },
     latest: (b: string) => `Latest: ${b}`,
     digest: 'Do not disturb summary',
@@ -79,7 +105,18 @@ function statusPt(st: string) {
   return map[st] ?? st;
 }
 
-const ORDER: Kind[] = ['threshold', 'bounce', 'complaint', 'failed', 'received', 'domain'];
+const ORDER: Kind[] = [
+  'threshold',
+  'bounce',
+  'complaint',
+  'failed',
+  'suppressed',
+  'delayed',
+  'received',
+  'assigned',
+  'domain',
+  'domainDeleted',
+];
 
 // `held`: the items waited out a do-not-disturb window, so a mix is titled as that window's summary.
 export function compose(

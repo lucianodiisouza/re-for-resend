@@ -36,3 +36,21 @@ test('slimPayload keeps a bounce class but never its message or diagnostic', () 
   const odd = slimPayload('email.bounced', { data: { bounce: { type: 'a@x.com', subType: 'General' } } });
   assert.deepEqual(odd.data, {});
 });
+
+test('slimPayload drops a suppression message and keeps only the subject of an assigned thread', () => {
+  const sup = slimPayload('email.suppressed', {
+    data: { to: ['a@x.com'], subject: 'Hi', email_id: 'e1', suppressed: { message: 'a@x.com is suppressed', type: 'OnAccountSuppressionList' } },
+  });
+  assert.deepEqual(sup.data, { to: ['a@x.com'], subject: 'Hi', email_id: 'e1' });
+  const as = slimPayload('inbox.thread.assigned', {
+    data: {
+      assignee_email: 'bo@x.com',
+      assigned_by_email: 'ana@x.com',
+      previous_assignee_email: null,
+      inbox_id: 'i1',
+      thread_id: 't1',
+      thread: { id: 't1', subject: 'Help', folder: 'inbox', labels: ['bug'], read: false },
+    },
+  });
+  assert.deepEqual(as.data, { inbox_id: 'i1', thread_id: 't1', assignee_email: 'bo@x.com', subject: 'Help' });
+});

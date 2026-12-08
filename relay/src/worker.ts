@@ -121,6 +121,19 @@ export async function handleEvent(eventId: string) {
     case 'domain.updated':
       if (wants(prefs, ev.type)) pick('domain', { name: d.name, status: d.status, domainId: d.id });
       break;
+    case 'email.delivery_delayed':
+      if (wants(prefs, ev.type)) pick('delayed', { to: d.to, subject: d.subject, emailId: d.email_id });
+      break;
+    case 'email.suppressed':
+      if (wants(prefs, ev.type)) pick('suppressed', { to: d.to, subject: d.subject, emailId: d.email_id });
+      break;
+    case 'domain.deleted':
+      if (wants(prefs, ev.type)) pick('domainDeleted', { name: d.name, domainId: d.id });
+      break;
+    case 'inbox.thread.assigned':
+      if (wants(prefs, ev.type))
+        pick('assigned', { assignee: d.assignee_email, subject: d.subject, inboxId: d.inbox_id, threadId: d.thread_id });
+      break;
   }
 
   await sql.begin(async (tx) => {

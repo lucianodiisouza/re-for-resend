@@ -8,6 +8,11 @@ export const ALERT_EVENTS = [
   'email.failed',
   'inbox.email.received',
   'domain.updated',
+  // Optional, off by default.
+  'email.delivery_delayed',
+  'email.suppressed',
+  'domain.deleted',
+  'inbox.thread.assigned',
 ] as const;
 
 // What the app subscribes the Resend webhook to: the alert events plus email.sent, only counted,
@@ -59,6 +64,10 @@ export const DEFAULT_EVENTS: Record<(typeof ALERT_EVENTS)[number], boolean> = {
   'email.failed': false,
   'inbox.email.received': true,
   'domain.updated': true,
+  'email.delivery_delayed': false,
+  'email.suppressed': false,
+  'domain.deleted': false,
+  'inbox.thread.assigned': false,
 };
 
 export function readPrefs(raw: unknown): Prefs {
