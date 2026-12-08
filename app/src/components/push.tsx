@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { syncDevice } from '@/features/alerts';
 import { rememberReasons } from '@/features/bounce-reasons';
-import { registerCategories, type PushData } from '@/features/push-actions';
+import { opensAppInstead, registerCategories, type PushData } from '@/features/push-actions';
 import { setupChannels } from '@/features/channels';
 import { useLang } from '@/i18n';
 import { track } from '@/lib/analytics';
@@ -22,7 +22,8 @@ Notifications.setNotificationHandler({
 
 // Opens what the push was about: the thread, the email, the domain, the inbox, or the activity feed.
 function open(r: Notifications.NotificationResponse) {
-  if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return; // buttons: push-actions.ts
+  // Buttons run in push-actions.ts, except on Android with a lock on: then they open what the push is about.
+  if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER && !opensAppInstead(r.actionIdentifier)) return;
   const data = r.notification.request.content.data as PushData;
   if (data.kind === 'action_result') return;
   rememberReasons(data);

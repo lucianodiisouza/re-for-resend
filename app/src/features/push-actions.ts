@@ -38,21 +38,29 @@ const TASK = 'push-actions';
 const DONE = 'push.handled';
 export const ACTION = { suppress: 'suppress', reply: 'reply' } as const;
 
-// Destructive or outgoing actions from the lock screen follow the Face ID switches in Ajustes: the
-// system asks to unlock (Face ID / passcode) before the action runs, as the app does in-app.
+// Destructive or outgoing actions from the lock screen follow the Face ID switches in Ajustes: on iOS the
+// system asks to unlock (Face ID / passcode) before the action runs, as the app does in-app. Android has
+// no such option, so with a lock on the button opens the app instead (behind the lock) on what the push
+// is about, and the action is done there.
+const lockOn = () => kv.get('lock.destructive') === '1' || kv.get('lock.open') === '1';
+export const opensAppInstead = (action: string) =>
+  Platform.OS === 'android' && lockOn() && (action === ACTION.suppress || action === ACTION.reply);
+
 export async function registerCategories() {
-  const destructive = kv.get('lock.destructive') === '1';
-  const locked = kv.get('lock.open') === '1';
+  const auth = lockOn();
+  const viaApp = Platform.OS === 'android' && auth;
   const suppress: Notifications.NotificationAction = {
     identifier: ACTION.suppress,
     buttonTitle: i18n.t('push.suppress'),
-    options: { isDestructive: true, isAuthenticationRequired: destructive, opensAppToForeground: false },
+    options: { isDestructive: true, isAuthenticationRequired: auth, opensAppToForeground: viaApp },
   };
   const reply: Notifications.NotificationAction = {
     identifier: ACTION.reply,
     buttonTitle: i18n.t('push.reply'),
-    textInput: { placeholder: i18n.t('push.replyPlaceholder'), submitButtonTitle: i18n.t('push.send') },
-    options: { isAuthenticationRequired: locked || destructive, opensAppToForeground: false },
+    ...(viaApp
+      ? {}
+      : { textInput: { placeholder: i18n.t('push.replyPlaceholder'), submitButtonTitle: i18n.t('push.send') } }),
+    options: { isAuthenticationRequired: auth, opensAppToForeground: viaApp },
   };
   await Promise.all([
     Notifications.setNotificationCategoryAsync('suppress', [suppress]),
@@ -104,6 +112,8 @@ export async function handleAction(r: Notifications.NotificationResponse) {
   const action = r.actionIdentifier;
   if (action === Notifications.DEFAULT_ACTION_IDENTIFIER || action === 'expo.modules.notifications.actions.DISMISS')
     return;
+  // Android with a lock on: the app opened instead, and push.tsx takes the user there (see above).
+  if (opensAppInstead(action)) return;
   const id = r.notification.request.identifier;
   if (!firstTime(`${id}:${action}`)) return;
   const d = (r.notification.request.content.data ?? {}) as PushData;
