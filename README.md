@@ -16,7 +16,8 @@ Site and docs: https://tryre.dev
 | [`web/`](web) | Landing, docs, privacy, terms, support and the OAuth client metadata document | Static site, no dependencies | Vercel (`tryre.dev`) |
 
 Each folder is its own npm project with its own lockfile. There are no workspaces: run `npm install`
-inside the folder you're working on.
+inside the folder you're working on. The `package.json` at the root only holds the commit message check
+(commitlint).
 
 ## How it fits together
 

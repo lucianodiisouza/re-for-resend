@@ -76,6 +76,38 @@ If you change a page title, run `npm run og` (needs Chrome) and commit the regen
   sends it anywhere other than `api.resend.com`.
 - **No email content on the relay** beyond what a push needs while it's being processed.
 
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org):
+
+```
+<type>(<scope>): <what changed, lowercase unless it starts with a name, no period>
+```
+
+- **Types:** `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `style`,
+  `revert`. Add `!` after the scope for a breaking change (`refactor(relay)!: …`), for example a relay
+  API change that older app builds can't handle.
+- **Scopes:** `app`, `relay`, `web`, plus `ci` and `deps`. Leave the scope out when a change spans the
+  whole repository.
+- Header up to 100 characters. The body is free: explain why, not what the diff already shows.
+- Portuguese or English are both fine; keep one language per message.
+
+Examples:
+
+```
+feat(app): filtro de bounces por domínio
+fix(relay): respeita retry-after da Expo Push
+docs(web): página de self-host com o docker-compose
+```
+
+CI checks every commit in a pull request and the PR title (used as the commit message when squashing)
+with commitlint (`commitlint.config.mjs`). To check locally before pushing:
+
+```bash
+npm install        # at the repository root, once
+npx commitlint --from origin/main
+```
+
 ## Pull requests
 
 - One topic per PR, with a description of what changed and how you tested it. Screenshots for UI

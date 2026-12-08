@@ -1,0 +1,12 @@
+{
+  "name": "re-for-resend",
+  "private": true,
+  "description": "Repository tooling only (commit message checks). The app, relay and site are separate npm projects in app/, relay/ and web/.",
+  "scripts": {
+    "commitlint": "commitlint"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19",
+    "@commitlint/config-conventional": "^19"
+  }
+}
