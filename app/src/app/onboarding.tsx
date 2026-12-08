@@ -10,7 +10,7 @@ import { Group } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
 import {
-  ALERT_EVENTS,
+  CORE_ALERT_EVENTS,
   defaultPrefs,
   relayErrorMessage,
   saveDraftPrefs,
@@ -241,12 +241,15 @@ function Events({ onNext }: { onNext: () => void }) {
         <Text muted>{tr('onboarding.eventsBody')}</Text>
       </View>
       <Group>
-        {ALERT_EVENTS.map((e, n) => (
+        {CORE_ALERT_EVENTS.map((e, n) => (
           <View
             key={e}
             style={[
               styles.row,
-              n < ALERT_EVENTS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
+              n < CORE_ALERT_EVENTS.length - 1 && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderColor: t.divider,
+              },
             ]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text>{tr(`alerts.event.${e}`)}</Text>

@@ -65,6 +65,10 @@ export async function mockRelay<T>(path: string, method: string, body: unknown, 
       'email.failed',
       'inbox.email.received',
       'domain.updated',
+      'email.delivery_delayed',
+      'email.suppressed',
+      'domain.deleted',
+      'inbox.thread.assigned',
     ],
   });
 

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
-import { File, FileMode } from 'expo-file-system';
+import { File, FileMode, Paths } from 'expo-file-system';
 import { Alert } from 'react-native';
 
 import { withReq } from '@/api/client';
@@ -123,7 +123,12 @@ export const useCreateContactImport = () =>
 // Resend accepts CSV files up to 200 MB.
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 
-export type PickedCsv = { uri: string; name: string; size: number; columns: string[] };
+export type Delimiter = ',' | ';' | '\t';
+export type PickedCsv = { uri: string; name: string; size: number; columns: string[]; delimiter: Delimiter };
+
+// Resend reads only comma-separated files. Others (spreadsheets saved in pt-BR use ";") are rewritten
+// with commas on the device before upload, which holds the whole file in memory: up to this size.
+export const MAX_CONVERT_BYTES = 50 * 1024 * 1024;
 
 const CSV_TYPES = [
   'text/csv',
@@ -141,16 +146,18 @@ export async function pickCsv(): Promise<PickedCsv | null> {
   const a = r.assets[0];
   const file = new File(a.uri);
   const size = a.size ?? file.size ?? 0;
-  return { uri: a.uri, name: a.name, size, columns: readHeader(file) };
+  return { uri: a.uri, name: a.name, size, ...readHeader(file) };
 }
 
-function readHeader(file: File): string[] {
+function readHeader(file: File): { columns: string[]; delimiter: Delimiter } {
   const h = file.open(FileMode.ReadOnly);
   try {
     const bytes = h.readBytesSync(64 * 1024);
     let end = bytes.indexOf(0x0a);
     if (end < 0) end = bytes.length;
-    return parseCsvLine(utf8(bytes.subarray(0, end)));
+    const line = utf8(bytes.subarray(0, end));
+    const delimiter = detectDelimiter(line);
+    return { columns: parseCsvLine(line, delimiter), delimiter };
   } finally {
     h.close();
   }
@@ -167,9 +174,20 @@ function utf8(bytes: Uint8Array) {
   }
 }
 
-// One CSV line into fields: commas outside quotes split, "" inside quotes is a quote. A BOM and the
-// line's trailing \r are dropped; empty names are left out.
-export function parseCsvLine(line: string): string[] {
+// The separator of a header row: whichever of comma, semicolon and tab appears most outside quotes.
+export function detectDelimiter(line: string): Delimiter {
+  const n: Record<Delimiter, number> = { ',': 0, ';': 0, '\t': 0 };
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch in n) n[ch as Delimiter]++;
+  }
+  return (Object.keys(n) as Delimiter[]).reduce((a, b) => (n[b] > n[a] ? b : a), ',');
+}
+
+// One CSV line into fields: the delimiter outside quotes splits, "" inside quotes is a quote. A BOM and
+// the line's trailing \r are dropped; empty names are left out.
+export function parseCsvLine(line: string, delimiter: Delimiter = ','): string[] {
   const out: string[] = [];
   let cur = '';
   let quoted = false;
@@ -183,7 +201,7 @@ export function parseCsvLine(line: string): string[] {
       } else if (ch === '"') quoted = false;
       else cur += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
+    else if (ch === delimiter) {
       out.push(cur.trim());
       cur = '';
     } else cur += ch;
@@ -215,4 +233,49 @@ export function confirmDeleteProperty(
       },
     },
   ]);
+}
+
+// A whole CSV with another separator, rewritten with commas: fields are read with quotes and line breaks
+// inside quotes kept, then written back quoted where they hold a comma, a quote or a line break.
+export function toCommaCsv(text: string, delimiter: Delimiter): string {
+  const out: string[] = [];
+  let row: string[] = [];
+  let cur = '';
+  let quoted = false;
+  const put = (v: string) => row.push(/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delimiter) {
+      put(cur);
+      cur = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      put(cur);
+      out.push(row.join(','));
+      row = [];
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur || row.length) {
+    put(cur);
+    out.push(row.join(','));
+  }
+  return out.join('\n') + '\n';
+}
+
+// The file to upload: as picked when it already uses commas, otherwise a converted copy in the cache.
+export async function uploadableCsv(csv: PickedCsv): Promise<{ uri: string; name: string }> {
+  if (csv.delimiter === ',') return { uri: csv.uri, name: csv.name };
+  const text = await new File(csv.uri).text();
+  const out = new File(Paths.cache, `import-${Date.now()}.csv`);
+  out.create({ overwrite: true });
+  await out.write(toCommaCsv(text, csv.delimiter));
+  return { uri: out.uri, name: csv.name.replace(/\.(csv|txt|tsv)$/i, '') + '.csv' };
 }

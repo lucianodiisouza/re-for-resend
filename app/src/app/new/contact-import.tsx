@@ -9,11 +9,13 @@ import { Chips } from '@/components/controls';
 import { Choice, Sheet } from '@/components/form';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
-import { useContactProperties, useSegments } from '@/features/audience';
+import { useContactProperties, useSegments, useTopics } from '@/features/audience';
 import {
+  MAX_CONVERT_BYTES,
   MAX_IMPORT_BYTES,
   guessColumn,
   pickCsv,
+  uploadableCsv,
   useCreateContactImport,
   type PickedCsv,
 } from '@/features/contact-data';
@@ -22,6 +24,7 @@ import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 const NONE = 'none';
+type Sub = typeof NONE | 'opt_in' | 'opt_out';
 type Field = 'email' | 'first_name' | 'last_name' | 'unsubscribed';
 
 const GUESS: Record<Field, string[]> = {
@@ -37,12 +40,15 @@ export default function NewContactImport() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const segments = useSegments();
+  const topics = useTopics();
   const props = useContactProperties();
   const create = useCreateContactImport();
   const [csv, setCsv] = useState<PickedCsv | null>(null);
   const [map, setMap] = useState<Record<string, string>>({});
   const [conflict, setConflict] = useState<'upsert' | 'skip'>('upsert');
   const [segment, setSegment] = useState(NONE);
+  const [subs, setSubs] = useState<Record<string, Sub>>({});
+  const [converting, setConverting] = useState(false);
 
   const pick = async () => {
     try {
@@ -62,11 +68,14 @@ export default function NewContactImport() {
   };
 
   const tooBig = !!csv && csv.size > MAX_IMPORT_BYTES;
+  const converts = !!csv && csv.delimiter !== ',';
+  const sep = csv?.delimiter === '\t' ? tr('contactData.sep.tab') : tr('contactData.sep.semicolon');
+  const tooBigToConvert = converts && !tooBig && csv.size > MAX_CONVERT_BYTES;
   const noHeader = !!csv && csv.columns.length === 0;
   const col = (k: string) => (map[k]?.startsWith('c') ? csv?.columns[Number(map[k].slice(1))] : undefined);
-  const canAct = !!csv && !tooBig && !noHeader && !!col('email');
+  const canAct = !!csv && !tooBig && !tooBigToConvert && !noHeader && !!col('email');
 
-  const submit = () => {
+  const submit = async () => {
     if (!csv || !col('email')) return;
     const properties: NonNullable<ColumnMap['properties']> = {};
     for (const p of props.data ?? []) {
@@ -80,12 +89,23 @@ export default function NewContactImport() {
       ...(col('unsubscribed') && { unsubscribed: col('unsubscribed') }),
       ...(Object.keys(properties).length > 0 && { properties }),
     };
+    let file;
+    try {
+      setConverting(converts);
+      file = await uploadableCsv(csv);
+    } catch (e) {
+      return Alert.alert(tr('contactData.readError'), e instanceof Error ? e.message : undefined);
+    } finally {
+      setConverting(false);
+    }
+    const chosen = Object.entries(subs).filter((x): x is [string, 'opt_in' | 'opt_out'] => x[1] !== NONE);
     create.mutate(
       {
-        file: { uri: csv.uri, name: csv.name },
+        file,
         columnMap,
         onConflict: conflict,
         segments: segment === NONE ? undefined : [{ id: segment }],
+        topics: chosen.length ? chosen.map(([id, subscription]) => ({ id, subscription })) : undefined,
       },
       {
         onSuccess: (r) => router.replace({ pathname: '/contact-import/[id]', params: { id: r.id } }),
@@ -115,8 +135,8 @@ export default function NewContactImport() {
       title={tr('contactData.newImport')}
       action={tr('contactData.startImport')}
       canAct={canAct}
-      busy={create.isPending}
-      onAction={submit}>
+      busy={create.isPending || converting}
+      onAction={() => void submit()}>
       {!csv ? (
         <View style={{ gap: 12 }}>
           <Text variant="secondary" muted style={{ lineHeight: 19 }}>
@@ -150,12 +170,22 @@ export default function NewContactImport() {
               {tr('contactData.tooBig', { size: formatBytes(csv.size) })}
             </Text>
           )}
+          {tooBigToConvert && (
+            <Text variant="secondary" color={t.warn}>
+              {tr('contactData.tooBigToConvert', { sep, size: formatBytes(csv.size) })}
+            </Text>
+          )}
+          {converts && !tooBigToConvert && !tooBig && !noHeader && (
+            <Text variant="secondary" muted style={{ lineHeight: 19 }}>
+              {tr('contactData.converted', { sep })}
+            </Text>
+          )}
           {noHeader && (
             <Text variant="secondary" color={t.warn}>
               {tr('contactData.noHeader')}
             </Text>
           )}
-          {!tooBig && !noHeader && (
+          {!tooBig && !tooBigToConvert && !noHeader && (
             <>
               {columnChips('email', tr('contactData.field.email'), true)}
               {!col('email') && (
@@ -186,6 +216,25 @@ export default function NewContactImport() {
                     ...segments.data.map((s) => ({ value: s.id, label: s.name, sensitive: true })),
                   ]}
                 />
+              )}
+              {!!topics.data?.length && (
+                <View style={{ gap: 12 }}>
+                  <Text variant="section">{tr('contactData.topics')}</Text>
+                  {topics.data.map((p) => (
+                    <View key={p.id} style={{ gap: 8 }}>
+                      <Text sensitive>{p.name}</Text>
+                      <Chips<Sub>
+                        value={subs[p.id] ?? NONE}
+                        onChange={(v) => setSubs((x) => ({ ...x, [p.id]: v }))}
+                        options={[
+                          { value: NONE, label: tr('contactData.topicKeep') },
+                          { value: 'opt_in', label: tr('contactData.topicIn') },
+                          { value: 'opt_out', label: tr('contactData.topicOut') },
+                        ]}
+                      />
+                    </View>
+                  ))}
+                </View>
               )}
               <Text variant="caption" muted style={{ lineHeight: 17 }}>
                 {tr('contactData.importNote')}

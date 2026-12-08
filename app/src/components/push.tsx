@@ -32,10 +32,13 @@ function open(r: Notifications.NotificationResponse) {
     kind: data.kind ?? null,
     target: group ? 'bounces' : data.emailId ? 'email' : data.domainId ? 'domain' : null,
   });
-  if (data.kind === 'received' && !(data.inboxId && data.threadId)) return router.push('/inbox');
+  const thread = data.kind === 'received' || data.kind === 'assigned';
+  if (thread && !(data.inboxId && data.threadId)) return router.push('/inbox');
+  // A deleted domain has nothing left to open: the list shows what remains.
+  if (data.kind === 'domainDeleted') return router.push('/domains');
   // Activity goes under the target, so back from a push lands on the feed (lt-PushLanding).
   router.push('/activity');
-  if (data.kind === 'received' && data.inboxId && data.threadId)
+  if (thread && data.inboxId && data.threadId)
     return router.push({ pathname: '/thread/[id]', params: { id: data.threadId, inbox: data.inboxId } });
   if (group) return router.push({ pathname: '/bounces', params: { ids: group.join(',') } });
   if (data.emailId) return router.push({ pathname: '/email/[id]', params: { id: data.emailId } });

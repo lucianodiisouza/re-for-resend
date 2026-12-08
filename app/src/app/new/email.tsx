@@ -47,6 +47,8 @@ type Draft = {
   templateId: string;
   vars: Record<string, string>;
   tags: string;
+  // "Name: value", one per line.
+  headers: string;
   topicId: string;
   // One email per To recipient (POST /emails/batch) instead of one email to all of them.
   separate: boolean;
@@ -64,11 +66,12 @@ const EMPTY: Draft = {
   templateId: '',
   vars: {},
   tags: '',
+  headers: '',
   topicId: '',
   separate: false,
 };
 const isEmpty = (d: Draft) =>
-  ![d.to, d.cc, d.bcc, d.replyTo, d.subject, d.body, d.html, d.tags].some((s) => s?.trim()) && !d.templateId;
+  ![d.to, d.cc, d.bcc, d.replyTo, d.subject, d.body, d.html, d.tags, d.headers].some((s) => s?.trim()) && !d.templateId;
 
 // Tag names and values: ASCII letters, digits, "_" and "-", up to 256 characters (API rule).
 const TAG = /^[A-Za-z0-9_-]{1,256}$/;
@@ -84,6 +87,21 @@ function parseTags(s: string): { tags: { name: string; value: string }[]; bad: s
     tags.push({ name: name.trim(), value });
   }
   return { tags, bad: null };
+}
+
+// Header names are RFC 5322 field names (printable ASCII, no spaces or colon); values are one line.
+const HEADER = /^([!-9;-~]+)\s*:\s*(.*\S)$/;
+function parseHeaders(s: string): { headers: Record<string, string>; bad: string | null } {
+  const headers: Record<string, string> = {};
+  for (const line of s
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    const m = HEADER.exec(line);
+    if (!m) return { headers, bad: line };
+    headers[m[1]] = m[2];
+  }
+  return { headers, bad: null };
 }
 
 export default function Compose() {
@@ -112,7 +130,7 @@ export default function Compose() {
     (v: Draft[K]) =>
       draft.set((x) => ({ ...EMPTY, ...x, [k]: v }));
   const [when, setWhen] = useState<When>('now');
-  const [more, setMore] = useState(() => !!(d.cc || d.bcc || d.tags || d.topicId));
+  const [more, setMore] = useState(() => !!(d.cc || d.bcc || d.tags || d.headers || d.topicId));
   const [files, setFiles] = useState<Picked[]>([]);
   const [encoding, setEncoding] = useState(false);
   // One idempotency key per distinct email: a second tap after a network error reuses it (Resend
@@ -154,6 +172,7 @@ export default function Compose() {
   const badCc = [...cc, ...bcc].find((r) => !isEmail(r));
   const badReply = d.replyTo.trim() && !isEmail(d.replyTo) ? d.replyTo : null;
   const tags = parseTags(d.tags);
+  const headers = parseHeaders(d.headers);
   const size = totalEncoded(files);
   const tooBig = size > MAX_ENCODED;
   const missingVar = templateVars.find((v) => v.fallback_value == null && !d.vars[v.key]?.trim());
@@ -171,6 +190,7 @@ export default function Compose() {
     !badCc &&
     !badReply &&
     !tags.bad &&
+    !headers.bad &&
     !tooBig &&
     content;
   const at = scheduleAt(when);
@@ -189,6 +209,7 @@ export default function Compose() {
       reply_to: d.replyTo.trim() ? [d.replyTo.trim()] : undefined,
       scheduled_at: at,
       tags: tags.tags.length ? tags.tags : undefined,
+      headers: Object.keys(headers.headers).length ? headers.headers : undefined,
       topic_id: d.topicId || undefined,
       ...(d.mode === 'template'
         ? { template: { id: d.templateId, variables: Object.keys(vars).length ? vars : undefined } }
@@ -475,6 +496,19 @@ export default function Compose() {
             mono
             error={tags.bad ? tr('compose.badTag', { tag: tags.bad }) : null}
             hint={tr('compose.tagsHint')}
+          />
+          <Field
+            label={tr('compose.headers')}
+            value={d.headers}
+            onChangeText={field('headers')}
+            placeholder={tr('common.ph.headers')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+            mono
+            style={{ minHeight: 88 }}
+            error={headers.bad ? tr('compose.badHeader', { header: headers.bad }) : null}
+            hint={tr('compose.headersHint')}
           />
           {!limited && <TopicPicker value={d.topicId} onChange={field('topicId')} />}
         </View>

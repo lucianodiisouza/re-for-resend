@@ -11,7 +11,15 @@ const KEY = 'relay.device';
 const opts: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
 export type AlertEvent =
-  'email.bounced' | 'email.complained' | 'email.failed' | 'inbox.email.received' | 'domain.updated';
+  | 'email.bounced'
+  | 'email.complained'
+  | 'email.failed'
+  | 'inbox.email.received'
+  | 'domain.updated'
+  | 'email.delivery_delayed'
+  | 'email.suppressed'
+  | 'domain.deleted'
+  | 'inbox.thread.assigned';
 
 export type AlertPrefs = {
   events: Partial<Record<AlertEvent, boolean>>;

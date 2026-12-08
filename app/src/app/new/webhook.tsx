@@ -14,12 +14,13 @@ import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 import { track } from '@/lib/analytics';
 
-// Event names as the API takes them, grouped like the dashboard.
+// Every event type the API takes (https://resend.com/docs/webhooks/event-types), grouped like the dashboard.
 const GROUPS = [
   {
     key: 'email',
     events: [
       'email.sent',
+      'email.scheduled',
       'email.delivered',
       'email.delivery_delayed',
       'email.bounced',
@@ -27,11 +28,36 @@ const GROUPS = [
       'email.opened',
       'email.clicked',
       'email.failed',
+      'email.suppressed',
+      'email.received',
     ],
   },
   { key: 'domain', events: ['domain.created', 'domain.updated', 'domain.deleted'] },
-  { key: 'contact', events: ['contact.created', 'contact.updated', 'contact.deleted'] },
-  { key: 'inbox', events: ['inbox.email.received', 'inbox.thread.created'] },
+  {
+    key: 'contact',
+    events: ['contact.created', 'contact.updated', 'contact.deleted', 'contact.topics.updated'],
+  },
+  { key: 'suppression', events: ['suppression.added', 'suppression.removed'] },
+  { key: 'topic', events: ['topic.created', 'topic.updated', 'topic.deleted'] },
+  {
+    key: 'inbox',
+    events: [
+      'inbox.email.received',
+      'inbox.email.sent',
+      'inbox.thread.created',
+      'inbox.thread.folder.updated',
+      'inbox.thread.assigned',
+      'inbox.thread.unassigned',
+      'inbox.thread.labels.updated',
+      'inbox.draft.created',
+      'inbox.draft.updated',
+      'inbox.draft.sent',
+      'inbox.draft.deleted',
+      'inbox.created',
+      'inbox.updated',
+      'inbox.deleted',
+    ],
+  },
 ] as const;
 
 // What usually needs a reaction: delivery problems, domain changes and new inbox mail.
@@ -49,7 +75,7 @@ const DEFAULT = [
 export default function NewWebhook() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  // With `id`, the same sheet edits an existing webhook's events (the endpoint stays as is).
+  // With `id`, the same sheet edits an existing webhook: its endpoint and events (the secret stays).
   const params = useLocalSearchParams<{ id?: string; endpoint?: string; events?: string }>();
   const editing = !!params.id;
   const create = useCreateWebhook();
@@ -64,7 +90,11 @@ export default function NewWebhook() {
   const submit = () =>
     editing
       ? update.mutate(
-          { id: params.id!, events: sel },
+          {
+            id: params.id!,
+            events: sel,
+            endpoint: url.trim() !== params.endpoint ? url.trim() : undefined,
+          },
           { onSuccess: () => router.back(), onError: (e) => Alert.alert(tr('newHook.error'), e.message) },
         )
       : create.mutate(
@@ -94,7 +124,6 @@ export default function NewWebhook() {
         autoCorrect={false}
         keyboardType="url"
         autoFocus={!editing}
-        editable={!editing}
         mono
       />
       <View style={{ gap: 6 }}>

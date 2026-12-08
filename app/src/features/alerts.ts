@@ -21,7 +21,7 @@ import {
   type Subscription,
 } from '@/api/relay';
 import { ApiError, withReq } from '@/api/client';
-import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
+import { createWebhook, deleteWebhook, getWebhook, setWebhookEvents } from '@/api/resend';
 import { listTeams, teamId } from '@/auth/tokens';
 import { setupChannels } from '@/features/channels';
 import i18n from '@/i18n';
@@ -67,7 +67,15 @@ export const ALERT_EVENTS = [
   'email.failed',
   'inbox.email.received',
   'domain.updated',
+  // Optional, off by default (relay/src/prefs.ts).
+  'email.delivery_delayed',
+  'email.suppressed',
+  'domain.deleted',
+  'inbox.thread.assigned',
 ] as const;
+
+// What onboarding offers: the optional events above are left for Alertas.
+export const CORE_ALERT_EVENTS = ALERT_EVENTS.slice(0, 5);
 
 const projectId = (): string | undefined =>
   Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
@@ -156,9 +164,13 @@ async function pushToken() {
 }
 
 // The webhook can be deleted from the dashboard or by a teammate; the app finds out when it looks.
-async function webhookGone(id: string) {
+// A webhook made before the relay pushed more event kinds gets the missing ones added (any others the
+// user subscribed it to stay), so a newly offered toggle works without reconnecting.
+async function webhookGone(id: string, events: string[]) {
   try {
-    await getWebhook(id);
+    const wh = await getWebhook(id);
+    const missing = events.filter((e) => !wh.events.includes(e));
+    if (missing.length) await setWebhookEvents(id, { events: [...wh.events, ...missing] }).catch(() => {});
     return false;
   } catch (e) {
     return e instanceof ApiError && e.status === 404;
@@ -177,7 +189,8 @@ export function useAlerts() {
         const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
         if ((await permission()) === 'denied') return { kind: 'denied', sub };
         if (!sub) return { kind: 'off' };
-        if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
+        if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId, sub.events)))
+          return { kind: 'repair', sub };
         return { kind: 'on', sub };
       }),
   });

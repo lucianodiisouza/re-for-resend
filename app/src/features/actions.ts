@@ -63,8 +63,11 @@ export const useRenameApiKey = () =>
 
 export const useSetWebhookEvents = () =>
   useAction(
-    { event: 'webhook_events_changed', props: (v: { events: string[] }) => ({ events: v.events.length }) },
-    ({ id, events }: { id: string; events: string[] }) => setWebhookEvents(id, events),
+    {
+      event: 'webhook_events_changed',
+      props: (v: { events: string[]; endpoint?: string }) => ({ events: v.events.length, endpoint: !!v.endpoint }),
+    },
+    ({ id, ...body }: { id: string; events: string[]; endpoint?: string }) => setWebhookEvents(id, body),
     () => [['webhooks']],
   );
 

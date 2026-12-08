@@ -225,6 +225,8 @@ export type SendEmailBody = {
   bcc?: string[];
   reply_to?: string[];
   tags?: { name: string; value: string }[];
+  // Custom email headers (X-Entity-Ref-ID, List-Unsubscribe…).
+  headers?: Record<string, string>;
   // ISO 8601 or natural language ("in 1 hour"), per the API.
   scheduled_at?: string;
   topic_id?: string;
@@ -587,8 +589,8 @@ export function renameApiKey(id: string, name: string) {
   return api<{ id: string }>(`/api-keys/${enc(id)}`, { method: 'PATCH', body: { name } });
 }
 
-export function setWebhookEvents(id: string, events: string[]) {
-  return api<{ id: string }>(`/webhooks/${enc(id)}`, { method: 'PATCH', body: { events } });
+export function setWebhookEvents(id: string, body: { events: string[]; endpoint?: string }) {
+  return api<{ id: string }>(`/webhooks/${enc(id)}`, { method: 'PATCH', body });
 }
 
 export function rotateWebhookSecret(id: string) {
@@ -934,6 +936,7 @@ export function createContactImport(input: {
   columnMap: ColumnMap;
   onConflict: 'upsert' | 'skip';
   segments?: { id: string }[];
+  topics?: { id: string; subscription: 'opt_in' | 'opt_out' }[];
 }) {
   const form = new FormData();
   // React Native uploads a local file given as { uri, name, type }.
@@ -941,6 +944,7 @@ export function createContactImport(input: {
   form.append('column_map', JSON.stringify(input.columnMap));
   form.append('on_conflict', input.onConflict);
   if (input.segments?.length) form.append('segments', JSON.stringify(input.segments));
+  if (input.topics?.length) form.append('topics', JSON.stringify(input.topics));
   return api<{ id: string }>('/contacts/imports', { method: 'POST', body: form });
 }
 
