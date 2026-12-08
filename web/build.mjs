@@ -65,7 +65,7 @@ const SOCIAL = [
 const ext = (href, label, blurb) => `<li><a href="${href}" target="_blank" rel="noopener">${label}</a>${blurb ? `<span class="blurb">${blurb}</span>` : ''}</li>`;
 
 // Easter egg: every "re" in visible text (except inside "Resend") gets <span class="re">, colored by the --re token (styles.css).
-// Skips <head>, scripts, SVG, form fields and logo reproductions (.wordmark, .app-ico). Entities stay intact.
+// Skips <head>, scripts, SVG, form fields, logo reproductions (.wordmark, .app-ico) and code (.no-re). Entities stay intact.
 const VOID = new Set(['meta', 'link', 'br', 'img', 'input', 'hr', 'source', 'wbr']);
 const SKIP_TAG = new Set(['head', 'script', 'style', 'svg', 'textarea', 'noscript']);
 function subliminal(html) {
@@ -82,7 +82,7 @@ function subliminal(html) {
       const name = (tok.match(/^<([a-z0-9-]+)/i) || [])[1]?.toLowerCase();
       if (!name || VOID.has(name) || tok.endsWith('/>')) return tok;
       const parentSkip = stack.length ? stack[stack.length - 1].skip : false;
-      stack.push({ name, skip: parentSkip || SKIP_TAG.has(name) || /class="[^"]*\b(wordmark|app-ico)\b/.test(tok) });
+      stack.push({ name, skip: parentSkip || SKIP_TAG.has(name) || /class="[^"]*\b(wordmark|app-ico|no-re)\b/.test(tok) });
       return tok;
     }
     if (stack.length && stack[stack.length - 1].skip) return tok;
@@ -222,6 +222,60 @@ const ticker = () => {
   return `<div class="ticker" aria-hidden="true"><div class="ticker-track"><ul>${items}</ul><ul>${items}</ul></div></div>`;
 };
 
+// The webhook bodies behind the push section's notifications, one per notification, in the same order.
+// Shapes follow Resend's webhook events; ids, people and companies are made up.
+const PAYLOADS = (isPt) => [
+  { type: 'email.bounced', created_at: '2026-12-08T14:02:11.482Z', data: {
+    email_id: '4ef9a417-02e9-4d39-ad75-9611e0fcc33c', from: 'Acme <no-reply@acme.dev>', to: ['joao@empresa-x.com.br'],
+    subject: isPt ? 'Confirme seu email' : 'Confirm your email', bounce: { type: 'Permanent', subType: 'General' } } },
+  { type: 'inbox.email.received', created_at: '2026-12-08T14:04:37.115Z', data: {
+    inbox_id: '7d1c0b52-8f0e-4b9e-a3c1-5a2f6e9d4b10', from: 'ana@parceiro.com.br', to: ['suporte@oprimo.dev'],
+    subject: isPt ? 'Re: proposta de parceria' : 'Re: partnership proposal' } },
+  { type: 'domain.updated', created_at: '2026-12-08T14:09:02.940Z', data: {
+    id: 'd91cd9bd-1176-453e-8fc1-35364d380206', name: 'news.oprimo.dev', status: 'verified' } },
+];
+// Pretty JSON, with arrays and small objects kept on one line like an API log would show them.
+const pretty = (v, ind = '') => {
+  if (Array.isArray(v) || (v && typeof v === 'object' && Object.keys(v).length <= 2 && ind)) return JSON.stringify(v).replace(/":/g, '": ').replace(/,"/g, ', "');
+  if (!v || typeof v !== 'object') return JSON.stringify(v);
+  const next = ind + '  ';
+  return `{\n${Object.entries(v).map(([k, x]) => `${next}${JSON.stringify(k)}: ${pretty(x, next)}`).join(',\n')}\n${ind}}`;
+};
+// Keys, strings and the event type wrapped for color. Escapes as it goes.
+const jsonHtml = (o) => pretty(o).replace(/("(?:[^"\\]|\\.)*")(\s*:)?|[^"]+/g, (m, str, colon) => {
+  if (!str) return esc(m);
+  if (colon) return `<span class="k">${esc(str)}</span>${colon}`;
+  return `<span class="${/^"(email|inbox|domain)\./.test(str) ? 't' : 's'}">${esc(str)}</span>`;
+});
+
+// "Show original": the landing as the raw message it pretends to be.
+const rawMessage = (x, date) => [
+  'Return-Path: <bounces@send.tryre.dev>',
+  'Authentication-Results: mx.example.com;',
+  '       spf=pass smtp.mailfrom=send.tryre.dev;',
+  '       dkim=pass header.d=tryre.dev header.s=resend;',
+  '       dmarc=pass header.from=tryre.dev',
+  'DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=tryre.dev; s=resend;',
+  '       h=from:to:subject:date:message-id; bh=…; b=…',
+  'From: re: <no-reply@tryre.dev>',
+  `To: ${x.mail.you} <you@example.com>`,
+  `Subject: ${x.mail.subj}`,
+  `Date: ${date}`,
+  'Message-ID: <landing@tryre.dev>',
+  'In-Reply-To: <your-question@example.com>',
+  'MIME-Version: 1.0',
+  'Content-Type: text/plain; charset=utf-8',
+  'X-Mailer: re: for Resend',
+  '',
+  x.h1,
+  '',
+  x.lede,
+  '',
+  '-- ',
+  `re: · ${x.mail.sig}`,
+  cfg.repoUrl || cfg.siteUrl,
+].join('\n');
+
 function landing(L) {
   const x = L.t.landing;
   const isPt = L.prefix === '';
@@ -238,13 +292,22 @@ function landing(L) {
   const when = isPt ? ['agora', '2 min', '9 min'] : ['now', '2m', '9m'];
   const notif = (n, i) => `<div class="n-slot"><div class="notif"><span class="app-ico">re<i>:</i></span><div class="n-body"><div class="top"><span>${n.t}</span><small>${when[i] ?? when[2]}</small></div><p>${n.b}</p></div></div></div>`;
 
+  const payloads = PAYLOADS(isPt).map(jsonHtml);
+
   const body = `
 <div class="hero">
   <div class="hero-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-grid" id="download">
       <div class="hero-copy">
-        <span class="pill"><i class="live"></i>${x.pill}</span>
+        <div class="mail-head">
+          <div class="mh-from"><span class="app-ico">re<i>:</i></span><span><b>re:</b> <span class="mh-addr no-re">&lt;no-reply@tryre.dev&gt;</span></span><button type="button" class="mh-orig" data-original aria-haspopup="dialog">${x.mail.original}</button></div>
+          <dl>
+            <div><dt>${x.mail.to}</dt><dd>${x.mail.you}</dd></div>
+            <div><dt>${x.mail.subject}</dt><dd class="mh-subj">${x.mail.subj}</dd></div>
+            <div><dt>${x.mail.date}</dt><dd>${x.mail.now}<span class="auth no-re"><i></i>spf=pass<i></i>dkim=pass<i></i>dmarc=pass</span></dd></div>
+          </dl>
+        </div>
         <h1>${x.h1.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h1>
         <p class="lede">${x.lede}</p>
         <div class="stores">${x.stores.map(store).join('')}</div>
@@ -272,20 +335,22 @@ function landing(L) {
 </div>
 
 <section class="block" id="features"><div class="wrap">
-  <div class="block-head" data-reveal><div class="kicker">${x.featuresKicker}</div><h2 class="section">${x.featuresH}</h2></div>
-  <div class="features">
-    ${x.features.map((f, i) => `<article class="feature" data-reveal style="--d:${i * 90}ms"><span class="ico">${icon(f.icon)}</span><h3>${f.t}</h3><p>${f.b}</p><div class="foot">${f.f}</div></article>`).join('')}
-  </div>
+  <div class="block-head" data-reveal><div class="kicker re-line">${x.api.kicker}</div><h2 class="section">${x.api.h}</h2><p class="lede">${x.api.p}</p></div>
+  <table class="api" data-reveal>
+    <thead><tr>${x.api.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>
+    <tbody>${x.api.rows.map(([r, d, w]) => `<tr><td><code class="no-re">${r}</code></td><td>${d}</td><td>${w}</td></tr>`).join('')}</tbody>
+  </table>
+  <p class="note">${x.api.foot}</p>
 </div></section>
-
-<section class="mid-cta"><div class="wrap"><div class="mid-cta-in" data-reveal>
-  <div><b>${x.midCta.t}</b><span>${x.midCta.b}</span></div>
-  <div class="mid-cta-actions"><a class="btn btn-primary" href="#download">${x.midCta.a}</a><a class="btn btn-ghost" href="${path(L.prefix, 'docs')}">${x.midCta.docs}</a></div>
-</div></div></section>
 
 <section class="push"><div class="wrap"><div class="push-grid">
   <div class="push-copy" data-reveal>
+    <div class="kicker re-line">${x.pushKicker}</div>
     <h2 class="section">${x.pushH}</h2><p class="lede">${x.pushP}</p>
+    <div class="payload no-re" aria-hidden="true">
+      <div class="pl-bar"><span>POST /hook/h_8f2c41e0</span><span class="pl-ok"><i></i>svix-signature · ${x.payloadOk}</span></div>
+      <pre id="payload" data-payloads="${esc(JSON.stringify(payloads))}">${payloads[0]}</pre>
+    </div>
     <div class="flow" aria-hidden="true"><span>${x.flow[0]}</span><i class="wire"><b></b></i><span class="mono">${cfg.relayHost}</span><i class="wire"><b></b></i><span>${x.flow[2]}</span></div>
   </div>
   <div class="push-demo" aria-hidden="true" data-reveal style="--d:120ms">
@@ -299,7 +364,7 @@ function landing(L) {
 </div></div></section>
 
 <section class="block" id="open-source"><div class="wrap">
-  <div class="block-head" data-reveal><div class="kicker">${x.oss.kicker}</div><h2 class="section">${x.oss.h}</h2><p class="lede">${x.oss.p}</p></div>
+  <div class="block-head" data-reveal><div class="kicker re-line">${x.oss.kicker}</div><h2 class="section">${x.oss.h}</h2><p class="lede">${x.oss.p}</p></div>
   <article class="oss-card" data-reveal>
     <div class="oss-head"><h3>${x.oss.card.t}</h3><span class="tag">${x.oss.card.tag}</span></div>
     <ul>${x.oss.card.items.map((it) => `<li>${check}${it}</li>`).join('')}</ul>
@@ -309,17 +374,21 @@ function landing(L) {
 </div></section>
 
 <section class="block" id="faq" style="padding-top:0"><div class="wrap"><div class="faq-grid">
-  <div class="faq-side" data-reveal><div class="kicker">${x.faqKicker}</div><h2 class="section">${x.faqH}</h2><a class="btn btn-secondary" href="${path(L.prefix, 'support')}">${x.faqMore}</a></div>
+  <div class="faq-side" data-reveal><div class="kicker re-line">${x.faqKicker}</div><h2 class="section">${x.faqH}</h2><a class="btn btn-secondary" href="${path(L.prefix, 'support')}">${x.faqMore}</a></div>
   <div class="faq-list">${x.faq.map((q) => `<div><h3>${q.q}</h3><p>${q.a}</p></div>`).join('')}</div>
 </div></div></section>`;
   const final = `
 <section class="final" id="get"><div class="final-bg" aria-hidden="true"></div><div class="wrap final-in" data-reveal>
-  <span class="pill"><i class="live"></i>${x.final.kicker}</span>
+  <div class="kicker re-line">${x.final.kicker}</div>
   <h2>${x.final.h.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h2>
   <p class="lede">${x.final.p}</p>
   <div class="stores">${x.stores.map(store).join('')}</div>
   <div class="final-links"><a href="${cfg.twitter}" target="_blank" rel="noopener">${icon('M4 4l16 16 M20 4 4 20', 16)}<span>${x.final.follow}</span></a><a href="${path(L.prefix, 'docs')}">${icon('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20', 16)}<span>${x.final.docs}</span></a></div>
-</div></section>`;
+</div></section>
+<dialog class="orig-dlg" id="original" aria-label="${x.mail.originalT}">
+  <div class="orig-bar"><b>${x.mail.originalT}</b><button type="button" class="btn btn-secondary" data-close>${x.mail.close}</button></div>
+  <pre class="no-re">${esc(rawMessage(x, new Date().toUTCString().replace('GMT', '+0000')))}</pre>
+</dialog>`;
   const url = cfg.siteUrl + path(L.prefix, '');
   const ld = [
     { '@context': 'https://schema.org', '@type': 'MobileApplication', name: SITE_NAME, alternateName: 're:', url, description: x.description, inLanguage: L.t.lang,

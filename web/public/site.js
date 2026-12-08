@@ -39,7 +39,7 @@
   document.querySelectorAll('[data-reveal]').forEach(function (el) { io ? io.observe(el) : el.classList.add('in'); });
 
   // Cursor spotlight on cards.
-  if (fine) document.querySelectorAll('.feature, .oss-card').forEach(function (el) {
+  if (fine) document.querySelectorAll('.oss-card').forEach(function (el) {
     el.addEventListener('pointermove', function (e) {
       var r = el.getBoundingClientRect();
       el.style.setProperty('--mx', e.clientX - r.left + 'px');
@@ -147,6 +147,15 @@
     });
   }
 
+  // Landing: "Show original" opens the page as the raw email it pretends to be.
+  var orig = document.getElementById('original');
+  var origBtn = document.querySelector('[data-original]');
+  if (orig && origBtn && orig.showModal) {
+    origBtn.addEventListener('click', function () { orig.showModal(); });
+    orig.querySelector('[data-close]').addEventListener('click', function () { orig.close(); });
+    orig.addEventListener('click', function (e) { if (e.target === orig) orig.close(); });
+  } else if (origBtn) origBtn.hidden = true;
+
   if (reduced) return;
 
   // Hero phone: count the metric up and tilt toward the cursor.
@@ -192,9 +201,17 @@
     var labels = JSON.parse(stack.dataset.when);
     var pool = [].map.call(stack.children, function (el) { return el.cloneNode(true); }), i = 0;
     var flow = document.querySelector('.flow');
+    // The webhook body for the notification about to land, shown before the packet leaves.
+    var payload = document.getElementById('payload');
+    var bodies = payload ? JSON.parse(payload.dataset.payloads) : [];
     var running = false;
     var tick = function () {
       if (document.hidden || !running) return;
+      if (payload) {
+        var next = bodies[i % bodies.length];
+        payload.classList.add('swap');
+        setTimeout(function () { payload.innerHTML = next; payload.scrollTop = 0; payload.classList.remove('swap'); }, 250);
+      }
       flow && flow.classList.remove('go'); flow && void flow.offsetWidth; flow && flow.classList.add('go');
       setTimeout(function () {
         var el = pool[i++ % pool.length].cloneNode(true);
