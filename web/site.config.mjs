@@ -15,6 +15,8 @@ export default {
   // Store links. Leave null until the listings are public; buttons then point to #download.
   appStoreUrl: null, // TODO: https://apps.apple.com/app/id6823974164
   playStoreUrl: null, // TODO: https://play.google.com/store/apps/details?id=dev.oprimo.re
+  // Public TestFlight link (open beta). The iPhone button uses it while appStoreUrl is null.
+  testflightUrl: 'https://testflight.apple.com/join/PFABCp8g',
 
   // Source code. GitHub links are hidden while this is null.
   repoUrl: 'https://github.com/lucianodiisouza/re-for-resend',

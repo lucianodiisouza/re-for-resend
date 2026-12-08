@@ -24,6 +24,7 @@ export const pt = (c) => ({
     lede: 'Métricas, emails, inbox, domínios, broadcasts, automações e webhooks, com push em tempo real. Entre com a sua conta Resend, sem colar API key.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
     soon: 'Em breve',
+    beta: 'Beta',
     disclaimer: 'Grátis e open source. re: não é um app oficial da Resend.',
     island: [
       { t: 'Bounce em empresa-x.com.br', b: '3 na última hora' },
@@ -72,7 +73,7 @@ export const pt = (c) => ({
     final: {
       kicker: 'Re[5]: lançamento',
       h: 'Pare de abrir o dashboard pra saber se deu bounce.',
-      p: 'O re: avisa quando importa, mostra o porquê e deixa você agir dali mesmo. Chega na App Store e no Google Play em breve.',
+      p: 'O re: avisa quando importa, mostra o porquê e deixa você agir dali mesmo. O beta pra iPhone já está aberto no TestFlight, e o Android chega em breve.',
       follow: 'Acompanhar o lançamento no X',
       docs: 'Ler a documentação',
     },
@@ -202,6 +203,7 @@ export const en = (c) => ({
     lede: 'Metrics, emails, inbox, domains, broadcasts, automations and webhooks, with real-time push. Sign in with your Resend account. No API key to paste.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
     soon: 'Soon',
+    beta: 'Beta',
     disclaimer: 'Free and open source. re: is not an official Resend app.',
     island: [
       { t: 'Bounces on empresa-x.com.br', b: '3 in the last hour' },
@@ -250,7 +252,7 @@ export const en = (c) => ({
     final: {
       kicker: 'Re[5]: launch',
       h: 'Stop opening the dashboard to find out if something bounced.',
-      p: 're: tells you when it matters, shows you why and lets you act right there. Landing on the App Store and Google Play soon.',
+      p: 're: tells you when it matters, shows you why and lets you act right there. The iPhone beta is open on TestFlight, and Android is coming soon.',
       follow: 'Follow the launch on X',
       docs: 'Read the docs',
     },

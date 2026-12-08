@@ -276,10 +276,11 @@ function landing(L) {
   const statsL = (s) => `<div class="stats"><div><small>${s.delivered}</small><b>${pct(98.6)}</b></div><div><small>${s.opens}</small><b>${pct(41.3)}</b></div><div><small>Bounce</small><b class="warn">${pct(0.9)}</b></div></div>`;
   const sent = new Intl.NumberFormat(L.t.lang).format(12480);
   const store = (s, i) => {
-    const inner = `<span class="store-ico">${brand(i ? BRAND.android : BRAND.apple)}</span><span class="store-t"><small>${s.k}</small><span>${s.n}</span></span>`;
-    return storeLinks[i]
-      ? `<a class="store" href="${storeLinks[i]}">${inner}</a>`
-      : `<span class="store is-soon" aria-disabled="true">${inner}<em>${x.soon}</em></span>`;
+    const beta = !storeLinks[i] && i === 0 && cfg.testflightUrl;
+    const inner = `<span class="store-ico">${brand(i ? BRAND.android : BRAND.apple)}</span><span class="store-t"><small>${s.k}</small><span>${beta ? 'TestFlight' : s.n}</span></span>`;
+    if (storeLinks[i]) return `<a class="store" href="${storeLinks[i]}">${inner}</a>`;
+    if (beta) return `<a class="store" href="${cfg.testflightUrl}">${inner}<em>${x.beta}</em></a>`;
+    return `<span class="store is-soon" aria-disabled="true">${inner}<em>${x.soon}</em></span>`;
   };
   const when = isPt ? ['agora', '2 min', '9 min'] : ['now', '2m', '9m'];
   const notif = (n, i) => `<div class="n-slot"><div class="notif"><span class="app-ico">re<i>:</i></span><div class="n-body"><div class="top"><span>${n.t}</span><small>${when[i] ?? when[2]}</small></div><p>${n.b}</p></div></div></div>`;
