@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkQuota, clientIp, OverflowTally, RateLimiter } from './limits.ts';
+import { checkQuota, clientIp, EventTally, HookCache, RateLimiter } from './limits.ts';
 
 const clock = (start = 0) => {
   const c = { t: start, now: () => c.t };
@@ -81,13 +81,50 @@ test('quota: 0 turns a quota off', () => {
   assert.equal(checkQuota(q, { exists: false, deviceSubs: 1e6, teamDevices: 1e6 }), null);
 });
 
-test('overflow tally keeps the bounce rate inputs and counts everything as dropped', () => {
-  const t = new OverflowTally();
-  for (const type of ['email.sent', 'email.sent', 'email.bounced', 'inbox.email.received']) t.add('s1', type);
-  t.add('s2', 'domain.updated');
+test('event tally: dropped events keep the bounce rate inputs and count as dropped', () => {
+  const t = new EventTally();
+  for (const type of ['email.sent', 'email.sent', 'email.bounced', 'inbox.email.received']) t.drop('s1', type);
+  t.drop('s2', 'domain.updated');
   assert.deepEqual(t.drain(), [
     ['s1', { sent: 2, bounced: 1, dropped: 4 }],
     ['s2', { sent: 0, bounced: 0, dropped: 1 }],
   ]);
   assert.deepEqual(t.drain(), []);
+});
+
+test('event tally: accepted email.sent is counted; other accepted events only mark the subscription', () => {
+  const t = new EventTally();
+  t.accept('s1', 'email.sent');
+  t.accept('s1', 'email.sent');
+  // An accepted bounce goes through the worker, which counts it there.
+  t.accept('s1', 'email.bounced');
+  t.accept('s2', 'inbox.email.received');
+  t.drop('s1', 'email.sent');
+  assert.deepEqual(t.drain(), [
+    ['s1', { sent: 3, bounced: 0, dropped: 1 }],
+    ['s2', { sent: 0, bounced: 0, dropped: 0 }],
+  ]);
+});
+
+test('hook cache: entries expire, can be dropped, and the oldest goes when full', () => {
+  const c = clock();
+  const h = new HookCache(30_000, 2, c.now);
+  h.set('a', { id: '1', secret: 'x' });
+  assert.deepEqual(h.get('a'), { id: '1', secret: 'x' });
+  c.t = 30_000;
+  assert.equal(h.get('a'), undefined);
+  h.set('a', { id: '1', secret: 'x' });
+  h.set('b', { id: '2', secret: 'y' });
+  h.set('c', { id: '3', secret: 'z' });
+  assert.equal(h.size, 2);
+  assert.equal(h.get('a'), undefined);
+  h.delete('b');
+  assert.equal(h.get('b'), undefined);
+  assert.deepEqual(h.get('c'), { id: '3', secret: 'z' });
+});
+
+test('hook cache: a ttl of 0 turns it off', () => {
+  const h = new HookCache(0, 10, clock().now);
+  h.set('a', { id: '1', secret: 'x' });
+  assert.equal(h.get('a'), undefined);
 });

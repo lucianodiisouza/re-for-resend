@@ -12,7 +12,8 @@ pushes through Expo Push. It never sees a Resend token and keeps no email conten
    the webhook id and signing secret: `PUT /v1/subscriptions/:id/webhook`.
 4. Resend posts events to `/hook/:hookId`. The handler verifies the Svix signature, stores the fields a
    push needs (recipient, sender, subject, ids, domain name and status, a bounce's type/subType but
-   never its message or diagnostic; nothing of `email.sent`), enqueues it and answers 200. A pg-boss
+   never its message or diagnostic), enqueues it and answers 200. `email.sent`, most of the traffic, is
+   only counted in memory for the bounce rate and written in bulk every 5 s, never stored. A pg-boss
    worker applies the rules (event toggles, recipient domains muted for a while, bounce rate over the
    last hour, do not disturb with VIP/threshold exceptions), groups nearby events and sends one push.
    Bounce/complaint pushes carry `emailIds` and, when Resend sent a class, `reasons` alongside them.
@@ -51,7 +52,7 @@ relay runs as.
 |---|---|---|---|
 | Registrations per client IP | `LIMIT_REGISTER_PER_MIN` | 10/min | `429 rate_limited` + `Retry-After` |
 | Authenticated `/v1` requests per device | `LIMIT_DEVICE_PER_MIN` | 120/min | `429 rate_limited` + `Retry-After` |
-| Signed events per hook | `LIMIT_HOOK_EVENTS_PER_MIN` | 600/min | `202 { ok, dropped: true }`, nothing queued |
+| Signed events per hook (not counting `email.sent`) | `LIMIT_HOOK_EVENTS_PER_MIN` | 600/min | `202 { ok, dropped: true }`, nothing queued |
 | Teams (subscriptions) per device | `MAX_SUBSCRIPTIONS_PER_DEVICE` | 10 | `409 too_many_subscriptions` |
 | Devices per team | `MAX_DEVICES_PER_TEAM` | 20 | `409 too_many_devices_for_team` |
 
@@ -61,9 +62,12 @@ relay runs as.
 - The device limit applies after the key checks out, and the hook limit counts only correctly signed
   events, so nobody can spend another device's or team's budget.
 - Over the hook limit the relay still answers 2xx, or Resend would retry the same flood for days. The
-  event is not stored or queued; `email.sent` and `email.bounced` still count toward the bounce rate
-  (one write per subscription every 5 s), and everything else shows up as `today.dropped` on the
-  subscription.
+  event is not stored or queued; an `email.bounced` still counts toward the bounce rate, and the event
+  shows up as `today.dropped` on the subscription. `email.sent` never uses up the budget: it costs no
+  write of its own, so a large broadcast cannot crowd out the bounces that follow it.
+- A hook's signing secret is kept in memory for `HOOK_CACHE_SECONDS` (default 30, `0` turns it off), so
+  a webhook needs no query before its signature is checked. Changing the secret or removing the
+  subscription drops it at once.
 - Quotas are 409 with `{ error, limit }` and only apply when adding a new team; updating one always works.
   Devices not seen for `DEVICE_ACTIVE_DAYS` (default 60) do not count toward a team's 20.
 
@@ -92,7 +96,7 @@ Postgres 15+ and a public HTTPS address that Resend can reach.
 | `PORT` | no | default 8787 |
 | `EXPO_ACCESS_TOKEN` | no | Expo push security token |
 | `EXPO_PUSH_URL` | no | Expo push API; tests point it at a mock |
-| `TRUSTED_PROXY_HOPS`, `LIMIT_*`, `MAX_*`, `DEVICE_ACTIVE_DAYS` | no | see Limits |
+| `TRUSTED_PROXY_HOPS`, `LIMIT_*`, `MAX_*`, `DEVICE_ACTIVE_DAYS`, `HOOK_CACHE_SECONDS` | no | see Limits |
 | `DEVICE_RETENTION_DAYS` | no | Devices not seen for this many days are deleted with their subscriptions. Default 180. |
 
 Pushes go through Expo Push, which delivers with the APNs/FCM credentials of the Expo project each push
@@ -107,7 +111,11 @@ npm run db:up
 npm run dev
 npm test                  # unit tests
 npx tsx scripts/e2e.ts    # end to end, with EXPO_PUSH_URL=http://localhost:8790/--/api/v2/push
+npx tsx --env-file=.env scripts/load.ts   # webhook load test; start the relay with the limits at 0 (see the script)
 ```
+
+On a laptop (12 cores, Postgres in Docker), with 200 teams and 95% `email.sent`, the relay took ~14,800
+webhooks/s at p99 12 ms, and the worker handles ~1,100 queued events/s (bounces, received emails).
 
 Deploying: any platform that builds with `npm run build`, starts with `npm start` and uses `GET /health`
 as its healthcheck works (see Self-host). Run the tests and the e2e locally before you deploy.

@@ -19,6 +19,8 @@ const schema = z.object({
   LIMIT_DEVICE_PER_MIN: count(120),
   // Signed webhook events per hook per minute. Past it the event is acknowledged (2xx) but not queued.
   LIMIT_HOOK_EVENTS_PER_MIN: count(600),
+  // How long a hook's signing secret is kept in memory, so a webhook needs no query first. 0 = off.
+  HOOK_CACHE_SECONDS: count(30),
   // Subscriptions (Resend teams) per device.
   MAX_SUBSCRIPTIONS_PER_DEVICE: count(10),
   // Devices subscribed to one team. Devices not seen for DEVICE_ACTIVE_DAYS do not count.

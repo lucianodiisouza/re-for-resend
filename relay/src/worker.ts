@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 
 import { sql } from './db.ts';
 import { env } from './env.ts';
+import { hookCache } from './hook-cache.ts';
 import { checkReceipts, push } from './expo.ts';
 import { compose, type Item, type Kind } from './messages.ts';
 import { muted, readPrefs, wants } from './prefs.ts';
@@ -20,13 +21,25 @@ export async function startWorker() {
   await boss.createQueue('flush', { policy: 'short', retryLimit: 3, retryBackoff: true });
   await boss.createQueue('receipts');
   await boss.createQueue('cleanup');
-  // Events arrive in bursts (a broadcast sends thousands of email.sent): fetch them in batches.
-  await boss.work<{ eventId: string }>('event', { batchSize: 50, pollingIntervalSeconds: 1 }, async (jobs) => {
-    for (const job of jobs) await handleEvent(job.data.eventId);
-  });
-  await boss.work<{ subscriptionId: string }>('flush', { pollingIntervalSeconds: 1 }, async (jobs) => {
-    for (const job of jobs) await flush(job.data.subscriptionId);
-  });
+  // Events arrive in bursts: fetch them in batches, and while a batch comes back full keep fetching
+  // with no pause (otherwise a worker does one batch per polling interval, 50 events a second).
+  await boss.work<{ eventId: string }>(
+    'event',
+    { batchSize: 50, pollingIntervalSeconds: 1, burstWhenBatchFull: true, localConcurrency: 4 },
+    async (jobs) => {
+      for (const job of jobs) await handleEvent(job.data.eventId);
+    },
+  );
+  // One worker, so two flushes of the same subscription never run at once (the queue holds at most one
+  // per subscription, and a batch is done before the next fetch). The jobs of a batch are for different
+  // subscriptions, so they run side by side.
+  await boss.work<{ subscriptionId: string }>(
+    'flush',
+    { batchSize: 20, pollingIntervalSeconds: 1, burstWhenBatchFull: true },
+    async (jobs) => {
+      await Promise.all(jobs.map((job) => flush(job.data.subscriptionId)));
+    },
+  );
   await boss.work('receipts', checkReceipts);
   await boss.work('cleanup', cleanup);
   await boss.schedule('receipts', '*/15 * * * *');
@@ -90,9 +103,15 @@ export async function handleEvent(eventId: string) {
         select coalesce(sum(sent), 0)::int as sent, coalesce(sum(bounced), 0)::int as bounced
         from counters where subscription_id = ${ev.subscription_id} and minute > now() - interval '1 hour'`;
       if (c && crossesThreshold(prefs, c.sent, c.bounced, ev.last_threshold_at)) {
-        const rate = Math.round((c.bounced / c.sent) * 1000) / 10;
-        pick('threshold', { rate, sent: c.sent, bounced: c.bounced }, prefs.dnd.bypassThreshold);
-        await sql`update subscriptions set last_threshold_at = now() where id = ${ev.subscription_id}`;
+        // Bounces of one team can be handled side by side: only the one that moves last_threshold_at
+        // from the value it read sends the alert.
+        const claimed = await sql`
+          update subscriptions set last_threshold_at = now()
+          where id = ${ev.subscription_id} and last_threshold_at is not distinct from ${ev.last_threshold_at}`;
+        if (claimed.count) {
+          const rate = Math.round((c.bounced / c.sent) * 1000) / 10;
+          pick('threshold', { rate, sent: c.sent, bounced: c.bounced }, prefs.dnd.bypassThreshold);
+        }
       }
       break;
     }
@@ -207,6 +226,7 @@ async function cleanup() {
   // An install that hasn't opened the app in DEVICE_RETENTION_DAYS (uninstalled, most likely) goes,
   // with its subscriptions; its webhooks then get 404s and Resend disables them.
   await sql`delete from devices where last_seen < now() - make_interval(days => ${env.DEVICE_RETENTION_DAYS})`;
+  hookCache.clear(); // those devices took their subscriptions with them
   await sql`delete from counters where minute < now() - interval '2 hours'`;
   await sql`delete from daily where day < current_date - 30`;
 }

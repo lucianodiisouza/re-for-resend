@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { hashKey, newKey, requireDevice, type Env } from '../auth.ts';
 import { sql } from '../db.ts';
 import { push } from '../expo.ts';
+import { hookCache } from '../hook-cache.ts';
 import { testMessage } from '../messages.ts';
 
 const token = z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[\w-]+\]$/);
@@ -39,7 +40,10 @@ devices.patch('/me', async (c) => {
 
 // "Apagar meus dados do relay": everything for this device goes, subscriptions and events included.
 devices.delete('/me', async (c) => {
-  await sql`delete from devices where id = ${c.get('device').id}`;
+  const id = c.get('device').id;
+  const hooks = await sql<{ hook_id: string }[]>`select hook_id from subscriptions where device_id = ${id}`;
+  await sql`delete from devices where id = ${id}`;
+  for (const h of hooks) hookCache.delete(h.hook_id);
   return c.body(null, 204);
 });
 

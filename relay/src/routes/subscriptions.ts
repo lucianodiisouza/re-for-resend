@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { newHookId, requireDevice, type Env } from '../auth.ts';
 import { sql } from '../db.ts';
 import { env } from '../env.ts';
+import { hookCache } from '../hook-cache.ts';
 import { checkQuota } from '../limits.ts';
 import { toTeamRef } from '../payload.ts';
 import { cleanPrefs, prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
@@ -93,9 +94,10 @@ subscriptions.put('/:id/webhook', async (c) => {
   const body = z
     .object({ webhookId: z.string().min(1).max(100), signingSecret: z.string().regex(/^whsec_[A-Za-z0-9+/=]+$/) })
     .parse(await c.req.json());
-  const r = await sql`
+  const r = await sql<{ hook_id: string }[]>`
     update subscriptions set webhook_id = ${body.webhookId}, signing_secret = ${body.signingSecret}
-    where id = ${c.req.param('id')} and device_id = ${c.get('device').id}`;
+    where id = ${c.req.param('id')} and device_id = ${c.get('device').id} returning hook_id`;
+  for (const row of r) hookCache.delete(row.hook_id); // a new secret applies to the next delivery
   return r.count ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404);
 });
 
@@ -113,6 +115,8 @@ subscriptions.patch('/:id', async (c) => {
 
 // The app removes the Resend webhook itself (it has the token); here only the relay side goes.
 subscriptions.delete('/:id', async (c) => {
-  await sql`delete from subscriptions where id = ${c.req.param('id')} and device_id = ${c.get('device').id}`;
+  const r = await sql<{ hook_id: string }[]>`
+    delete from subscriptions where id = ${c.req.param('id')} and device_id = ${c.get('device').id} returning hook_id`;
+  for (const row of r) hookCache.delete(row.hook_id);
   return c.body(null, 204);
 });

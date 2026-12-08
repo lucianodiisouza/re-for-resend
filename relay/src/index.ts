@@ -9,7 +9,7 @@ import { tooMany } from './auth.ts';
 import { env } from './env.ts';
 import { clientIp, RateLimiter } from './limits.ts';
 import { devices } from './routes/devices.ts';
-import { hook, startOverflowFlush } from './routes/hook.ts';
+import { flushTally, hook, startTallyFlush } from './routes/hook.ts';
 import { legacy } from './routes/legacy.ts';
 import { subscriptions } from './routes/subscriptions.ts';
 import { sign, verify } from './svix.ts';
@@ -57,5 +57,12 @@ app.onError((err, c) => {
 
 await migrate();
 await startWorker();
-startOverflowFlush();
+startTallyFlush();
 serve({ fetch: app.fetch, port: env.PORT }, (i) => console.log(`relay on :${i.port}`));
+
+// A deploy stops the old container with SIGTERM: write out the counts kept in memory before exiting.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    void flushTally().finally(() => process.exit(0));
+  });
+}

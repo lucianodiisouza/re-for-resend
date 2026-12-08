@@ -70,26 +70,89 @@ export function checkQuota(q: Quotas, s: { exists: boolean; deviceSubs: number; 
   return null;
 }
 
-// Webhook events past a hook's limit are not stored or queued. They are only tallied here and written
-// out in one statement per subscription: email.sent and email.bounced keep feeding the bounce rate (so
-// a burst cannot fake a high rate by dropping the denominator), and everything is counted as dropped.
-export type Overflow = { sent: number; bounced: number; dropped: number };
+// What the hook handler counts in memory instead of writing per event, written out in bulk every few
+// seconds. Most webhook traffic is email.sent, which never makes a push and only feeds the bounce rate:
+// it is counted here and never stored or queued. Events past a hook's limit are tallied the same way:
+// their email.sent/email.bounced still feed the bounce rate (so a burst cannot fake a high rate by
+// dropping the denominator), and they are counted as dropped. Every event marks its subscription seen.
+export type Tally = { sent: number; bounced: number; dropped: number };
 
-export class OverflowTally {
-  private bySub = new Map<string, Overflow>();
+export class EventTally {
+  private bySub = new Map<string, Tally>();
 
-  add(subscriptionId: string, type: string) {
-    const t = this.bySub.get(subscriptionId) ?? { sent: 0, bounced: 0, dropped: 0 };
+  private get(subscriptionId: string) {
+    let t = this.bySub.get(subscriptionId);
+    if (!t) this.bySub.set(subscriptionId, (t = { sent: 0, bounced: 0, dropped: 0 }));
+    return t;
+  }
+
+  // An accepted event: email.sent is counted; anything else goes through the queue and is only marked seen.
+  accept(subscriptionId: string, type: string) {
+    const t = this.get(subscriptionId);
+    if (type === 'email.sent') t.sent++;
+  }
+
+  // An event past the hook's limit.
+  drop(subscriptionId: string, type: string) {
+    const t = this.get(subscriptionId);
     if (type === 'email.sent') t.sent++;
     else if (type === 'email.bounced') t.bounced++;
     t.dropped++;
-    this.bySub.set(subscriptionId, t);
   }
 
   // Hands over what was tallied and starts over.
-  drain(): [string, Overflow][] {
+  drain(): [string, Tally][] {
     const out = [...this.bySub];
     this.bySub = new Map();
     return out;
+  }
+}
+
+// hook_id → subscription and signing secret, so a webhook needs no query before its signature is
+// checked. Entries live `ttlMs`; the routes that change a secret or remove subscriptions drop them at
+// once (one process serves everything). Hooks not connected yet are never cached, so a secret set a
+// moment ago works on the next delivery.
+export type Hook = { id: string; secret: string };
+
+export class HookCache {
+  private map = new Map<string, { hook: Hook; at: number }>();
+  private ttlMs: number;
+  private max: number;
+  private now: () => number;
+
+  constructor(ttlMs: number, max = 50_000, now: () => number = Date.now) {
+    this.ttlMs = ttlMs;
+    this.max = max;
+    this.now = now;
+  }
+
+  get(hookId: string): Hook | undefined {
+    const e = this.map.get(hookId);
+    if (!e) return undefined;
+    if (this.now() - e.at >= this.ttlMs) {
+      this.map.delete(hookId);
+      return undefined;
+    }
+    return e.hook;
+  }
+
+  set(hookId: string, hook: Hook) {
+    if (this.ttlMs <= 0) return; // 0 turns the cache off
+    this.map.delete(hookId);
+    // Full: the oldest entry goes (a Map keeps insertion order).
+    if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value!);
+    this.map.set(hookId, { hook, at: this.now() });
+  }
+
+  delete(hookId: string) {
+    this.map.delete(hookId);
+  }
+
+  clear() {
+    this.map.clear();
+  }
+
+  get size() {
+    return this.map.size;
   }
 }
