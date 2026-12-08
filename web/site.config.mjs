@@ -10,7 +10,7 @@ export default {
   ownerName: 'OPrimoDev',
   contactEmail: 'apps@oprimo.dev',
   dpoName: 'OPrimoDev',
-  legalUpdated: '2026-12-01', // date the current privacy policy and terms were published
+  legalUpdated: '2026-12-08', // date the current privacy policy and terms were published
 
   // Store links. Leave null until the listings are public; buttons then point to #download.
   appStoreUrl: null, // TODO: https://apps.apple.com/app/id6823974164
@@ -19,7 +19,7 @@ export default {
   testflightUrl: 'https://testflight.apple.com/join/PFABCp8g',
   // Android closed test: a Google Form collects the tester's Google account email, and the invite
   // to the Play closed track goes out by hand. The Android button uses it while playStoreUrl is null.
-  androidBetaFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe-XA9y3LIhO352j07ldAh9yx2lPN1aIuILw58a4O1LmoMJ5A/viewform',
+  androidBetaFormUrl: 'https://forms.gle/ghxuxkSR8gobSRS67',
 
   // Source code. GitHub links are hidden while this is null.
   repoUrl: 'https://github.com/lucianodiisouza/re-for-resend',

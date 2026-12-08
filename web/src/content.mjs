@@ -115,8 +115,9 @@ export const pt = (c) => ({
         ['Vercel e Hetzner', 'Hospedagem deste site (Vercel) e do relay (servidor na Hetzner).'],
         ['fdbk.online', 'Widget de sugestões e bugs neste site e no app. O que você escreve nele, e o email se você informar, fica no fdbk.online.'],
         ['Google Fonts', 'Fontes deste site. O navegador baixa os arquivos do Google, que recebe o seu IP.'],
+        ['Google Forms', 'Formulário do beta do Android. Guarda o email da conta Google do seu Android e, se você informar, outro email pra receber o convite. Usamos só pra te incluir no teste fechado do Google Play e mandar o link de entrada, e apagamos as respostas quando o app sair no Google Play. Você pode pedir a exclusão antes disso pelo email de contato.'],
       ] },
-      { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se o analytics virar opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
+      { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018), os emails do formulário do beta com base no seu consentimento ao enviá-lo (art. 7º, I) e o analytics com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se o analytics virar opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
         ['Acesso e portabilidade', 'Peça uma cópia dos dados do relay ligados ao seu aparelho.'],
         ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay: o app remove os webhooks do re: dos times conectados e o relay apaga na hora tudo que é do aparelho. Desinstalar o app apaga o cache local. No iOS, o Keychain pode guardar o token depois da desinstalação, então saia dos times antes de desinstalar.'],
         ['Prazo de resposta', 'Pedidos por email respondidos em até 15 dias.'],
@@ -294,8 +295,9 @@ export const en = (c) => ({
         ['Vercel and Hetzner', 'Hosting for this website (Vercel) and the relay (a server at Hetzner).'],
         ['fdbk.online', 'Feedback and bug widget on this site and in the app. What you write there, and your email if you provide it, is stored by fdbk.online.'],
         ['Google Fonts', 'This site’s fonts. Your browser downloads them from Google, which receives your IP address.'],
+        ['Google Forms', 'The Android beta form. It stores the Google account email on your Android and, if you give one, another email to receive the invite. We use them only to add you to the Google Play closed test and send you the link to join, and we delete the responses once the app is live on Google Play. You can ask us to delete yours sooner through the contact email.'],
       ] },
-      { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics becomes opt-in, switch the basis to consent -->'], list: [
+      { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, the beta form emails with the consent you give by sending it, and analytics under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics becomes opt-in, switch the basis to consent -->'], list: [
         ['Access and portability', 'Ask for a copy of the relay data tied to your device.'],
         ['Correction and deletion', 'In More, Alerts, tap Erase my relay data: the app removes re:’s webhooks from the connected teams and the relay immediately deletes everything tied to the device. Uninstalling the app removes the local cache. On iOS the Keychain may keep the token after uninstalling, so leave your teams first.'],
         ['Response time', 'Email requests are answered within 15 days.'],
