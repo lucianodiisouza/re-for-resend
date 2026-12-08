@@ -7,6 +7,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
 
 import {
   cancelBroadcast,
@@ -47,11 +48,14 @@ import type { Palette } from '@/theme/tokens';
 
 type Page<T> = { has_more: boolean; data: T[] };
 
-// Cursor pagination is the same everywhere: the next page starts after the last id.
+// Cursor pagination is the same everywhere: the next page starts after the last id. Back in the foreground,
+// the list on the screen in front refreshes its first page once stale; lists on screens behind it don't.
 export function useCursorList<T extends { id: string }>(key: unknown[], fetch: (after?: string) => Promise<Page<T>>) {
+  const focused = useIsFocused();
   const q = useInfiniteQuery({
     queryKey: key,
     staleTime: 60_000,
+    refetchOnWindowFocus: focused,
     // Switching a server-side filter (segment, status) keeps the current rows until the new ones arrive.
     placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
@@ -120,7 +124,12 @@ export function useTemplates() {
 }
 
 export function useTemplate(id: string | undefined) {
-  return useQuery({ queryKey: ['template', id], enabled: !!id, staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => getTemplate(id!)) });
+  return useQuery({
+    queryKey: ['template', id],
+    enabled: !!id,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => getTemplate(id!)),
+  });
 }
 
 // "editado há 3 h" within a day, then "editado em 3 de out.".
@@ -134,7 +143,11 @@ export function editedLabel(tr: (k: string, o?: Record<string, unknown>) => stri
 // ---- Segments and topics
 
 export function useSegments() {
-  return useQuery({ queryKey: ['segments'], staleTime: 5 * 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listSegments().then((r) => r.data)) });
+  return useQuery({
+    queryKey: ['segments'],
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => listSegments().then((r) => r.data)),
+  });
 }
 
 // Documented, but answers 404 on some accounts: then counts are simply not shown, and not retried.
@@ -143,17 +156,22 @@ export function useSegmentCounts() {
     queryKey: ['segment-counts'],
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: ({ signal }) => withReq({ signal }, async () => {
-      const r = await getSegmentCounts();
-      const by: Record<string, number> = {};
-      for (const d of r.data ?? []) by[d.id] = d.all_contacts ?? 0;
-      return { total: r.totals.all_contacts ?? null, by };
-    }),
+    queryFn: ({ signal }) =>
+      withReq({ signal }, async () => {
+        const r = await getSegmentCounts();
+        const by: Record<string, number> = {};
+        for (const d of r.data ?? []) by[d.id] = d.all_contacts ?? 0;
+        return { total: r.totals.all_contacts ?? null, by };
+      }),
   });
 }
 
 export function useTopics() {
-  return useQuery({ queryKey: ['topics'], staleTime: 5 * 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listTopics().then((r) => r.data)) });
+  return useQuery({
+    queryKey: ['topics'],
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => listTopics().then((r) => r.data)),
+  });
 }
 
 // ---- Contacts
@@ -169,7 +187,12 @@ export function useContacts(segmentId?: string) {
 }
 
 export function useContact(id: string | undefined) {
-  return useQuery({ queryKey: ['contact', id], enabled: !!id, staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => getContact(id!)) });
+  return useQuery({
+    queryKey: ['contact', id],
+    enabled: !!id,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => getContact(id!)),
+  });
 }
 
 export function useContactSegments(id: string | undefined) {
@@ -291,7 +314,10 @@ export function useSetContactTopic() {
     onMutate: ({ id, topic, subscription }) => {
       const key = ['contact', id, 'topics'];
       const before = qc.getQueryData<ContactTopic[]>(key);
-      qc.setQueryData<ContactTopic[]>(key, (l = []) => [...l.filter((x) => x.id !== topic.id), { ...topic, subscription }]);
+      qc.setQueryData<ContactTopic[]>(key, (l = []) => [
+        ...l.filter((x) => x.id !== topic.id),
+        { ...topic, subscription },
+      ]);
       return { before };
     },
     onError: (_e, { id }, ctx) => qc.setQueryData(['contact', id, 'topics'], ctx?.before),
