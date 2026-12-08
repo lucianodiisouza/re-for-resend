@@ -163,7 +163,7 @@ export default (c) => ({
 <ul>
   <li>Token de push do aparelho e idioma.</li>
   <li>Código do time (SHA-256 do ID do time), nome do time como aparece no app, ID do webhook e signing secret.</li>
-  <li>Preferências de alerta (eventos, limite, não perturbe, fuso, endereços VIP) e contadores pras regras.</li>
+  <li>Preferências de alerta (eventos, limite, não perturbe, fuso, endereços VIP, domínios silenciados por até 7 dias) e contadores pras regras.</li>
   <li>De cada evento de alerta, só destinatário, remetente, assunto, IDs e o nome e status do domínio, até a notificação sair. Do <code>email.sent</code>, só a contagem.</li>
 </ul>
 <p><strong>Nunca recebe</strong> o seu token da Resend nem corpo ou anexos de email. A notificação mostra o nome do time, o destinatário ou remetente e o assunto (ou o domínio), e leva o código do time e os IDs do email pras ações. Ela passa pelo Expo, pela Apple e pelo Google. Um aparelho que não abre o app há 180 dias é apagado do relay.</p>
@@ -665,7 +665,7 @@ npm start</code></pre>
 <ul>
   <li>The device push token and language.</li>
   <li>A team code (SHA-256 of the team ID), the team name as shown in the app, the webhook ID and the signing secret.</li>
-  <li>Alert preferences (events, limit, do not disturb, time zone, VIP addresses) and counters for the rules.</li>
+  <li>Alert preferences (events, limit, do not disturb, time zone, VIP addresses, domains muted for up to 7 days) and counters for the rules.</li>
   <li>From each alert event, only recipient, sender, subject, IDs, and domain name and status, until the notification goes out. Of <code>email.sent</code>, only the count.</li>
 </ul>
 <p>It <strong>never receives</strong> your Resend token or email bodies and attachments. The notification shows the team name, the recipient or sender and the subject (or the domain), and carries the team code and email IDs for its actions. It passes through Expo, Apple and Google. A device that hasn’t opened the app in 180 days is deleted from the relay.</p>
