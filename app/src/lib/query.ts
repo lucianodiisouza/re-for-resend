@@ -72,6 +72,7 @@ const PERSISTED = new Set([
   'domains',
   'usage',
   'emails',
+  'received',
   'inboxes',
   'threads',
   'broadcasts',

@@ -153,6 +153,52 @@ export function getEmail(id: string, team?: string) {
   return api<Email>(`/emails/${encodeURIComponent(id)}`, { team });
 }
 
+// ---- Received emails (inbound on a receiving domain, outside Inboxes) ----
+
+export type ReceivedAttachmentMeta = {
+  id: string;
+  filename: string;
+  content_type: string;
+  content_disposition: string | null;
+  content_id: string | null;
+  size: number;
+};
+export type ReceivedSummary = {
+  id: string;
+  to: string[];
+  from: string;
+  created_at: string;
+  subject: string;
+  cc: string[];
+  bcc: string[];
+  reply_to: string[];
+  message_id: string;
+  attachments: ReceivedAttachmentMeta[];
+};
+export type AuthResult = 'pass' | 'fail' | 'gray' | 'processing_failed' | 'unknown';
+export type ReceivedEmail = ReceivedSummary & {
+  html: string | null;
+  text: string | null;
+  headers: Record<string, string> | null;
+  received_for?: string[];
+  authentication: { spf: AuthResult; dkim: AuthResult; dmarc: AuthResult } | null;
+  raw: { download_url: string; expires_at: string } | null;
+};
+export type ReceivedAttachment = ReceivedAttachmentMeta & { download_url: string; expires_at: string };
+
+export function listReceived(q: { limit?: number; after?: string; to?: string } = {}) {
+  return api<List<ReceivedSummary>>('/emails/receiving', { query: q });
+}
+
+export function getReceived(id: string) {
+  return api<ReceivedEmail>(`/emails/receiving/${enc(id)}`);
+}
+
+// Download URLs are signed and short-lived: fetched when the email opens, never persisted.
+export function listReceivedAttachments(id: string) {
+  return api<List<ReceivedAttachment>>(`/emails/receiving/${enc(id)}/attachments`, { query: { limit: 100 } });
+}
+
 export function shareEmail(id: string, expires_in = '48h') {
   return api<{ id: string; url: string }>(`/emails/${encodeURIComponent(id)}/share`, {
     method: 'POST',
