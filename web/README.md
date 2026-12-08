@@ -1,6 +1,6 @@
 # re: · web
 
-Site of **re:** at `tryre.dev`: landing, docs, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
+Site of **re:** (the official one is at `tryre.dev`): landing, docs, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
 
 Small static site with no dependencies, deployed on **Vercel**. `build.mjs` writes `dist/`, and Vercel serves it as static files (`vercel.json`). `serve.mjs` is only for local preview and mimics the same clean URLs and headers.
 
@@ -43,79 +43,43 @@ Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. 
 - `sitemap.xml` lists every page with its hreflang twin and `lastmod`. `404.html` is `noindex`. `site.webmanifest` for install metadata.
 - When `appStoreUrl` is set, pages get the `apple-itunes-app` smart banner meta.
 
-## Before going live (TODOs)
+## Make it yours
 
-Search for `TODO` and `[` placeholders. Values still in brackets show up highlighted in orange on the page.
-
-- `site.config.mjs`: `appStoreUrl` and `playStoreUrl` (buttons point to `#download` while null) and `statusUrl`. `repoUrl` is set (the repository is public) and `relayHost` is `relay.tryre.dev`, live. When the legal texts change, bump `legalUpdated`.
-- `src/content.mjs` (HTML comments, not rendered): relay event and log retention; the legal basis for analytics if it becomes opt-in.
-- The legal texts are a good-faith draft, not legal advice. Have them reviewed before launch.
+A fork that hosts its own site changes `site.config.mjs` (domain, name, contact, store links, relay host,
+OAuth redirects) and the copy in `src/content.mjs` and `src/docs.mjs`. Values still in `[brackets]` show up
+highlighted in orange on the page, and `TODO` comments mark what's left. The legal texts describe the
+official re: and are not legal advice: write your own before you publish.
 
 ## OAuth CIMD
 
-`https://tryre.dev/oauth/client.json` is generated from `site.config.mjs` and follows [Resend's guide](https://resend.com/docs/guides/building-a-resend-oauth-client.md):
+`/oauth/client.json` is generated from `site.config.mjs` and follows [Resend's guide](https://resend.com/docs/guides/building-a-resend-oauth-client.md):
 
 - `client_id` is the document's own URL, character for character. **Changing the domain or path creates a new client, and every user has to sign in again.** Treat the URL as permanent.
 - Resend doesn't follow redirects: the URL has to answer 200 directly. Don't put a redirect on the apex (no apex → www) and don't move the file.
 - `token_endpoint_auth_method: none`, `response_types: ["code"]`, `grant_types` with `authorization_code` and `refresh_token`, and an explicit `scope` (`full_access emails:send`, so a user who picks "Sending access" on the consent screen still completes sign-in).
-- `redirect_uris`: `re://oauth/callback` plus two dev redirects, `exp://127.0.0.1:8081/--/oauth/callback` and `exp://localhost:8081/--/oauth/callback`. An Expo Go session on a LAN IP (`exp://192.168.x.x:8081/…`) isn't covered. Add it to `site.config.mjs` if you need it, up to 10 URIs.
-- `logo_uri` is on the same host, so the consent screen shows the re: icon. The build fails if the JSON passes 5 KB (today it's ~500 bytes).
+- `redirect_uris`: your app's scheme (`re://oauth/callback` for the official app) plus two dev redirects, `exp://127.0.0.1:8081/--/oauth/callback` and `exp://localhost:8081/--/oauth/callback`. An Expo Go session on a LAN IP (`exp://192.168.x.x:8081/…`) isn't covered. Add it to `site.config.mjs` if you need it, up to 10 URIs.
+- `logo_uri` is on the same host, so the consent screen shows your icon. The build fails if the JSON passes 5 KB (today it's ~500 bytes).
 - Resend caches the document for 5 min to 24 h (`max-age`, here 300 s). Changes take up to 5 minutes to show up.
 
-Once the site is live:
+Once your site is live:
 
 ```bash
-curl -si https://tryre.dev/oauth/client.json
+curl -si https://example.com/oauth/client.json
 ```
 
-It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the URL. The app already uses this URL as `OAUTH_CLIENT_ID` (`app/src/lib/config.ts`). A fork hosts its own CIMD and sets `EXPO_PUBLIC_OAUTH_CLIENT_ID` (see the self-host docs page).
+It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the URL. Point the app at it with `EXPO_PUBLIC_OAUTH_CLIENT_ID` (see the self-host docs page).
 
-## Deploy (Vercel)
+## Deploy
 
-The Vercel project `re-web` builds this folder (Root Directory `web`, with an Ignored Build Step `git diff --quiet HEAD^ HEAD -- .` so commits that only touch the app or the relay skip the deploy). Every push to `main` that changes `web/` deploys to production at tryre.dev. `vercel.json` has everything the project needs:
+`node build.mjs` writes a plain static site to `dist/`, so any static host works. The host has to:
 
-- `framework: null`, no install step, `buildCommand: node build.mjs`, `outputDirectory: dist`.
-- `cleanUrls: true`: `privacy.html` answers at `/privacy` (same for `/terms`, `/support`, `/en/…`). Visiting `/privacy.html` redirects 308 to `/privacy`. The app doesn't use `.html`, so that's fine. `trailingSlash` is left at its default, so `/en` and `/en/` both work.
-- `/oauth/client.json` goes out with `Content-Type: application/json` and `Cache-Control: public, max-age=300, must-revalidate`. That's 5 minutes, the minimum Resend uses anyway, so a change to the document reaches Resend fast.
+- answer `/privacy`, `/terms`, `/support` and `/en/…` without `.html` (the app opens those URLs);
+- serve `/oauth/client.json` as `application/json` with a 200, never a redirect. A short cache (`max-age=300`) lets a change reach Resend fast.
 
-### Option A: git import (recommended)
+`vercel.json` already does both on Vercel (`cleanUrls`, the CIMD headers, `buildCommand: node build.mjs`, `outputDirectory: dist`). To deploy there:
 
-1. Vercel → Add New → Project → import this repository and set Root Directory to `web`.
-2. Leave Framework Preset as "Other". The build and output settings come from `vercel.json`, so you don't need to fill anything in.
-3. Every push to `main` becomes production. Branches get preview URLs (`*.vercel.app`, `noindex`).
+1. Vercel → Add New → Project → import your fork and set Root Directory to `web`. Leave Framework Preset as "Other": the rest comes from `vercel.json`.
+2. Optional: an Ignored Build Step of `git diff --quiet HEAD^ HEAD -- .` skips deploys for commits that only touch `app/` or `relay/`.
+3. Add your domain in Settings → Domains. **Make the apex the primary domain and redirect `www` to it**, not the other way around: Vercel suggests apex → www, and that redirect breaks the CIMD.
 
-### Option B: Vercel CLI
-
-```bash
-npx vercel@latest link
-```
-
-```bash
-npx vercel@latest --prod
-```
-
-`link` creates the project (or attaches to an existing one) and writes `.vercel/`, which is already in `.gitignore`. `--prod` builds with `vercel.json` and publishes. Without `--prod`, it creates a preview.
-
-### Custom domain
-
-In the project: Settings → Domains → Add `tryre.dev` (or `npx vercel@latest domains add tryre.dev re-web`). Vercel suggests adding `www` too. **Make `tryre.dev` the primary domain and set `www.tryre.dev` to redirect to it.** Vercel's default suggestion is the reverse (apex → www), and that breaks the CIMD: Resend doesn't follow redirects, and the `client_id` is `https://tryre.dev/oauth/client.json`.
-
-## DNS for tryre.dev (Namecheap → Domain List → Manage → Advanced DNS)
-
-Set up on 2026-10-17 (apex A and `www` CNAME below, plus the relay records). Namecheap keeps the DNS. You don't need to move nameservers.
-
-| Type | Host | Value | Note |
-|---|---|---|---|
-| A | `@` | `76.76.21.21` | Vercel's classic IP. Newer projects may show another one (e.g. `216.198.79.1`). **Use whatever the domain card in Vercel shows.** |
-| CNAME | `www` | `cname.vercel-dns.com.` | Vercel now shows a per-project value (e.g. `d1d4fc829fe7bc7c.vercel-dns-017.com`). **Prefer the one on the card.** |
-| TXT | `_vercel` | value Vercel shows | only if Vercel asks to verify the domain (domain in use by another Vercel account/team) |
-| A | `relay` | IP of the server running Coolify | the relay (`relay/`). It's the host the webhooks use (`relayHost` in `site.config.mjs`) |
-
-Before saving:
-
-- Remove the default Namecheap records: the `URL Redirect Record` on `@` and the `CNAME www → parkingpage.namecheap.com`. If they stay, the apex responds with a redirect and the CIMD breaks.
-- Don't create an `AAAA` on `@` (Vercel doesn't support IPv6 for domains on external DNS). If you ever create a `CAA`, it has to allow `letsencrypt.org`.
-
-Values checked in Vercel's docs on 2026-10-17 ([add a domain](https://vercel.com/docs/domains/working-with-domains/add-a-domain), [A record and CAA](https://vercel.com/kb/guide/a-record-and-caa-with-vercel)). The domain card in the dashboard is the source of truth.
-
-**Email (optional, if the contact is `@tryre.dev`):** Namecheap's Email Forwarding creates the MX and SPF records. If you send from `tryre.dev` through Resend, add the records the Resend dashboard shows (MX/TXT on `send`, DKIM on `resend._domainkey`).
+At your DNS provider, follow the records the Vercel domain card shows. Remove any parking or redirect records the registrar created on the apex, or the CIMD answers with a redirect.

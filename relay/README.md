@@ -109,9 +109,5 @@ npm test                  # unit tests
 npx tsx scripts/e2e.ts    # end to end, with EXPO_PUSH_URL=http://localhost:8790/--/api/v2/push
 ```
 
-Deploy (official instance): Coolify at https://panel.oprimo.dev, project `re-relay`, one environment, base
-directory `/relay`, watch paths `relay/**`. Every push to `main` that touches `relay/`
-builds with Railpack (`npm run build`, `npm start`, port 8787) and deploys to https://relay.tryre.dev;
-the new container only takes traffic once `/health` passes. There is no staging, so run the tests and
-the local e2e before pushing. Variables live in Coolify: `DATABASE_URL` (internal URL of the `relay-db`
-resource), `PUBLIC_URL`, `PORT`, optionally `EXPO_ACCESS_TOKEN` (see `.env.example`). `relay-db` is Postgres 18, backed up daily at 04:15 UTC to R2.
+Deploying: any platform that builds with `npm run build`, starts with `npm start` and uses `GET /health`
+as its healthcheck works (see Self-host). Run the tests and the e2e locally before you deploy.
