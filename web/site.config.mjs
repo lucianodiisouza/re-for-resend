@@ -17,6 +17,9 @@ export default {
   playStoreUrl: null, // TODO: https://play.google.com/store/apps/details?id=dev.oprimo.re
   // Public TestFlight link (open beta). The iPhone button uses it while appStoreUrl is null.
   testflightUrl: 'https://testflight.apple.com/join/PFABCp8g',
+  // Android closed test: a Google Form collects the tester's Google account email, and the invite
+  // to the Play closed track goes out by hand. The Android button uses it while playStoreUrl is null.
+  androidBetaFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe-XA9y3LIhO352j07ldAh9yx2lPN1aIuILw58a4O1LmoMJ5A/viewform',
 
   // Source code. GitHub links are hidden while this is null.
   repoUrl: 'https://github.com/lucianodiisouza/re-for-resend',

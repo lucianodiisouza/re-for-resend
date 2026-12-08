@@ -33,7 +33,7 @@ export default (c) => ({
 </ul>
 
 <h2 id="platforms">Plataformas</h2>
-<p>iPhone (App Store) e Android (Google Play), com o mesmo layout nas duas. O app está em português e inglês, troca de idioma na hora em <strong>Ajustes › Idioma</strong> e tem tema escuro (padrão), claro ou do sistema. No iPhone, o beta está aberto no TestFlight; as lojas ainda não estão no ar.</p>
+<p>iPhone (App Store) e Android (Google Play), com o mesmo layout nas duas. O app está em português e inglês, troca de idioma na hora em <strong>Ajustes › Idioma</strong> e tem tema escuro (padrão), claro ou do sistema. O beta está aberto (TestFlight no iPhone, teste fechado do Google Play no Android); as lojas ainda não estão no ar.</p>
 
 <h2 id="free-and-open">Grátis e open source</h2>
 <p>O re: é grátis, com tudo liberado pra todo mundo: vários times, widgets e Live Activity, regras avançadas de alerta, ações na notificação, Siri e Atalhos e ícones alternativos. Sem conta, sem assinatura e sem compra. O código é aberto, e dá pra rodar o seu próprio relay. Veja <a href="/docs/self-host">Rodar o seu próprio</a>.</p>
@@ -62,6 +62,7 @@ export default (c) => ({
 <h2 id="install">Instalar</h2>
 <p>O re: vai estar na App Store e no Google Play. As páginas das lojas ainda não estão no ar: os links aparecem aqui e em <a href="/">tryre.dev</a> quando forem publicadas.</p>
 ${c.testflightUrl ? `<p><strong>iPhone, agora:</strong> o beta está aberto no TestFlight. Instale o app <a href="https://apps.apple.com/app/testflight/id899247664">TestFlight</a> e abra <a href="${c.testflightUrl}">${c.testflightUrl.replace(/^https?:\/\//, '')}</a> no iPhone. Não precisa de convite.</p>` : ''}
+${c.androidBetaFormUrl ? `<p><strong>Android, agora:</strong> o app está num teste fechado do Google Play. <a href="${c.androidBetaFormUrl}">Peça o convite</a> com o email da conta Google do seu Android, e o link de entrada chega por email.</p>` : ''}
 <!-- TODO: trocar por links reais quando c.appStoreUrl e c.playStoreUrl existirem -->
 <p>Você precisa de uma conta Resend com pelo menos um time. Não precisa criar conta no re:.</p>
 
@@ -544,7 +545,7 @@ npm start</code></pre>
 </ul>
 
 <h2 id="platforms">Platforms</h2>
-<p>iPhone (App Store) and Android (Google Play), with the same layout on both. The app is in English and Portuguese, switches language instantly in <strong>Settings › Language</strong>, and has a dark (default), light or system theme. On iPhone, the beta is open on TestFlight; the store listings are not live yet.</p>
+<p>iPhone (App Store) and Android (Google Play), with the same layout on both. The app is in English and Portuguese, switches language instantly in <strong>Settings › Language</strong>, and has a dark (default), light or system theme. The beta is open (TestFlight on iPhone, a Google Play closed test on Android); the store listings are not live yet.</p>
 
 <h2 id="free-and-open">Free and open source</h2>
 <p>re: is free, with everything unlocked for everyone: multiple teams, widgets and Live Activity, advanced alert rules, notification actions, Siri and Shortcuts, and alternate icons. No account, no subscription and no purchase. The code is open, and you can run your own relay. See <a href="/en/docs/self-host">Self-hosting</a>.</p>
@@ -573,6 +574,7 @@ npm start</code></pre>
 <h2 id="install">Install</h2>
 <p>re: will be on the App Store and Google Play. The store listings are not live yet: the links will show up here and on <a href="/en">tryre.dev</a> once they’re published.</p>
 ${c.testflightUrl ? `<p><strong>iPhone, now:</strong> the beta is open on TestFlight. Install the <a href="https://apps.apple.com/app/testflight/id899247664">TestFlight</a> app and open <a href="${c.testflightUrl}">${c.testflightUrl.replace(/^https?:\/\//, '')}</a> on your iPhone. No invite needed.</p>` : ''}
+${c.androidBetaFormUrl ? `<p><strong>Android, now:</strong> the app is in a Google Play closed test. <a href="${c.androidBetaFormUrl}">Request an invite</a> with the Google account email on your Android, and the link to join arrives by email.</p>` : ''}
 <!-- TODO: replace with real links once c.appStoreUrl and c.playStoreUrl exist -->
 <p>You need a Resend account with at least one team. There’s no re: account to create.</p>
 
