@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+
 import { api, currentReq } from './client';
 
 // Typed slices of the Resend API that the app uses. Field names follow the API as-is.
@@ -939,8 +941,9 @@ export function createContactImport(input: {
   topics?: { id: string; subscription: 'opt_in' | 'opt_out' }[];
 }) {
   const form = new FormData();
-  // React Native uploads a local file given as { uri, name, type }.
-  form.append('file', { uri: input.file.uri, name: input.file.name, type: 'text/csv' } as unknown as Blob);
+  // Expo's fetch takes a file-system File (it reads its bytes; the part's filename is the file's own name).
+  // A React Native { uri, name, type } object fails there with "Unsupported FormDataPart implementation".
+  form.append('file', new File(input.file.uri) as unknown as Blob);
   form.append('column_map', JSON.stringify(input.columnMap));
   form.append('on_conflict', input.onConflict);
   if (input.segments?.length) form.append('segments', JSON.stringify(input.segments));

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
-import { File, FileMode, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Alert } from 'react-native';
 
 import { withReq } from '@/api/client';
@@ -274,8 +274,12 @@ export function toCommaCsv(text: string, delimiter: Delimiter): string {
 export async function uploadableCsv(csv: PickedCsv): Promise<{ uri: string; name: string }> {
   if (csv.delimiter === ',') return { uri: csv.uri, name: csv.name };
   const text = await new File(csv.uri).text();
-  const out = new File(Paths.cache, `import-${Date.now()}.csv`);
+  // In a folder of its own, under the picked file's name: the upload's filename is the file's.
+  const dir = new Directory(Paths.cache, 'import');
+  dir.create({ idempotent: true, intermediates: true });
+  const name = csv.name.replace(/\.(csv|txt|tsv)$/i, '') + '.csv';
+  const out = new File(dir, name);
   out.create({ overwrite: true });
   await out.write(toCommaCsv(text, csv.delimiter));
-  return { uri: out.uri, name: csv.name.replace(/\.(csv|txt|tsv)$/i, '') + '.csv' };
+  return { uri: out.uri, name };
 }
