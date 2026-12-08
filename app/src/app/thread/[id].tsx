@@ -10,6 +10,7 @@ import {
   MailOpen,
   Paperclip,
   Plus,
+  SlidersHorizontal,
   Tag,
   Trash2,
 } from 'lucide-react-native';
@@ -31,11 +32,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ThreadEmail } from '@/api/inboxes';
-import { Avatar, LabelPill } from '@/components/avatar';
+import { Avatar, LabelDot, LabelPill } from '@/components/avatar';
+import { LabelEditor, nextTone } from '@/components/label-editor';
 import { SkeletonList, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
-import { Prompt } from '@/components/prompt';
 import {
   parseAddress,
   plainBody,
@@ -44,7 +45,8 @@ import {
   useLabels,
   useReply,
   useThreadEmails,
-  useToggleLabel,
+  useSetThreadLabels,
+  useThreadSummary,
   cachedThread,
   useTrashThread,
   useUpdateThread,
@@ -66,6 +68,8 @@ export default function ThreadScreen() {
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const thread = useCachedThread(inboxId, id);
+  const summary = useThreadSummary(inboxId, id, !thread);
+  const labelsNow = thread?.labels ?? summary.data?.labels;
   const inbox = useInboxes().data?.find((i) => i.id === inboxId);
   const emails = useThreadEmails(inboxId, id);
   const update = useUpdateThread(inboxId);
@@ -186,9 +190,9 @@ export default function ThreadScreen() {
         keyboardDismissMode="interactive"
         onContentSizeChange={() => msgs.length > 1 && scroll.current?.scrollToEnd({ animated: false })}>
         <View style={{ gap: 8 }}>
-          {!!thread?.labels.length && (
+          {!!labelsNow?.length && (
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-              {thread.labels.map((l) => (
+              {labelsNow.map((l) => (
                 <LabelPill key={l.id} label={l} />
               ))}
             </View>
@@ -244,7 +248,7 @@ export default function ThreadScreen() {
         visible={labelsOpen}
         inboxId={inboxId}
         threadId={id}
-        current={thread?.labels.map((l) => l.id) ?? []}
+        current={labelsNow?.map((l) => l.id)}
         onClose={() => setLabelsOpen(false)}
       />
     </KeyboardAvoidingView>
@@ -261,26 +265,40 @@ function LabelSheet({
   visible: boolean;
   inboxId: string;
   threadId: string;
-  current: string[];
+  // undefined while the thread's labels are unknown: setting them would wipe the ones it has.
+  current: string[] | undefined;
   onClose: () => void;
 }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const labels = useLabels(visible ? inboxId : undefined);
-  const toggle = useToggleLabel(inboxId, threadId);
+  const setLabels = useSetThreadLabels(inboxId, threadId);
   const create = useCreateLabel(inboxId);
-  const [on, setOn] = useState<string[]>(current);
+  const [on, setOn] = useState<string[]>(current ?? []);
   const [creating, setCreating] = useState(false);
+  // The labels can arrive after the sheet opened (a thread fetched on its own); follow them while
+  // nothing is being saved.
+  const known = current?.join(',');
+  const [seen, setSeen] = useState(known);
+  if (known !== seen) {
+    setSeen(known);
+    if (current && !setLabels.isPending) setOn(current);
+  }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onShow={() => setOn(current)} onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onShow={() => setOn(current ?? [])}
+      onRequestClose={onClose}>
       <Pressable style={[styles.scrim, { backgroundColor: t.scrim }]} onPress={onClose}>
         <Pressable style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
           <Text variant="header" style={{ paddingVertical: 8 }}>
             {tr('mail.labels')}
           </Text>
-          {labels.isPending ? (
+          {labels.isPending || !current ? (
             <SkeletonRows rows={3} dot />
           ) : (
             (labels.data ?? []).map((l) => {
@@ -291,43 +309,64 @@ function LabelSheet({
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked }}
                   onPress={() => {
-                    setOn((x) => (checked ? x.filter((i) => i !== l.id) : [...x, l.id]));
-                    toggle.mutate({ labelId: l.id, on: !checked });
+                    // The whole set goes in one call (Set Thread Labels), so taps never race each other.
+                    const next = checked ? on.filter((i) => i !== l.id) : [...on, l.id];
+                    setOn(next);
+                    setLabels.mutate(
+                      { ids: next },
+                      {
+                        onError: (e) => {
+                          setOn(current ?? []);
+                          Alert.alert(tr('inboxTools.setError'), e.message);
+                        },
+                      },
+                    );
                   }}
                   style={[styles.labelRow, { borderColor: t.divider }]}>
-                  <View style={[styles.swatch, { backgroundColor: l.color }]} />
+                  <LabelDot color={l.color} />
                   <Text style={{ flex: 1 }}>{l.name}</Text>
                   {checked && <Check size={18} color={t.text} strokeWidth={2.4} />}
                 </Pressable>
               );
             })
           )}
-          <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.labelRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setCreating(true)}
+            style={[styles.labelRow, { borderColor: t.divider }]}>
             <Plus size={18} color={t.muted} strokeWidth={2} />
             <Text muted>{tr('mail.newLabel')}</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onClose();
+              router.push({ pathname: '/labels', params: { inbox: inboxId } });
+            }}
+            style={[styles.labelRow, { borderBottomWidth: 0 }]}>
+            <SlidersHorizontal size={18} color={t.muted} strokeWidth={2} />
+            <Text muted>{tr('inboxTools.manageLabels')}</Text>
+          </Pressable>
         </Pressable>
       </Pressable>
-      <Prompt
+      <LabelEditor
         visible={creating}
-        title={tr('mail.newLabel')}
-        action={tr('newContact.add')}
+        suggested={nextTone((labels.data ?? []).map((l) => l.color))}
         busy={create.isPending}
-        input={{ maxLength: 40, placeholder: tr('segments.namePlaceholder') }}
         onClose={() => setCreating(false)}
-        onSubmit={(name) =>
+        onSubmit={({ name, color }) =>
           create.mutate(
-            { name, color: LABEL_COLORS[(labels.data?.length ?? 0) % LABEL_COLORS.length] },
-            { onSuccess: () => setCreating(false), onError: (e) => Alert.alert(tr('segments.createError'), e.message) },
+            { name, color },
+            {
+              onSuccess: () => setCreating(false),
+              onError: (e) => Alert.alert(tr('inboxTools.createError'), e.message),
+            },
           )
         }
       />
     </Modal>
   );
 }
-
-// New labels cycle through distinct hues; the user can recolor on the dashboard.
-const LABEL_COLORS = ['#E93D82', '#00A2C7', '#46A758', '#F76B15', '#8E4EC6', '#FFB224'];
 
 function Message({ m }: { m: ThreadEmail }) {
   const { t } = useTheme();
@@ -380,7 +419,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  swatch: { width: 12, height: 12, borderRadius: 6 },
   topBar: { paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-between' },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24, gap: 14 },

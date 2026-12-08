@@ -186,3 +186,87 @@ export function removeThreadLabel(inboxId: string, threadId: string, labelId: st
     method: 'DELETE',
   });
 }
+
+// --- Labels and agent settings ---
+// Checked against the reference pages on 2026-12-08: Update Label, Delete Label, Set Thread Labels,
+// Retrieve/Update Agent Settings. There is no REST endpoint to assign a thread or to list a thread's
+// events: assignment exists only on the dashboard, by the inbox agent and in webhooks.
+
+// PATCH /inboxes/:inbox/labels/:label · omitted fields keep their value · 422 on a duplicate name.
+export function updateLabel(inboxId: string, labelId: string, body: { name?: string; color?: string }) {
+  return api<{ object: 'inbox_label'; id: string }>(`/inboxes/${enc(inboxId)}/labels/${enc(labelId)}`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+// DELETE /inboxes/:inbox/labels/:label · also takes the label off every thread that has it.
+export function deleteLabel(inboxId: string, labelId: string) {
+  return api<{ object: 'inbox_label'; id: string; deleted: boolean }>(
+    `/inboxes/${enc(inboxId)}/labels/${enc(labelId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+// PUT /inboxes/:inbox/threads/:thread/labels · the thread ends up with exactly these labels, atomically.
+// An empty array clears them; an unknown id answers 404 and changes nothing.
+export function setThreadLabels(inboxId: string, threadId: string, labels: string[]) {
+  return api<{ object: 'list'; data: Label[] }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/labels`, {
+    method: 'PUT',
+    body: { labels },
+  });
+}
+
+// GET /inboxes/:inbox/threads/:thread · the summary only (no messages, no counts).
+export type ThreadSummary = {
+  object: 'inbox_thread';
+  id: string;
+  subject: string | null;
+  folder: Folder;
+  labels: Label[];
+  read: boolean;
+};
+
+export function getThread(inboxId: string, threadId: string) {
+  return api<ThreadSummary>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}`);
+}
+
+export const AGENT_TONES = [
+  'concise_professional',
+  'concise_casual',
+  'expanded_professional',
+  'expanded_casual',
+] as const;
+export type AgentTone = (typeof AGENT_TONES)[number];
+
+export const AGENT_ACTIONS = [
+  'draft_reply',
+  'forward_thread',
+  'add_labels',
+  'assign_thread',
+  'mark_as_spam',
+  'archive',
+  'move_to_trash',
+] as const;
+export type AgentAction = (typeof AGENT_ACTIONS)[number];
+
+// The built-in agent runs once the inbox has instructions and at least one action. It never sends:
+// replies and forwards are saved as drafts.
+export type InboxAgent = {
+  object: 'inbox_agent';
+  instructions: string | null;
+  tone: AgentTone | null;
+  actions: AgentAction[];
+};
+
+export function getInboxAgent(inboxId: string) {
+  return api<InboxAgent>(`/inboxes/${enc(inboxId)}/agent`);
+}
+
+// At least one field. `actions` replaces the whole set; null clears instructions or tone.
+export function updateInboxAgent(
+  inboxId: string,
+  body: { instructions?: string | null; tone?: AgentTone | null; actions?: AgentAction[] },
+) {
+  return api<{ object: 'inbox_agent'; id: string }>(`/inboxes/${enc(inboxId)}/agent`, { method: 'PATCH', body });
+}

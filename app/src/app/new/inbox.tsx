@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Copy } from 'lucide-react-native';
+import { Bot, ChevronRight, Copy } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
@@ -208,6 +208,24 @@ function Edit({ inbox }: { inbox: Inbox }) {
         setFromName={setFromName}
         placeholder={inbox.email_address}
       />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/inbox-agent', params: { inbox: inbox.id } })}
+        style={({ pressed }) => [
+          styles.card,
+          styles.copyRow,
+          { backgroundColor: t.surface, borderColor: t.border, minHeight: 52, paddingVertical: 10 },
+          pressed && { opacity: 0.6 },
+        ]}>
+        <Bot size={18} color={t.text} strokeWidth={2} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="bodyMedium">{tr('inboxTools.agent')}</Text>
+          <Text variant="caption" muted numberOfLines={2}>
+            {tr('inboxTools.agentRowHint')}
+          </Text>
+        </View>
+        <ChevronRight size={16} color={t.muted} strokeWidth={2} />
+      </Pressable>
       {!!inbox.receiving_address && (
         <View style={{ gap: 6 }}>
           <Text variant="section">{tr('inboxes.receiving')}</Text>
