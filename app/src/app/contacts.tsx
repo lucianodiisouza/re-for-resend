@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Ellipsis } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Contact } from '@/api/resend';
@@ -39,7 +40,9 @@ export default function Contacts() {
 
   const rows = useMemo(() => {
     if (!s) return list.items;
-    const found = list.items.filter((c) => c.email.toLowerCase().includes(s) || contactName(c).toLowerCase().includes(s));
+    const found = list.items.filter(
+      (c) => c.email.toLowerCase().includes(s) || contactName(c).toLowerCase().includes(s),
+    );
     if (lookup.data && !found.some((c) => c.id === lookup.data!.id)) found.unshift(lookup.data);
     return found;
   }, [list.items, s, lookup.data]);
@@ -59,10 +62,25 @@ export default function Contacts() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar>
-        <AddButton
-          label={tr('newContact.title')}
-          onPress={() => router.push({ pathname: '/new/contact', params: segment === ALL ? {} : { segment } })}
-        />
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr('contactData.menu')}
+            onPress={() =>
+              Alert.alert(tr('contacts.title'), undefined, [
+                { text: tr('contactData.propertiesTitle'), onPress: () => router.push('/contact-properties') },
+                { text: tr('contactData.importsTitle'), onPress: () => router.push('/contact-imports') },
+                { text: tr('form.cancel'), style: 'cancel' },
+              ])
+            }
+            style={styles.menu}>
+            <Ellipsis size={22} color={t.text} strokeWidth={2} />
+          </Pressable>
+          <AddButton
+            label={tr('newContact.title')}
+            onPress={() => router.push({ pathname: '/new/contact', params: segment === ALL ? {} : { segment } })}
+          />
+        </View>
       </TopBar>
       <View style={styles.header}>
         <Title title={tr('contacts.title')} subtitle={subtitle} />
@@ -84,9 +102,7 @@ export default function Contacts() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
-        refreshControl={
-          <PullRefresh onRefresh={() => list.refetch()} />
-        }
+        refreshControl={<PullRefresh onRefresh={() => list.refetch()} />}
         onEndReached={query ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
@@ -144,6 +160,8 @@ function Row({ item, first, last }: { item: Contact; first: boolean; last: boole
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  menu: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   header: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
 });

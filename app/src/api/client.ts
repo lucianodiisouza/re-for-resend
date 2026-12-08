@@ -204,6 +204,8 @@ export async function api<T>(
   // request stays bound to it: if the user switches teams while it waits for a slot, it is dropped
   // instead of being sent with the new team's token and landing in the new team's cache.
   const team = init.team ?? activeTeam() ?? undefined;
+  // A FormData body (file upload) goes as is, and fetch sets its multipart boundary.
+  const form = typeof FormData !== 'undefined' && init.body instanceof FormData;
   let forceRefresh = false;
   for (let attempt = 0; ; attempt++) {
     await takeSlot(priority, signal, method, path);
@@ -217,10 +219,10 @@ export async function api<T>(
           Authorization: `Bearer ${token}`,
           'User-Agent': USER_AGENT,
           Accept: 'application/json',
-          ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(init.body && !form ? { 'Content-Type': 'application/json' } : {}),
           ...init.headers,
         },
-        body: init.body ? JSON.stringify(init.body) : undefined,
+        body: form ? (init.body as FormData) : init.body ? JSON.stringify(init.body) : undefined,
         signal,
       });
     } catch (e) {

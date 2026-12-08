@@ -820,3 +820,69 @@ export function listAutomationRuns(id: string, q: { limit?: number; after?: stri
 export function getAutomationRun(id: string, runId: string) {
   return api<Run>(`/automations/${enc(id)}/runs/${enc(runId)}`);
 }
+
+// --- Contact properties and imports ---
+
+// POST /contact-properties { key, type, fallback_value } -> { object, id }. `key` is at most 50
+// characters of letters, digits and underscores; `type` and `key` cannot change after creation.
+export function createContactProperty(body: {
+  key: string;
+  type: ContactProperty['type'];
+  fallback_value?: string | number;
+}) {
+  return api<{ id: string }>('/contact-properties', { method: 'POST', body });
+}
+
+// PATCH /contact-properties/{id}: only the fallback value can change.
+export function updateContactProperty(id: string, fallback_value: string | number | null) {
+  return api<{ id: string }>(`/contact-properties/${enc(id)}`, { method: 'PATCH', body: { fallback_value } });
+}
+
+export function deleteContactProperty(id: string) {
+  return api<{ id: string; deleted: boolean }>(`/contact-properties/${enc(id)}`, { method: 'DELETE' });
+}
+
+export type ContactImportStatus = 'queued' | 'in_progress' | 'completed' | 'failed';
+
+export type ContactImport = {
+  object: 'contact_import';
+  id: string;
+  status: ContactImportStatus;
+  created_at: string;
+  completed_at: string | null;
+  counts?: { total: number; created: number; updated: number; skipped: number; failed: number } | null;
+};
+
+export function listContactImports(q: { limit?: number; after?: string; status?: ContactImportStatus } = {}) {
+  return api<List<ContactImport>>('/contacts/imports', { query: q });
+}
+
+export function getContactImport(id: string) {
+  return api<ContactImport>(`/contacts/imports/${enc(id)}`);
+}
+
+// CSV column names for each contact field. `properties` maps a custom property key to its column.
+export type ColumnMap = {
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  unsubscribed?: string;
+  properties?: Record<string, { column: string; type?: 'string' | 'number' | 'boolean' }>;
+};
+
+// POST /contacts/imports is multipart/form-data: the CSV goes as `file` (up to 200 MB); column_map,
+// segments and topics go as JSON strings. Answers { object, id } and runs in the background.
+export function createContactImport(input: {
+  file: { uri: string; name: string };
+  columnMap: ColumnMap;
+  onConflict: 'upsert' | 'skip';
+  segments?: { id: string }[];
+}) {
+  const form = new FormData();
+  // React Native uploads a local file given as { uri, name, type }.
+  form.append('file', { uri: input.file.uri, name: input.file.name, type: 'text/csv' } as unknown as Blob);
+  form.append('column_map', JSON.stringify(input.columnMap));
+  form.append('on_conflict', input.onConflict);
+  if (input.segments?.length) form.append('segments', JSON.stringify(input.segments));
+  return api<{ id: string }>('/contacts/imports', { method: 'POST', body: form });
+}
