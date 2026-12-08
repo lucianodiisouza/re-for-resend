@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { replyToEmail } from '@/api/inboxes';
 import { addSuppression, getEmail } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
+import { teamForRef } from '@/features/alerts';
 import i18n from '@/i18n';
 import { prefs as kv } from '@/lib/storage';
 import { queryClient } from '@/lib/query';
@@ -104,7 +105,7 @@ export async function handleAction(r: Notifications.NotificationResponse) {
   const id = r.notification.request.identifier;
   if (!firstTime(`${id}:${action}`)) return;
   const d = (r.notification.request.content.data ?? {}) as PushData;
-  const team = d.teamRef ?? (await teamId());
+  const team = d.teamRef ? await teamForRef(d.teamRef) : await teamId();
   if (!team) return;
 
   try {
