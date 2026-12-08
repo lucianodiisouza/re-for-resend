@@ -385,6 +385,7 @@ export type Template = TemplateSummary & {
   text: string | null;
   variables: TemplateVariable[] | null;
   has_unpublished_versions?: boolean;
+  reply_to?: string | string[] | null;
 };
 
 export function listTemplates(q: { limit?: number; after?: string } = {}) {
@@ -819,4 +820,29 @@ export function listAutomationRuns(id: string, q: { limit?: number; after?: stri
 
 export function getAutomationRun(id: string, runId: string) {
   return api<Run>(`/automations/${enc(id)}/runs/${enc(runId)}`);
+}
+
+// --- Templates: create and edit ---
+
+// Body of POST /templates and PATCH /templates/{id} (PATCH takes any subset). `text` left out is
+// generated from the HTML; an empty string opts out. Up to 50 variables; a variable without a
+// fallback must be given a value on every send.
+export type TemplateInput = {
+  name?: string;
+  alias?: string;
+  from?: string;
+  subject?: string;
+  reply_to?: string[];
+  html?: string;
+  text?: string;
+  variables?: { key: string; type: 'string' | 'number'; fallback_value?: string | number }[];
+};
+
+export function createTemplate(body: TemplateInput & { name: string; html: string }) {
+  return api<{ id: string; object: 'template' }>('/templates', { method: 'POST', body });
+}
+
+// `id` is the template id or alias.
+export function updateTemplate(id: string, body: TemplateInput) {
+  return api<{ id: string; object: 'template' }>(`/templates/${enc(id)}`, { method: 'PATCH', body });
 }

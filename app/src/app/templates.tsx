@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TemplateSummary } from '@/api/resend';
 import { Chips, ListFooter, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel, useTemplates, type TemplateFilter } from '@/features/audience';
@@ -35,7 +35,9 @@ export default function Templates() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('tplEdit.newTitle')} onPress={() => router.push('/new/template')} />
+      </TopBar>
       <View style={styles.header}>
         <Title
           title={tr('templates.title')}
@@ -58,9 +60,7 @@ export default function Templates() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
-        refreshControl={
-          <PullRefresh onRefresh={() => list.refetch()} />
-        }
+        refreshControl={<PullRefresh onRefresh={() => list.refetch()} />}
         onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={

@@ -80,6 +80,10 @@ export default function TemplateScreen() {
   const info = [
     { label: tr('templates.from'), value: x.from },
     { label: tr('templates.subject'), value: x.subject },
+    {
+      label: tr('tplEdit.replyTo'),
+      value: (Array.isArray(x.reply_to) ? x.reply_to : [x.reply_to]).filter(Boolean).join(', '),
+    },
   ].filter((i) => !!i.value);
 
   return (
@@ -87,9 +91,7 @@ export default function TemplateScreen() {
       <TopBar />
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => q.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => q.refetch()} />}>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pill
@@ -176,6 +178,18 @@ export default function TemplateScreen() {
           </View>
         )}
 
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button
+            label={tr('tplEdit.edit')}
+            kind="secondary"
+            onPress={() => router.push({ pathname: '/new/template', params: { id: x.id } })}
+          />
+          <Button
+            label={tr('tplTest.title')}
+            kind="secondary"
+            onPress={() => router.push({ pathname: '/new/template-test', params: { id: x.id } })}
+          />
+        </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {!!x.html && (
             <Button
