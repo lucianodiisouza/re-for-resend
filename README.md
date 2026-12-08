@@ -1,7 +1,8 @@
 # re: for Resend
 
-A mobile app to manage your [Resend](https://resend.com) account: metrics, sent emails, inboxes, domains,
-broadcasts, contacts and real-time push alerts. iOS and Android, PT-BR and English, free and open source.
+A mobile app to manage your [Resend](https://resend.com) account: metrics, sent and received emails,
+inboxes, domains, broadcasts, templates, contacts, automations, webhooks and real-time push alerts. Anything
+the Resend API can do has a place in the app. iOS and Android, PT-BR and English, free and open source.
 
 Site and docs: https://tryre.dev
 
@@ -32,6 +33,8 @@ inside the folder you're working on. The `package.json` at the root only holds t
   the push shows (recipient, sender, subject, ids) and only until the push goes out.
 - **Widgets, Live Activity, Siri:** native extensions read a summary the app writes to a shared App
   Group / SharedPreferences. They never call the API or refresh the token.
+- **Email content:** rendered in a locked-down view (no JavaScript, remote images blocked until you allow
+  them). An optional Face ID lock covers the app, the app switcher and push actions.
 
 ## Quick start
 
@@ -45,7 +48,9 @@ The app talks to the official relay and site by default. To run the relay too:
 cd relay && cp .env.example .env && npm install && npm run db:up && npm run dev
 ```
 
-Then set `EXPO_PUBLIC_RELAY_URL=http://localhost:8787` in `app/.env.local`. See
+Then set `EXPO_PUBLIC_RELAY_URL=http://localhost:8787` in `app/.env.local`. No Resend account to test
+with, or not a big one? `npm run fake-resend` in `app/` runs a local fake of the API with a large generated
+account (see [app/README.md](app/README.md#test-without-a-real-account-the-fake-resend)). See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the details, and https://tryre.dev/docs/self-host to run your
 own relay, build or OAuth client.
 

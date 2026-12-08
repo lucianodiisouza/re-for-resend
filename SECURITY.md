@@ -17,7 +17,8 @@ notes if you want.
 ## In scope
 
 - `app/`: token storage, the OAuth flow, deep links (`re://`), anything that could leak a token or act
-  on a Resend account without the user's intent.
+  on a Resend account without the user's intent. Also the email renderer (script, link or remote
+  content that gets past it) and the Face ID lock (content or actions reachable without unlocking).
 - `relay/` and `relay.tryre.dev`: device authentication, webhook signature checks, one device reading
   another's events, data that outlives "erase my data".
 - `web/` and `tryre.dev`: the OAuth client metadata document at `/oauth/client.json`.

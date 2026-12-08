@@ -36,6 +36,13 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.config.ts`, config plugins, `targets/` (iOS extensions) and `modules/` (Android widgets).
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## This project
+
+- Read [README.md](README.md) for the layout and how the app behaves, and [../CONTRIBUTING.md](../CONTRIBUTING.md) for the house rules and commit format (Conventional Commits, in English).
+- Every user-facing string goes in PT-BR and English (`src/i18n/locales.ts`). UI uses theme tokens (`src/theme/`), never hex values.
+- Every Resend request counts against a rate limit the user shares with production: go through `src/api/client.ts`, cache, don't poll.
+- To try a change against a large account without a real one, run the fake Resend (`npm run fake-resend`, see `scripts/fake-resend/README.md`) and count the requests the change costs.

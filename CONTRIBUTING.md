@@ -30,6 +30,21 @@ npx expo start
   `app.config.ts`, a config plugin, `targets/` (iOS extensions) or `modules/` (Android widgets).
 - Install Expo packages with `npx expo install <pkg>` so versions match the SDK.
 
+To test without a real Resend account, or against a much bigger one than you have, run the fake Resend
+in one terminal and point a dev build at it in another:
+
+```bash
+npm run fake-resend
+```
+
+```bash
+EXPO_PUBLIC_API_BASE=http://localhost:8790 EXPO_PUBLIC_RELAY_URL=mock npx expo start --dev-client
+```
+
+It has large, small, empty and send-only teams, copies Resend's OAuth and rate limit, and counts the
+requests each action costs (see `app/scripts/fake-resend/README.md`). If a change adds requests to a
+common path (opening the app, pulling a list, typing in a search), say how many in the PR.
+
 Before a PR:
 
 ```bash
@@ -75,6 +90,8 @@ If you change a page title, run `npm run og` (needs Chrome) and commit the regen
 - **Tokens stay on the phone.** Extensions and the relay never get the OAuth token. Don't add code that
   sends it anywhere other than `api.resend.com`.
 - **No email content on the relay** beyond what a push needs while it's being processed.
+- **Email HTML is untrusted.** Render it through `app/src/components/email-html.tsx` (no JavaScript, remote
+  content blocked until the user allows it, links filtered), never in a WebView of your own.
 
 ## Commits
 
