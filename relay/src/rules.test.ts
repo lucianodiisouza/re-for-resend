@@ -39,36 +39,24 @@ test('threshold needs a sample, the rate, and an hour since the last alert', () 
   assert.equal(crossesThreshold(readPrefs({}), 100, 50, null, now), false); // rule off
 });
 
-import { batches, effective, groupDelay, MAX_SEPARATE, onCall } from './rules.ts';
+import { batches, groupDelay, MAX_SEPARATE, onCall } from './rules.ts';
 
-const pro = readPrefs({
+const rules = readPrefs({
   bounceThreshold: 2,
   dnd: { enabled: true, start: '00:00', end: '00:00', tz: 'UTC' }, // quiet all day
   onCall: { enabled: true, until: '2026-10-17T18:00:00Z' },
   grouping: { window: 120, byKind: true },
 });
 
-test('without Pro only the event toggles apply; the stored rules are untouched', () => {
-  const free = effective(pro, false);
-  assert.equal(free.bounceThreshold, null);
-  assert.equal(free.dnd.enabled, false);
-  assert.equal(free.onCall.enabled, false);
-  assert.deepEqual(free.grouping, { window: 15, byKind: false });
-  assert.equal(free.events['email.bounced'], true);
-  assert.equal(pro.bounceThreshold, 2);
-  assert.equal(effective(pro, true), pro);
-  assert.equal(crossesThreshold(free, 100, 50, null, at('2026-10-17T12:00:00Z')), false);
-});
-
 test('on call overrides do not disturb and grouping, until it ends', () => {
   const during = at('2026-10-17T12:00:00Z');
   const after = at('2026-10-17T18:00:00Z');
-  assert.equal(onCall(pro, during), true);
-  assert.equal(inDnd(pro, during), false);
-  assert.equal(groupDelay(pro, during), 0);
-  assert.equal(onCall(pro, after), false);
-  assert.equal(inDnd(pro, after), true);
-  assert.equal(groupDelay(pro, after), 120);
+  assert.equal(onCall(rules, during), true);
+  assert.equal(inDnd(rules, during), false);
+  assert.equal(groupDelay(rules, during), 0);
+  assert.equal(onCall(rules, after), false);
+  assert.equal(inDnd(rules, after), true);
+  assert.equal(groupDelay(rules, after), 120);
   assert.equal(onCall(readPrefs({ onCall: { enabled: true } }), after), true); // no end
 });
 
@@ -76,7 +64,7 @@ test('grouping: one push, one per kind, or one per alert with a cap', () => {
   const rows = [{ kind: 'bounce' }, { kind: 'received' }, { kind: 'bounce' }];
   const later = at('2026-10-17T19:00:00Z');
   assert.deepEqual(batches(rows, readPrefs({}), later), [rows]);
-  assert.deepEqual(batches(rows, pro, later), [[rows[0], rows[2]], [rows[1]]]);
+  assert.deepEqual(batches(rows, rules, later), [[rows[0], rows[2]], [rows[1]]]);
   const each = readPrefs({ grouping: { window: 0 } });
   assert.equal(batches(rows, each, later).length, 3);
   const many = Array.from({ length: MAX_SEPARATE + 3 }, () => ({ kind: 'bounce' }));
@@ -88,23 +76,22 @@ test('grouping: one push, one per kind, or one per alert with a cap', () => {
 
 import { pushData } from './rules.ts';
 
-test('push data: ids for deep links, actions only for Pro', () => {
+test('push data: ids for deep links and notification actions', () => {
   const b = (id: string) => ({ kind: 'bounce', data: { to: ['a@x.com'], subject: 'Oi', emailId: id } });
   const r = { kind: 'received', data: { from: 'a@x.com', inboxId: 'ib_1', threadId: 'th_1', messageId: 'em_9' } };
-  assert.deepEqual(pushData([b('e1'), b('e2')], true), {
+  assert.deepEqual(pushData([b('e1'), b('e2')]), {
     categoryId: 'suppress',
     data: { kind: 'bounce', count: 2, emailId: 'e2', emailIds: ['e1', 'e2'] },
   });
-  assert.equal(pushData([b('e1')], false).categoryId, undefined);
-  assert.equal(pushData([r], true).categoryId, 'reply');
-  assert.deepEqual(pushData([r], true).data, { kind: 'received', count: 1, inboxId: 'ib_1', threadId: 'th_1', messageId: 'em_9' });
-  assert.equal(pushData([r, r], true).categoryId, undefined);
-  assert.equal(pushData([b('e1'), r], true).categoryId, undefined);
+  assert.equal(pushData([r]).categoryId, 'reply');
+  assert.deepEqual(pushData([r]).data, { kind: 'received', count: 1, inboxId: 'ib_1', threadId: 'th_1', messageId: 'em_9' });
+  assert.equal(pushData([r, r]).categoryId, undefined);
+  assert.equal(pushData([b('e1'), r]).categoryId, undefined);
 });
 
 test('push data: at most the 20 latest email ids', () => {
   const many = Array.from({ length: 25 }, (_, n) => ({ kind: 'bounce', data: { emailId: `e${n}` } }));
-  const ids = pushData(many, true).data.emailIds as string[];
+  const ids = pushData(many).data.emailIds as string[];
   assert.equal(ids.length, 20);
   assert.equal(ids[0], 'e5');
   assert.equal(ids.at(-1), 'e24');

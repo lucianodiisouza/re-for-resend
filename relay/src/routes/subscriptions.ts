@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { newHookId, requireDevice, type Env } from '../auth.ts';
 import { sql } from '../db.ts';
-import { deviceIsPro } from '../entitlement.ts';
 import { env } from '../env.ts';
 import { prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
 
@@ -23,9 +22,8 @@ type Row = {
   delivered: number;
 };
 
-// rulesActive: false when the device is neither Pro nor in the trial, so the app can show the advanced
-// rules as paused (they stay stored and come back after a purchase).
-const view = (r: Row, pro: boolean) => ({
+// rulesActive is always true now that every rule is free; kept for builds that still read it.
+const view = (r: Row) => ({
   id: r.id,
   teamRef: r.team_ref,
   label: r.label,
@@ -33,7 +31,7 @@ const view = (r: Row, pro: boolean) => ({
   webhookId: r.webhook_id,
   connected: !!r.signing_secret,
   prefs: readPrefs(r.prefs),
-  rulesActive: pro,
+  rulesActive: true,
   lastEventAt: r.last_event_at,
   today: { received: r.received, delivered: r.delivered },
   events: WEBHOOK_EVENTS,
@@ -49,8 +47,7 @@ const select = (deviceId: string) => sql<Row[]>`
 
 subscriptions.get('/', async (c) => {
   const id = c.get('device').id;
-  const pro = await deviceIsPro(id);
-  return c.json((await select(id)).map((r) => view(r, pro)));
+  return c.json((await select(id)).map(view));
 });
 
 // Step 1: reserve a hook URL. The app then creates the Resend webhook with the user's own token
@@ -65,7 +62,7 @@ subscriptions.post('/', async (c) => {
     values (${deviceId}, ${body.teamRef}, ${body.label ?? null}, ${newHookId()}, ${sql.json((body.prefs ?? {}) as never)})
     on conflict (device_id, team_ref) do update set label = excluded.label`;
   const row = (await select(deviceId)).find((r) => r.team_ref === body.teamRef)!;
-  return c.json(view(row, await deviceIsPro(deviceId)), 201);
+  return c.json(view(row), 201);
 });
 
 subscriptions.put('/:id/webhook', async (c) => {
@@ -87,7 +84,7 @@ subscriptions.patch('/:id', async (c) => {
   if (body.prefs) await sql`update subscriptions set prefs = ${sql.json(body.prefs as never)} where id = ${id} and device_id = ${deviceId}`;
   if (body.label !== undefined) await sql`update subscriptions set label = ${body.label} where id = ${id} and device_id = ${deviceId}`;
   const row = (await select(deviceId)).find((r) => r.id === id);
-  return row ? c.json(view(row, await deviceIsPro(deviceId))) : c.json({ error: 'not_found' }, 404);
+  return row ? c.json(view(row)) : c.json({ error: 'not_found' }, 404);
 });
 
 // The app removes the Resend webhook itself (it has the token); here only the relay side goes.

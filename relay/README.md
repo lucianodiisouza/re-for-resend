@@ -28,31 +28,14 @@ All `/v1` calls except registration take `Authorization: Bearer <deviceId>.<devi
 | GET / POST | `/v1/subscriptions` | list / reserve a hook |
 | PUT | `/v1/subscriptions/:id/webhook` | connect webhook id + signing secret |
 | PATCH / DELETE | `/v1/subscriptions/:id` | prefs and label / remove |
-| POST | `/v1/entitlement/install` | register the install + teams, start or resume the 7-day trial |
-| GET | `/v1/entitlement` | Pro status: `pro` / `trial` / `free` |
-| POST | `/v1/purchases/apple` | verify a StoreKit 2 signed transaction (JWS) |
-| POST | `/v1/purchases/google` | verify a Play purchase token |
-| POST | `/v1/purchases/restore` | verify and link everything the store returned |
-| POST | `/v1/store/apple/notifications` | App Store Server Notifications v2 (refunds) |
-| POST | `/v1/store/google/rtdn` | Play real-time developer notifications via Pub/Sub push (ID token of the service account, or `?token=`) |
+| GET / POST | `/v1/entitlement`, `/v1/purchases/*`, `/v1/store/*` | legacy: always answer Pro, for builds from before re: went free |
 | POST | `/hook/:hookId` | Resend webhook target |
-| GET | `/health` | database + signature + Apple root check (Coolify healthcheck) |
+| GET | `/health` | database + signature check (Coolify healthcheck) |
 
-The full contract (payloads, identification design and its limits) is in the app repo's HANDOFF.md,
-section Arquitetura → "Relay: Pro, teste e regras".
+## Rules
 
-## Pro and trial
-
-- Install id: random UUID in the iOS Keychain, `ANDROID_ID` on Android; both survive reinstalling.
-  Stored only as SHA-256, like Resend team ids. Trial = 7 days from the earliest start seen for the
-  install or any of its teams. Purchases are linked to installs (Apple `appAccountToken` and Google
-  `obfuscatedAccountId` carry the install id, so refunds map back).
-- Free devices get event toggles and 15 s grouping; bounce threshold, não perturbe, plantão (on-call) and
-  configurable grouping need Pro or the trial. Prefs are always stored.
-- Apple JWS is verified offline against the pinned Apple Root CA - G3; with `APPLE_KEY_ID`,
-  `APPLE_ISSUER_ID` and `APPLE_PRIVATE_KEY` set, the transaction is also re-read from the App Store
-  Server API. Google needs `GOOGLE_SERVICE_ACCOUNT` (JSON, raw or base64). `npx tsx --env-file=.env
-  scripts/store-check.ts` checks that both authenticate.
+Every device gets every rule: event toggles, bounce threshold, não perturbe, plantão (on-call), grouping
+and notification actions. re: is free; there is no trial or purchase.
 
 ## Run
 
@@ -68,5 +51,4 @@ Deploy: Coolify at https://panel.oprimo.dev, project `re-relay`, one environment
 builds with Railpack (`npm run build`, `npm start`, port 8787) and deploys to https://relay.tryre.dev;
 the new container only takes traffic once `/health` passes. There is no staging, so run the tests and
 the local e2e before pushing. Variables live in Coolify: `DATABASE_URL` (internal URL of the `relay-db`
-resource), `PUBLIC_URL`, `PORT`, optionally `EXPO_ACCESS_TOKEN`, the store keys and `GOOGLE_RTDN_TOKEN`
-(see `.env.example`). `relay-db` is Postgres 18, backed up daily at 04:15 UTC to R2.
+resource), `PUBLIC_URL`, `PORT`, optionally `EXPO_ACCESS_TOKEN` (see `.env.example`). `relay-db` is Postgres 18, backed up daily at 04:15 UTC to R2.

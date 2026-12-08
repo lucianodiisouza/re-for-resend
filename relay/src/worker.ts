@@ -2,11 +2,10 @@ import { PgBoss } from 'pg-boss';
 
 import { sql } from './db.ts';
 import { env } from './env.ts';
-import { deviceIsPro } from './entitlement.ts';
 import { checkReceipts, push } from './expo.ts';
 import { compose, type Item, type Kind } from './messages.ts';
 import { readPrefs, wants } from './prefs.ts';
-import { batches, crossesThreshold, dndEnd, effective, groupDelay, inDnd, onCall, pushData } from './rules.ts';
+import { batches, crossesThreshold, dndEnd, groupDelay, inDnd, onCall, pushData } from './rules.ts';
 
 // The webhook handler only verifies, stores and enqueues. Everything else happens here, so a failure
 // in rules or push leaves the event stored and retried instead of lost.
@@ -61,7 +60,7 @@ export async function handleEvent(eventId: string) {
     from events e join subscriptions s on s.id = e.subscription_id
     where e.id = ${eventId} and e.processed_at is null`;
   if (!ev) return;
-  const prefs = effective(readPrefs(ev.prefs), await deviceIsPro(ev.device_id));
+  const prefs = readPrefs(ev.prefs);
   const d = ev.payload?.data ?? {};
   const items: (Item & { bypass?: boolean })[] = [];
   const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000);
@@ -146,8 +145,7 @@ export async function flush(subscriptionId: string) {
     await sql`delete from pending where subscription_id = ${subscriptionId} and created_at < now() - interval '1 day'`;
     return;
   }
-  const pro = await deviceIsPro(sub.device_id);
-  const prefs = effective(readPrefs(sub.prefs), pro);
+  const prefs = readPrefs(sub.prefs);
   const quiet = inDnd(prefs);
   const now = quiet ? rows.filter((r) => r.bypass) : rows;
   if (quiet && now.length < rows.length) await scheduleFlush(subscriptionId, dndEnd(prefs));
@@ -161,7 +159,7 @@ export async function flush(subscriptionId: string) {
     : {};
   for (const batch of batches(now, prefs)) {
     const msg = compose(batch, sub.locale, sub.label, held);
-    const { categoryId, data } = pushData(batch, pro);
+    const { categoryId, data } = pushData(batch);
     const delivered = await push(sub.device_id, sub.push_token, {
       ...msg,
       ...loud,

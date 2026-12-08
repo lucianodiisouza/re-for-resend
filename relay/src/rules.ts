@@ -1,21 +1,6 @@
 import type { Prefs } from './prefs.ts';
 
-// Pure decisions: Pro gating, do not disturb windows, on-call, grouping and the bounce rate rule.
-
-export const FREE_GROUP_S = 15;
-
-// Without Pro (purchase or trial) only the event toggles apply. The advanced rules stay stored, so
-// they come back as they were after a purchase.
-export function effective(p: Prefs, pro: boolean): Prefs {
-  if (pro) return p;
-  return {
-    ...p,
-    bounceThreshold: null,
-    dnd: { ...p.dnd, enabled: false },
-    onCall: { enabled: false, until: null },
-    grouping: { window: FREE_GROUP_S, byKind: false },
-  };
-}
+// Pure decisions: do not disturb windows, on-call, grouping and the bounce rate rule.
 
 export function onCall(p: Prefs, at = new Date()) {
   return p.onCall.enabled && (!p.onCall.until || at < new Date(p.onCall.until));
@@ -104,9 +89,9 @@ export function crossesThreshold(
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 
 // Push payload for deep links and notification actions. Only ids, never addresses or subjects beyond the
-// visible text. Actions are Pro: "suppress" on bounce/complaint pushes (all their email ids), "reply" on
+// visible text. Actions: "suppress" on bounce/complaint pushes (all their email ids), "reply" on
 // a push for a single received email.
-export function pushData(batch: { kind: string; data: Record<string, unknown> }[], pro: boolean) {
+export function pushData(batch: { kind: string; data: Record<string, unknown> }[]) {
   const last = batch.at(-1)!;
   const data: Record<string, unknown> = { kind: last.kind, count: batch.length };
   for (const k of ['emailId', 'domainId', 'inboxId', 'threadId', 'messageId']) {
@@ -117,7 +102,7 @@ export function pushData(batch: { kind: string; data: Record<string, unknown> }[
   // The app looks each id up with the user's token; 20 is plenty for one push and keeps the payload small.
   if (suppressible) data.emailIds = batch.map((i) => str(i.data.emailId)).filter(Boolean).slice(-20);
   let categoryId: 'suppress' | 'reply' | undefined;
-  if (pro && suppressible && (data.emailIds as string[]).length) categoryId = 'suppress';
-  if (pro && batch.length === 1 && last.kind === 'received' && data.messageId) categoryId = 'reply';
+  if (suppressible && (data.emailIds as string[]).length) categoryId = 'suppress';
+  if (batch.length === 1 && last.kind === 'received' && data.messageId) categoryId = 'reply';
   return { categoryId, data };
 }
