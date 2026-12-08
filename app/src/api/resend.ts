@@ -881,3 +881,30 @@ export function enableForge(id: string, customReturnPath?: string) {
 export function verifyForge(id: string) {
   return api<{ id: string }>(`/domains/${enc(id)}/verify`, { method: 'POST', body: { scope: ['forge'] } });
 }
+
+// --- Connected apps (OAuth grants) ---
+
+// GET /oauth/grants lists the team's grants, revoked ones included (`revoked_at` is null while active).
+// There is no last-used date. DELETE /oauth/grants/:id invalidates every token of that grant; 404 when it
+// doesn't exist or was already revoked.
+export type OAuthGrant = {
+  id: string;
+  client_id: string;
+  scopes: string[];
+  resource: string | null;
+  created_at: string;
+  revoked_at: string | null;
+  revoked_reason: string | null;
+  client: { name: string | null; logo_uri: string | null } | null;
+};
+
+export function listOAuthGrants() {
+  return listAll<OAuthGrant>('/oauth/grants');
+}
+
+export function revokeOAuthGrant(id: string) {
+  return api<{ object: 'oauth_grant'; id: string; revoked_at: string; revoked_reason: string }>(
+    `/oauth/grants/${enc(id)}`,
+    { method: 'DELETE' },
+  );
+}

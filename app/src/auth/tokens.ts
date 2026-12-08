@@ -38,8 +38,7 @@ export function setOnExpired(fn: (team: string) => void) {
   onExpired = fn;
 }
 
-// The access token is a JWT whose payload carries team_id; it is the only team identity the API gives.
-function teamOf(token: string): string | null {
+function claimsOf(token: string): Record<string, unknown> | null {
   try {
     const part = token.split('.')[1] ?? '';
     const json = atob(
@@ -48,11 +47,26 @@ function teamOf(token: string): string | null {
         .replace(/_/g, '/')
         .padEnd(Math.ceil(part.length / 4) * 4, '='),
     );
-    const claims = JSON.parse(json) as { team_id?: unknown };
-    return typeof claims.team_id === 'string' ? claims.team_id : null;
+    const claims = JSON.parse(json) as unknown;
+    return claims && typeof claims === 'object' ? (claims as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+// The access token is a JWT whose payload carries team_id; it is the only team identity the API gives.
+function teamOf(token: string): string | null {
+  const teamId = claimsOf(token)?.team_id;
+  return typeof teamId === 'string' ? teamId : null;
+}
+
+// String claims of the active team's saved access token (no refresh). Connected apps looks for the grant
+// id among them to tell which grant is this device's; the claim's name isn't documented.
+export async function activeTokenClaimValues(): Promise<string[]> {
+  await load();
+  const a = active ? await cached(active) : null;
+  const claims = a ? claimsOf(a.token) : null;
+  return claims ? Object.values(claims).filter((v): v is string => typeof v === 'string') : [];
 }
 
 async function saveIndex() {
