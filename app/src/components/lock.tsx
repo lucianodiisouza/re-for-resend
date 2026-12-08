@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Modal, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Platform, StyleSheet, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
@@ -12,13 +13,20 @@ import { brand, fonts } from '@/theme/tokens';
 const GRACE_MS = 60_000;
 
 // Covers the app until the owner authenticates, when "Abrir com Face ID" is on (reference: lt-FaceIDLock).
-// It is a Modal so it sits above native modal sheets too (an email open in a sheet stays hidden), and while
-// the app is inactive or in the background it shows a plain cover, so the app switcher never shows content.
+// It sits above native modal sheets too (an email open in a sheet stays hidden): on iOS a full-window
+// overlay, since a Modal can't present over a sheet there; on Android a Modal, a window above the activity.
+// While the app is inactive or in the background it shows a plain cover, so the app switcher shows nothing.
 export function LockGate() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const on = useLockPref('lock.open');
   const [unlocked, setUnlocked] = useState(false);
+  // Turning the switch on already asked for Face ID, so it doesn't lock (and ask again) right away.
+  const [wasOn, setWasOn] = useState(on);
+  if (on !== wasOn) {
+    setWasOn(on);
+    if (on) setUnlocked(true);
+  }
   const [active, setActive] = useState(AppState.currentState === 'active');
   const locked = on && !unlocked;
   const leftAt = useRef<number | null>(null);
@@ -52,37 +60,43 @@ export function LockGate() {
 
   // Any system sheet (Face ID included) makes the app inactive too, so the cover also shows behind it.
   const covered = on && !active;
-  return (
-    <Modal visible={locked || covered} animationType="none" presentationStyle="fullScreen" onRequestClose={() => {}}>
-      <View style={[styles.fill, styles.center, { backgroundColor: t.bg }]}>
-        <View style={styles.icon}>
-          <Text style={styles.word} color={brand.white}>
-            re
-            <Text style={styles.word} color={brand.lime}>
-              :
-            </Text>
+  if (!locked && !covered) return null;
+  const cover = (
+    <View style={[styles.fill, styles.center, { backgroundColor: t.bg }]}>
+      <View style={styles.icon}>
+        <Text style={styles.word} color={brand.white}>
+          re
+          <Text style={styles.word} color={brand.lime}>
+            :
           </Text>
-        </View>
-        {locked && active && (
-          <>
-            <View style={{ gap: 6, alignItems: 'center' }}>
-              <Text variant="header">{tr('lock.title')}</Text>
-              <Text variant="secondary" muted style={{ textAlign: 'center' }}>
-                {tr('lock.body')}
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}>
-              <Button label={tr('lock.unlock')} onPress={unlock} />
-            </View>
-          </>
-        )}
+        </Text>
       </View>
+      {locked && active && (
+        <>
+          <View style={{ gap: 6, alignItems: 'center' }}>
+            <Text variant="header">{tr('lock.title')}</Text>
+            <Text variant="secondary" muted style={{ textAlign: 'center' }}>
+              {tr('lock.body')}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}>
+            <Button label={tr('lock.unlock')} onPress={unlock} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+  return Platform.OS === 'ios' ? (
+    <FullWindowOverlay>{cover}</FullWindowOverlay>
+  ) : (
+    <Modal visible animationType="none" presentationStyle="fullScreen" onRequestClose={() => {}}>
+      {cover}
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 28, paddingHorizontal: 32 },
   icon: {
     width: 88,
