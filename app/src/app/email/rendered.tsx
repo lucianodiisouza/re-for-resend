@@ -10,13 +10,14 @@ import { Text } from '@/components/text';
 import { useBroadcast, useTemplate } from '@/features/audience';
 import { useEmail } from '@/features/emails';
 import { useReceivedEmail } from '@/features/received';
+import { hasRemoteContent, imagesTrusted, senderAddress, trustImages } from '@/features/remote-images';
 import { getPreview } from '@/lib/preview';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 
 // Renders the HTML of a sent or received email, a broadcast, a template or the form being written (`kind`).
-// Email HTML is untrusted (see EmailHtml). A received email's remote images wait for a tap: they tell the
-// sender it was opened.
+// Email HTML is untrusted (see EmailHtml). In sent and received emails, remote images wait for a tap
+// (they tell the sender it was opened, and from where), unless the sender is trusted on this device.
 export default function Rendered() {
   const { id, kind } = useLocalSearchParams<{ id: string; kind?: 'broadcast' | 'template' | 'draft' | 'received' }>();
   const { t } = useTheme();
@@ -39,8 +40,13 @@ export default function Rendered() {
             ? template.data
             : email.data;
   const html = data?.html;
-  const [images, setImages] = useState(kind !== 'received');
-  const hasRemote = !!html && /<img\b[^>]*\bsrc\s*=\s*["']?https?:/i.test(html);
+  // Broadcasts, templates and drafts are the user's own content in progress: they load as written.
+  const blockable = !kind || kind === 'received';
+  const sender = senderAddress((data as { from?: string } | null | undefined)?.from);
+  const [loaded, setLoaded] = useState(false);
+  const [trusted, setTrusted] = useState(false);
+  const images = !blockable || loaded || trusted || imagesTrusted(sender);
+  const hasRemote = !!html && hasRemoteContent(html);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
@@ -59,18 +65,38 @@ export default function Rendered() {
       {html ? (
         <>
           {!images && hasRemote && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setImages(true)}
-              style={[styles.images, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <View style={[styles.images, { backgroundColor: t.surface, borderColor: t.border }]}>
               <ImageOff size={18} color={t.muted} strokeWidth={2} />
-              <Text variant="secondary" muted style={{ flex: 1 }}>
+              <Text variant="secondary" muted style={{ flexShrink: 1, flexGrow: 1 }}>
                 {tr('email.imagesBlocked')}
               </Text>
-              <Text variant="secondary" style={{ fontFamily: fonts.medium }}>
-                {tr('email.loadImages')}
-              </Text>
-            </Pressable>
+              <View style={styles.imageActions}>
+                {!!sender && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={tr('email.alwaysImagesFrom', { sender })}
+                    onPress={() => {
+                      trustImages(sender);
+                      setTrusted(true);
+                    }}
+                    hitSlop={8}
+                    style={styles.imageAction}>
+                    <Text variant="secondary" muted>
+                      {tr('email.alwaysImages')}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setLoaded(true)}
+                  hitSlop={8}
+                  style={styles.imageAction}>
+                  <Text variant="secondary" style={{ fontFamily: fonts.medium }}>
+                    {tr('email.loadImages')}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
           )}
           <EmailHtml key={images ? 'images' : 'blocked'} html={html} blockRemote={!images} />
         </>
@@ -97,11 +123,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   images: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 44,
+    columnGap: 10,
     paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingVertical: 4,
     borderBottomWidth: 1,
   },
+  imageActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' },
+  imageAction: { minHeight: 44, justifyContent: 'center' },
 });
