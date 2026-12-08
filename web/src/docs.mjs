@@ -499,7 +499,7 @@ npm start</code></pre>
 <p><strong>O que fazer:</strong> espere a contagem do banner. O app tenta de novo sozinho. Se a tela de erro aparecer, toque em <strong>Tentar de novo</strong>. Veja <a href="/docs/rate-limits">Rate limits</a>.</p>
 
 <h2 id="still-stuck">Ainda com problema</h2>
-<p>Veja a página de <a href="/support">Suporte</a> ou escreva pra ${v(c.contactEmail)} com a versão do app (<strong>Ajustes › Sobre</strong>) e, se for sobre um email, o ID dele. Sugestões e bugs vão no <a href="${c.feedbackBoardUrl}">quadro de feedback</a>.</p>
+<p>Veja a página de <a href="/support">Suporte</a> ou <a href="${c.repoUrl}/issues/new/choose">abra uma issue no GitHub</a> com a versão do app (<strong>Ajustes › Sobre</strong>) e, se for sobre um email, o ID dele. Nunca cole tokens nem conteúdo de email. Ideias e votos vão no <a href="${c.feedbackBoardUrl}">quadro de feedback</a>.</p>
 `,
       },
     },
@@ -1002,7 +1002,7 @@ npm start</code></pre>
 <p><strong>What to do:</strong> wait for the banner’s countdown. The app retries on its own. If the error screen shows up, tap <strong>Try again</strong>. See <a href="/en/docs/rate-limits">Rate limits</a>.</p>
 
 <h2 id="still-stuck">Still stuck</h2>
-<p>Check the <a href="/en/support">Support</a> page or write to ${v(c.contactEmail)} with the app version (<strong>Settings › About</strong>) and, if it’s about an email, its ID. Suggestions and bugs go on the <a href="${c.feedbackBoardUrl}">feedback board</a>.</p>
+<p>Check the <a href="/en/support">Support</a> page or <a href="${c.repoUrl}/issues/new/choose">open a GitHub issue</a> with the app version (<strong>Settings › About</strong>) and, if it’s about an email, its ID. Never paste tokens or email content. Ideas and votes go on the <a href="${c.feedbackBoardUrl}">feedback board</a>.</p>
 `,
       },
     },

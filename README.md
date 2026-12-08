@@ -50,9 +50,10 @@ own relay, build or OAuth client.
 
 ## Contributing
 
-Bug reports and ideas: https://fdbk.online/oprimo/re-for-resend or GitHub issues. Pull requests welcome:
-read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues: [SECURITY.md](SECURITY.md), never a public
-issue.
+Bugs, questions and help: [GitHub issues](https://github.com/lucianodiisouza/re-for-resend/issues/new/choose).
+Ideas and votes: https://fdbk.online/oprimo/re-for-resend. Pull requests welcome: read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues: [SECURITY.md](SECURITY.md), never a public issue.
+To reach the maintainer directly: apps@oprimo.dev.
 
 ## License
 

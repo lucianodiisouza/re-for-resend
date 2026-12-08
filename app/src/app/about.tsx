@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
-import { FEEDBACK_URL, WEB_URL } from '@/lib/config';
+import { FEEDBACK_URL, ISSUES_URL, WEB_URL } from '@/lib/config';
 import { useTheme } from '@/theme/theme';
 import { brand, fonts } from '@/theme/tokens';
 import { track } from '@/lib/analytics';
@@ -60,6 +60,13 @@ export default function About() {
           <Row label={tr('about.terms')} onPress={web('/terms')} />
           <Row label={tr('about.privacy')} onPress={web('/privacy')} />
           <Row label={tr('about.support')} onPress={web('/support')} />
+          <Row
+            label={tr('about.reportProblem')}
+            onPress={() => {
+              track('link_opened', { target: 'issues' });
+              WebBrowser.openBrowserAsync(ISSUES_URL);
+            }}
+          />
           <Row
             label={tr('about.feedback')}
             onPress={() => {

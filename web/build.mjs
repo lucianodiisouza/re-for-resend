@@ -303,7 +303,7 @@ function landing(L) {
   <article class="oss-card" data-reveal>
     <div class="oss-head"><h3>${x.oss.card.t}</h3><span class="tag">${x.oss.card.tag}</span></div>
     <ul>${x.oss.card.items.map((it) => `<li>${check}${it}</li>`).join('')}</ul>
-    ${cfg.repoUrl ? `<a class="btn btn-primary" href="${cfg.repoUrl}" target="_blank" rel="noopener">${icon('M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4 M9 18c-4.51 2-5-2-7-2', 18)}<span>${x.oss.repo}</span></a>` : '<!-- TODO: repoUrl in site.config.mjs; the GitHub button shows up once it is set -->'}
+    ${cfg.repoUrl ? `<a class="btn btn-primary" href="${cfg.repoUrl}" target="_blank" rel="noopener">${icon(GITHUB_ICON, 18)}<span>${x.oss.repo}</span></a>` : '<!-- TODO: repoUrl in site.config.mjs; the GitHub button shows up once it is set -->'}
   </article>
   <p class="note">${x.oss.note}</p>
 </div></section>
@@ -353,11 +353,11 @@ function legal(L, page) {
   return layout({ L, page, title: x.title, description: x.description, body });
 }
 
+const GITHUB_ICON = 'M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4 M9 18c-4.51 2-5-2-7-2';
+
 function support(L) {
   const x = L.t.support;
-  const mailLink = cfg.contactEmail.startsWith('[')
-    ? `<a href="#contact">${icon('M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7 M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 18)}<span class="todo">${cfg.contactEmail}</span></a>`
-    : `<a class="btn-primary" href="mailto:${cfg.contactEmail}">${icon('M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7 M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 18)}<span>${cfg.contactEmail}</span></a>`;
+  const issues = `${cfg.repoUrl}/issues`;
   const status = `<div class="status-card">
       <div class="row"><span>${x.status.name}</span><span class="ok">${x.status.ok}</span></div>
       <p>${x.status.p}</p>
@@ -384,9 +384,11 @@ function support(L) {
       <p>${x.contactP}</p>
       <div class="meta">${x.contactMeta}</div>
       <p style="font-size:14px">${x.resendHelp}</p>
+      <p style="font-size:14px">${x.direct}</p>
     </div>
     <div class="contact-links">
-      ${mailLink}
+      <a class="btn-primary" href="${issues}/new/choose">${icon(GITHUB_ICON, 18)}<span>${x.issue}</span><small>GitHub</small></a>
+      <a href="${issues}">${icon('M21 21l-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z', 18)}<span>${x.issues}</span></a>
       <a href="${cfg.feedbackBoardUrl}">${icon('M7.9 20A9 9 0 1 0 4 16.1L2 22Z', 18)}<span>${x.board}</span><small>fdbk.online</small></a>
       <a href="${path(L.prefix, 'privacy')}#${L.prefix ? 'rights' : 'direitos'}">${icon('M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 18)}<span>${x.data}</span></a>
     </div>
@@ -427,7 +429,7 @@ function docsPage(L, slug) {
     <h1>${pg.title}</h1>
     <p class="docs-lead">${pg.lead}</p>
     <div class="prose">${body}</div>
-    <p class="docs-help">${ui.helpful} <a href="${cfg.feedbackBoardUrl}" target="_blank" rel="noopener">${ui.helpfulLink}</a></p>
+    <p class="docs-help">${ui.helpful} <a href="${cfg.repoUrl}/issues/new/choose" target="_blank" rel="noopener">${ui.helpfulLink}</a></p>
     <nav class="pager" aria-label="${ui.prev} / ${ui.next}">
       ${prev ? `<a class="prev" href="${docsPath(L, prev)}"><small>${ui.prev}</small><b>${d.pages[prev].title}</b></a>` : '<span></span>'}
       ${next ? `<a class="next" href="${docsPath(L, next)}"><small>${ui.next}</small><b>${d.pages[next].title}</b></a>` : '<span></span>'}

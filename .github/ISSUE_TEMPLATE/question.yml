@@ -1,0 +1,19 @@
+name: Question or help
+description: Something in the app, relay or site isn't clear, or you're stuck.
+labels: [question]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What are you trying to do, and where are you stuck?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and device
+      description: Settings › About in the app.
+      placeholder: "1.0.0 (42), iPhone 16, iOS 26.1"
+  - type: markdown
+    attributes:
+      value: Issues are public. Never paste API keys, OAuth tokens, webhook secrets or email contents. An email ID is fine.

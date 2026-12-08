@@ -5,8 +5,11 @@ webhook signing secrets. Please report problems privately.
 
 ## Reporting
 
-Email **apps@oprimo.dev** with "security" in the subject. Include what you found, how to reproduce it
-and what it exposes. Please don't open a public issue or post about it until a fix has shipped.
+Use GitHub's private reporting: **[Report a vulnerability](https://github.com/lucianodiisouza/re-for-resend/security/advisories/new)**
+(Security tab → Report a vulnerability). Include what you found, how to reproduce it and what it
+exposes. Please don't open a public issue or post about it until a fix has shipped.
+
+If you can't use GitHub, email apps@oprimo.dev with "security" in the subject.
 
 You'll get an answer within 3 business days. Once a fix is out, we're happy to credit you in the release
 notes if you want.

@@ -23,7 +23,10 @@ export const isRelayHook = (endpoint: string) => RELAY_ORIGINS.some((o) => endpo
 // Landing, privacy, terms and support (web/ in this repository). Overridable per build with EXPO_PUBLIC_WEB_URL.
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://tryre.dev';
 
-// Public feedback board (fdbk.online): suggestions and bug reports, also embedded on tryre.dev.
+// Bugs, questions and help: GitHub issues on the open-source repo.
+export const ISSUES_URL = 'https://github.com/lucianodiisouza/re-for-resend/issues/new/choose';
+
+// Public board (fdbk.online) for ideas and votes, also embedded on tryre.dev.
 export const FEEDBACK_URL = 'https://fdbk.online/oprimo/re-for-resend';
 
 // Product analytics (src/lib/analytics.ts). Without a key nothing is sent; the official builds set it.

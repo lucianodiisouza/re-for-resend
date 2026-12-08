@@ -14,7 +14,7 @@ import { toast } from '@/components/toast';
 import { Button, Segmented } from '@/components/ui';
 import { languages, useLang, useLangPref } from '@/i18n';
 import { APP_ICONS, useAppIcon } from '@/lib/app-icon';
-import { FEEDBACK_URL } from '@/lib/config';
+import { ISSUES_URL } from '@/lib/config';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { setPrivacy, usePrivacy } from '@/lib/privacy';
 import { useTheme, type ThemePref } from '@/theme/theme';
@@ -101,10 +101,10 @@ export default function Settings() {
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono />
           <Row
-            label={tr('about.feedback')}
+            label={tr('about.reportProblem')}
             onPress={() => {
-              track('link_opened', { target: 'feedback' });
-              WebBrowser.openBrowserAsync(FEEDBACK_URL);
+              track('link_opened', { target: 'issues' });
+              WebBrowser.openBrowserAsync(ISSUES_URL);
             }}
           />
           <Row label={tr('settings.aboutApp')} onPress={() => router.push('/about')} last />
