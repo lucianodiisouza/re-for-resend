@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -16,7 +17,7 @@ import { parseApiDate } from '@/features/emails';
 // API keys, webhooks and request logs: the "Operação" group of Mais.
 
 export function useApiKeys() {
-  return useQuery({ queryKey: ['api-keys'], staleTime: 60_000, queryFn: () => listApiKeys().then((r) => r.data) });
+  return useQuery({ queryKey: ['api-keys'], staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listApiKeys().then((r) => r.data)) });
 }
 
 const STALE_DAYS = 90;
@@ -39,7 +40,7 @@ export function useRevokeApiKey() {
 }
 
 export function useWebhooks() {
-  return useQuery({ queryKey: ['webhooks'], staleTime: 60_000, queryFn: () => listWebhooks().then((r) => r.data) });
+  return useQuery({ queryKey: ['webhooks'], staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listWebhooks().then((r) => r.data)) });
 }
 
 export function useToggleWebhook() {
@@ -72,12 +73,12 @@ export function useLogs() {
     queryKey: ['logs'],
     staleTime: 30_000,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listLogs({ limit: 50, after: pageParam }),
+    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listLogs({ limit: 50, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
 
 // Fetched only when a row is expanded: the bodies are what explain an error.
 export function useLog(id: string | undefined) {
-  return useQuery({ queryKey: ['log', id], enabled: !!id, staleTime: Infinity, queryFn: () => getLog(id!) });
+  return useQuery({ queryKey: ['log', id], enabled: !!id, staleTime: Infinity, queryFn: ({ signal }) => withReq({ signal }, () => getLog(id!)) });
 }

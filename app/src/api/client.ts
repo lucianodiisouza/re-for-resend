@@ -1,4 +1,4 @@
-import { getAccessToken } from '@/auth/tokens';
+import { activeTeam, getAccessToken } from '@/auth/tokens';
 import { pathTemplate, track } from '@/lib/analytics';
 import { API_BASE, USER_AGENT } from '@/lib/config';
 import { toQuery } from '@/lib/qs';
@@ -15,11 +15,76 @@ let pausedUntil = 0;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function takeSlot() {
-  const now = Date.now();
-  const at = Math.max(now, nextSlot, pausedUntil);
-  nextSlot = at + MIN_GAP_MS;
-  if (at > now) await sleep(at - now);
+// Two lanes share the slots: what the user is waiting on (opening a screen, searching) goes before
+// background work (widget feed, prefetch, details nobody opened yet). A request whose signal aborts
+// while it waits (search keystroke replaced, screen left, team switched) gives its slot back unspent.
+export type Priority = 'user' | 'background';
+type Waiter = { resolve: () => void; reject: (e: unknown) => void; signal?: AbortSignal; onAbort?: () => void };
+const lanes: Record<Priority, Waiter[]> = { user: [], background: [] };
+let pumping = false;
+
+const aborted = (method: string, path: string) => new ApiError(0, 'aborted', 'request cancelled', method, path);
+
+function takeSlot(priority: Priority, signal: AbortSignal | undefined, method: string, path: string) {
+  if (signal?.aborted) return Promise.reject(aborted(method, path));
+  return new Promise<void>((resolve, reject) => {
+    const w: Waiter = { resolve, reject, signal };
+    if (signal) {
+      w.onAbort = () => {
+        for (const lane of Object.values(lanes)) {
+          const i = lane.indexOf(w);
+          if (i >= 0) lane.splice(i, 1);
+        }
+        reject(aborted(method, path));
+      };
+      signal.addEventListener('abort', w.onAbort, { once: true });
+    }
+    lanes[priority].push(w);
+    void pump();
+  });
+}
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  try {
+    while (lanes.user.length || lanes.background.length) {
+      // Re-read every turn: a 429 or a low ratelimit-remaining can push pausedUntil while waiting.
+      const wait = Math.max(nextSlot, pausedUntil) - Date.now();
+      if (wait > 0) {
+        await sleep(wait);
+        continue;
+      }
+      const w = lanes.user.shift() ?? lanes.background.shift();
+      if (!w) break;
+      if (w.signal && w.onAbort) w.signal.removeEventListener('abort', w.onAbort);
+      nextSlot = Date.now() + MIN_GAP_MS;
+      w.resolve();
+    }
+  } finally {
+    pumping = false;
+  }
+}
+
+// Per-request context for the API functions in resend.ts / inboxes.ts without threading a parameter
+// through each of them: a query wraps its fetch in withReq({ signal, priority }, () => listX()), and
+// api() reads it synchronously when called. So the API call must happen before the first await in fn
+// (true for every API function, which returns api(...) directly).
+export type Req = { signal?: AbortSignal; priority?: Priority };
+let ambient: Req | undefined;
+
+// The request context in effect right now. A function that makes several calls reads it before its
+// first await and passes it on, since the ambient context is gone after the await.
+export const currentReq = (): Req => ({ ...ambient });
+
+export function withReq<T>(req: Req, fn: () => Promise<T>): Promise<T> {
+  const prev = ambient;
+  ambient = req;
+  try {
+    return fn();
+  } finally {
+    ambient = prev;
+  }
 }
 
 // What the last responses said about the team's limits, plus when this app made its own requests.
@@ -131,13 +196,19 @@ function buildUrl(path: string, query?: Query) {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; query?: Query; body?: unknown; team?: string } = {},
+  init: { method?: string; query?: Query; body?: unknown; team?: string } & Req = {},
 ): Promise<T> {
+  const { signal, priority = 'user' } = { ...ambient, ...init };
+  const method = init.method ?? 'GET';
+  // An explicit team (push actions, widgets) is used as given; otherwise the one active right now. The
+  // request stays bound to it: if the user switches teams while it waits for a slot, it is dropped
+  // instead of being sent with the new team's token and landing in the new team's cache.
+  const team = init.team ?? activeTeam() ?? undefined;
   let forceRefresh = false;
   for (let attempt = 0; ; attempt++) {
-    await takeSlot();
-    const method = init.method ?? 'GET';
-    const token = await getAccessToken(forceRefresh, init.team);
+    await takeSlot(priority, signal, method, path);
+    if (!init.team && team && activeTeam() !== team) throw aborted(method, path);
+    const token = await getAccessToken(forceRefresh, team);
     let res: Response;
     try {
       res = await fetch(buildUrl(path, init.query), {
@@ -149,8 +220,10 @@ export async function api<T>(
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         },
         body: init.body ? JSON.stringify(init.body) : undefined,
+        signal,
       });
     } catch (e) {
+      if (signal?.aborted) throw aborted(method, path);
       setNet({ offline: true });
       throw new ApiError(0, 'network', e instanceof Error ? e.message : 'network error', method, path);
     }

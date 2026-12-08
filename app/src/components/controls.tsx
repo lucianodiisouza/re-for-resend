@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react-native';
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
@@ -153,6 +153,39 @@ export function ListState({
   );
 }
 
+// Footer for a paged list that searches or filters on the device. While narrowed, the list stops
+// loading pages on its own (a short filtered list would otherwise page through everything); instead it
+// says how many rows were searched and offers the next page, so "no match" is never claimed for pages
+// that were not loaded.
+export function ListFooter({
+  loading,
+  narrowed,
+  hasMore,
+  searched,
+  onLoadMore,
+}: {
+  loading: boolean;
+  narrowed: boolean;
+  hasMore: boolean;
+  searched: number;
+  onLoadMore: () => void;
+}) {
+  const { t } = useTheme();
+  const { t: tr } = useTranslation();
+  if (loading) return <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} />;
+  if (!narrowed || !hasMore) return null;
+  return (
+    <View style={styles.footer}>
+      <Text variant="caption" muted style={{ textAlign: 'center' }}>
+        {tr('common.searched', { count: searched })}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={onLoadMore} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text variant="bodyMedium">{tr('common.loadMore')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // Rows grouped in one rounded card inside a FlatList: each row draws its part of the border.
 export function cardRow(t: { surface: string; border: string }, first: boolean, last: boolean) {
   return [
@@ -181,6 +214,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 10 },
   empty: { alignItems: 'center', gap: 12, paddingTop: 48, paddingHorizontal: 32 },
+  footer: { alignItems: 'center', gap: 4, paddingTop: 16, paddingHorizontal: 32 },
   rowWrap: { marginHorizontal: 16, paddingHorizontal: 14, borderLeftWidth: 1, borderRightWidth: 1 },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },

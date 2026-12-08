@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getDomain, verifyDomain, type DomainStatus, type RecordStatus } from '@/api/resend';
@@ -20,15 +21,22 @@ export function useDomain(id: string | undefined) {
     queryKey: ['domain', id],
     enabled: !!id,
     staleTime: 30_000,
-    queryFn: () => getDomain(id!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getDomain(id!)),
     refetchInterval: (q) => (inProgress(q.state.data?.status) ? 30_000 : false),
   });
 }
 
-// Records of every domain that is not verified yet, so the list can show what is missing.
+// Records of the domains that are not verified yet, so the list can show what is missing. Only the
+// first few load on their own, behind anything the user is waiting on; the rest load when expanded.
+export const UNVERIFIED_PRELOAD = 3;
+
 export function useUnverifiedDetails(ids: string[]) {
   return useQueries({
-    queries: ids.map((id) => ({ queryKey: ['domain', id], staleTime: 30_000, queryFn: () => getDomain(id) })),
+    queries: ids.map((id) => ({
+      queryKey: ['domain', id],
+      staleTime: 30_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) => withReq({ signal, priority: 'background' }, () => getDomain(id)),
+    })),
   });
 }
 

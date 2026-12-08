@@ -38,10 +38,12 @@ import {
   savedInbox,
   useDrafts,
   useInboxes,
+  usePrefetchThread,
   useSearchThreads,
   useThreads,
 } from '@/features/inbox';
 import { daysAgo, formatDay, formatTime } from '@/lib/format';
+import { useDebounced } from '@/lib/use-debounced';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 import { track } from '@/lib/analytics';
@@ -118,7 +120,9 @@ function InboxView() {
   const folder: Folder = view === 'drafts' ? 'inbox' : view;
   const threads = useThreads(inbox?.id, folder);
   const drafts = useDrafts(view === 'drafts' ? inbox?.id : undefined);
-  const search = useSearchThreads(inbox?.id, query);
+  const prefetch = usePrefetchThread(inbox?.id);
+  const searched = useDebounced(query);
+  const search = useSearchThreads(inbox?.id, searched);
   const searching = query.trim().length >= 2;
   const listed = useMemo(() => (threads.data?.pages ?? []).flatMap((p) => p.data), [threads.data]);
   const rows = searching ? (search.data ?? []) : listed;
@@ -236,7 +240,9 @@ function InboxView() {
           refreshControl={
             <PullRefresh onRefresh={() => Promise.all([threads.refetch(), inboxes.refetch()])} />
           }
-          onEndReached={() => threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()}
+          onEndReached={() =>
+            !searching && threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()
+          }
           onEndReachedThreshold={0.5}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
@@ -264,6 +270,7 @@ function InboxView() {
               first={index === 0}
               last={index === rows.length - 1}
               self={inbox.email_address}
+              onPressIn={() => prefetch(item.id)}
               onPress={() => router.push({ pathname: '/thread/[id]', params: { id: item.id, inbox: inbox.id } })}
             />
           )}
@@ -355,12 +362,14 @@ function ThreadRow({
   first,
   last,
   self,
+  onPressIn,
   onPress,
 }: {
   item: Thread;
   first: boolean;
   last: boolean;
   self: string;
+  onPressIn: () => void;
   onPress: () => void;
 }) {
   const { t } = useTheme();
@@ -374,6 +383,7 @@ function ThreadRow({
   return (
     <Pressable
       accessibilityRole="button"
+      onPressIn={onPressIn}
       onPress={onPress}
       style={({ pressed }) => [
         styles.rowWrap,

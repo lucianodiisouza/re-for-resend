@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AutomationSummary } from '@/api/resend';
-import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
+import { Chips, ListFooter, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
@@ -19,8 +19,8 @@ export default function Automations() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
-  const list = useAutomations();
   const [filter, setFilter] = useState<AutomationFilter>('all');
+  const list = useAutomations(filter);
   const [query, setQuery] = useState('');
 
   const rows = useMemo(() => {
@@ -29,6 +29,7 @@ export default function Automations() {
       (x) => (filter === 'all' || x.status === filter) && (!s || x.name.toLowerCase().includes(s)),
     );
   }, [list.items, filter, query]);
+  const narrowed = !!query.trim();
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -36,7 +37,11 @@ export default function Automations() {
       <View style={styles.header}>
         <Title
           title={tr('automations.title')}
-          subtitle={list.data ? tr('automations.count', { count: list.items.length }) : undefined}
+          subtitle={
+            list.data
+              ? tr(list.hasNextPage ? 'automations.countMore' : 'automations.count', { count: list.items.length })
+              : undefined
+          }
         />
         <SearchField value={query} onChange={setQuery} placeholder={tr('automations.search')} />
         <Chips
@@ -54,7 +59,7 @@ export default function Automations() {
         refreshControl={
           <PullRefresh onRefresh={() => list.refetch()} />
         }
-        onEndReached={list.loadMore}
+        onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <ListState
@@ -65,7 +70,13 @@ export default function Automations() {
           />
         }
         ListFooterComponent={
-          list.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+          <ListFooter
+            loading={list.isFetchingNextPage}
+            narrowed={narrowed}
+            hasMore={list.hasNextPage}
+            searched={list.items.length}
+            onLoadMore={list.loadMore}
+          />
         }
         renderItem={({ item, index }) => <Row item={item} first={index === 0} last={index === rows.length - 1} />}
       />

@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useQuery } from '@tanstack/react-query';
 
 import { getMetrics, listDomains, type MetricName, type MetricsResponse } from '@/api/resend';
@@ -54,7 +55,7 @@ const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
 // Shared by the overview, the attention list and the team label.
 export function useDomains() {
-  return useQuery({ queryKey: ['domains'], staleTime: 5 * 60_000, queryFn: () => listDomains().then((r) => r.data) });
+  return useQuery({ queryKey: ['domains'], staleTime: 5 * 60_000, refetchOnWindowFocus: true, queryFn: ({ signal }) => withReq({ signal }, () => listDomains().then((r) => r.data)) });
 }
 
 export function useOverview(period: Period) {
@@ -65,7 +66,8 @@ export function useOverview(period: Period) {
   const q = useQuery({
     queryKey: ['overview', period],
     staleTime: 5 * 60_000,
-    queryFn: async () => {
+    refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => withReq({ signal }, async () => {
       const w = windowFor(period, Date.now());
       const res = await getMetrics({
         start_date: w.start_date,
@@ -106,7 +108,7 @@ export function useOverview(period: Period) {
         // Bounce rate per bucket, for the widget sparkline.
         bounceBars: current.map((r) => ratio(r.bounced ?? 0, r.sent ?? 0) ?? 0),
       };
-    },
+    }),
   });
   return {
     ...q,
@@ -124,7 +126,7 @@ export function useDomainBreakdown(period: Period) {
   return useQuery({
     queryKey: ['overview-domains', period],
     staleTime: 5 * 60_000,
-    queryFn: async () => {
+    queryFn: ({ signal }) => withReq({ signal }, async () => {
       const w = windowFor(period, Date.now());
       // The window above is twice the period (for the delta); here only the period itself.
       const start =
@@ -147,7 +149,7 @@ export function useDomainBreakdown(period: Period) {
         }))
         .filter((r) => r.sent > 0)
         .sort((a, b) => b.sent - a.sent);
-    },
+    }),
   });
 }
 
@@ -161,7 +163,8 @@ export function useAttention() {
   const bounces = useQuery({
     queryKey: ['bounces-1h'],
     staleTime: 2 * 60_000,
-    queryFn: () => getMetrics({ start_date: new Date(Date.now() - 3_600_000).toISOString(), metrics: ['bounced'] }),
+    refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => withReq({ signal }, () => getMetrics({ start_date: new Date(Date.now() - 3_600_000).toISOString(), metrics: ['bounced'] })),
   });
   const ready = domains.data && bounces.data;
   const items: AttentionItem[] = [];

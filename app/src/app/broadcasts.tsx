@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BroadcastSummary } from '@/api/resend';
-import { Chips, ListState, Pill, Title, cardRow, divider } from '@/components/controls';
+import { Chips, ListFooter, ListState, Pill, Title, cardRow, divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
@@ -37,6 +37,7 @@ export default function Broadcasts() {
     () => list.items.filter((b) => filter === 'all' || broadcastGroup(b.status) === filter),
     [list.items, filter],
   );
+  const narrowed = filter !== 'all';
 
   const segmentLabel = (id: string | null) => {
     if (!id) return null;
@@ -65,7 +66,7 @@ export default function Broadcasts() {
         refreshControl={
           <PullRefresh onRefresh={() => list.refetch()} />
         }
-        onEndReached={list.loadMore}
+        onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <ListState
@@ -76,7 +77,13 @@ export default function Broadcasts() {
           />
         }
         ListFooterComponent={
-          list.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+          <ListFooter
+            loading={list.isFetchingNextPage}
+            narrowed={narrowed}
+            hasMore={list.hasNextPage}
+            searched={list.items.length}
+            onLoadMore={list.loadMore}
+          />
         }
         renderItem={({ item, index }) => (
           <Row

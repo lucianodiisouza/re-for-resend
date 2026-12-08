@@ -88,6 +88,9 @@ export async function hasSession() {
   return active != null;
 }
 
+// The active team as last loaded (null until the Keychain index is read). Synchronous, for the API client.
+export const activeTeam = () => active;
+
 export async function listTeams() {
   await load();
   return { teams: [...teams], active };

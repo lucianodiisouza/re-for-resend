@@ -1,17 +1,19 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Contact } from '@/api/resend';
 import { Avatar } from '@/components/avatar';
-import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
+import { Chips, ListFooter, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
-import { contactName, useContacts, useSegmentCounts, useSegments } from '@/features/audience';
+import { isEmail } from '@/components/form';
+import { contactName, useContactLookup, useContacts, useSegmentCounts, useSegments } from '@/features/audience';
 import { formatNumber } from '@/lib/format';
+import { useDebounced } from '@/lib/use-debounced';
 import { useTheme } from '@/theme/theme';
 
 const ALL = 'all';
@@ -28,11 +30,19 @@ export default function Contacts() {
   // The segment filter runs on the server; search runs over the pages loaded for that segment.
   const list = useContacts(segment === ALL ? undefined : segment);
 
+  const s = query.trim().toLowerCase();
+  // A full address in "all contacts" is asked to the API, so it is found even when it sits in a page
+  // that was not loaded. (Inside a segment the API cannot say whether the contact belongs to it.)
+  const settled = useDebounced(s);
+  const email = segment === ALL && isEmail(settled) ? settled : null;
+  const lookup = useContactLookup(email && !list.items.some((c) => c.email.toLowerCase() === email) ? email : null);
+
   const rows = useMemo(() => {
-    const s = query.trim().toLowerCase();
     if (!s) return list.items;
-    return list.items.filter((c) => c.email.toLowerCase().includes(s) || contactName(c).toLowerCase().includes(s));
-  }, [list.items, query]);
+    const found = list.items.filter((c) => c.email.toLowerCase().includes(s) || contactName(c).toLowerCase().includes(s));
+    if (lookup.data && !found.some((c) => c.id === lookup.data!.id)) found.unshift(lookup.data);
+    return found;
+  }, [list.items, s, lookup.data]);
 
   // Exact total from segment metrics when available; otherwise what has been loaded ("100+" while more pages exist).
   const exact = segment === ALL ? counts.data?.total : counts.data?.by[segment];
@@ -81,25 +91,20 @@ export default function Contacts() {
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <ListState
-            pending={list.isPending}
+            pending={list.isPending || lookup.isFetching}
             error={list.isError && tr('contacts.loadError')}
             onRetry={() => list.refetch()}
             empty={query ? tr('contacts.noMatch') : tr('contacts.empty')}
           />
         }
         ListFooterComponent={
-          list.isFetchingNextPage ? (
-            <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} />
-          ) : query && list.hasNextPage ? (
-            <View style={styles.footer}>
-              <Text variant="caption" muted>
-                {tr('contacts.searched', { count: list.items.length })}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={list.loadMore} hitSlop={8}>
-                <Text variant="bodyMedium">{tr('logs.loadMore')}</Text>
-              </Pressable>
-            </View>
-          ) : undefined
+          <ListFooter
+            loading={list.isFetchingNextPage}
+            narrowed={!!s && !email}
+            hasMore={list.hasNextPage}
+            searched={list.items.length}
+            onLoadMore={list.loadMore}
+          />
         }
         renderItem={({ item, index }) => <Row item={item} first={index === 0} last={index === rows.length - 1} />}
       />
@@ -141,5 +146,4 @@ function Row({ item, first, last }: { item: Contact; first: boolean; last: boole
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  footer: { alignItems: 'center', gap: 10, paddingTop: 16 },
 });

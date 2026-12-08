@@ -18,7 +18,7 @@ import {
   type AlertPrefs,
   type Subscription,
 } from '@/api/relay';
-import { ApiError } from '@/api/client';
+import { ApiError, withReq } from '@/api/client';
 import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
 import { setupChannels } from '@/features/channels';
@@ -137,7 +137,7 @@ export function useAlerts() {
   return useQuery({
     queryKey: ['alerts'],
     staleTime: 30_000,
-    queryFn: async (): Promise<AlertsState> => {
+    queryFn: ({ signal }): Promise<AlertsState> => withReq({ signal }, async () => {
       if (!(await hasDevice())) return { kind: 'off' };
       const team = await teamId();
       const sub = (await listSubscriptions()).find((s) => s.teamRef === team) ?? null;
@@ -145,7 +145,7 @@ export function useAlerts() {
       if (!sub) return { kind: 'off' };
       if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
       return { kind: 'on', sub };
-    },
+    }),
   });
 }
 

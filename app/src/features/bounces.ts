@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useQueries } from '@tanstack/react-query';
 
 import { addSuppression, getEmail, type EmailSummary } from '@/api/resend';
@@ -40,7 +41,7 @@ export function useBounceGroup(ids: string[]) {
     queries: missing.map((id) => ({
       queryKey: ['email', id],
       staleTime: 60_000,
-      queryFn: () => getEmail(id),
+      queryFn: ({ signal }) => withReq({ signal }, () => getEmail(id)),
     })),
   });
   for (const q of fetched) if (q.data) listed.set(q.data.id, q.data);

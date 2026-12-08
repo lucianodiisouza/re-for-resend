@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Suppression } from '@/api/resend';
-import { Chips, ListState, SearchField, Title, cardRow, divider } from '@/components/controls';
+import { Chips, ListFooter, ListState, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { AddButton, TopBar } from '@/components/list';
 import { Prompt } from '@/components/prompt';
 import { isEmail } from '@/components/form';
@@ -14,9 +14,10 @@ import { toast } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { useAddSuppression } from '@/features/actions';
-import { useRemoveSuppression, useSuppressions, type SuppressionFilter } from '@/features/audience';
+import { useRemoveSuppression, useSuppressionLookup, useSuppressions, type SuppressionFilter } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
+import { useDebounced } from '@/lib/use-debounced';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 import { guard } from '@/lib/biometric';
@@ -34,12 +35,22 @@ export default function Suppressions() {
   const [adding, setAdding] = useState(false);
   const add = useAddSuppression();
 
+  const s = query.trim().toLowerCase();
+  const narrowed = !!s || filter !== 'all';
+  // A full address is asked to the API, so the answer covers the whole list, not just loaded pages.
+  const settled = useDebounced(s);
+  const exact = isEmail(settled) ? settled : null;
+  const lookup = useSuppressionLookup(exact && !list.items.some((x) => x.email.toLowerCase() === exact) ? exact : null);
+
   const rows = useMemo(() => {
-    const s = query.trim().toLowerCase();
-    return list.items.filter(
+    const found = list.items.filter(
       (x) => (filter === 'all' || x.origin === filter) && (!s || x.email.toLowerCase().includes(s)),
     );
-  }, [list.items, filter, query]);
+    const extra = lookup.data;
+    if (extra && (filter === 'all' || extra.origin === filter) && !found.some((x) => x.id === extra.id))
+      found.unshift(extra);
+    return found;
+  }, [list.items, filter, s, lookup.data]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -71,18 +82,24 @@ export default function Suppressions() {
         refreshControl={
           <PullRefresh onRefresh={() => list.refetch()} />
         }
-        onEndReached={list.loadMore}
+        onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <ListState
-            pending={list.isPending}
+            pending={list.isPending || lookup.isFetching}
             error={list.isError && tr('suppressions.loadError')}
             onRetry={() => list.refetch()}
             empty={filter === 'all' && !query ? tr('suppressions.empty') : tr('suppressions.noMatch')}
           />
         }
         ListFooterComponent={
-          list.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+          <ListFooter
+            loading={list.isFetchingNextPage}
+            narrowed={narrowed && !exact}
+            hasMore={list.hasNextPage}
+            searched={list.items.length}
+            onLoadMore={list.loadMore}
+          />
         }
         renderItem={({ item, index }) => (
           <Row

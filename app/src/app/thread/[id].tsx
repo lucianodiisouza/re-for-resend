@@ -1,4 +1,4 @@
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
@@ -30,7 +30,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Thread, ThreadEmail } from '@/api/inboxes';
+import type { ThreadEmail } from '@/api/inboxes';
 import { Avatar, LabelPill } from '@/components/avatar';
 import { SkeletonList, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
@@ -45,6 +45,7 @@ import {
   useReply,
   useThreadEmails,
   useToggleLabel,
+  cachedThread,
   useTrashThread,
   useUpdateThread,
 } from '@/features/inbox';
@@ -54,12 +55,7 @@ import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 function useCachedThread(inboxId: string, threadId: string) {
-  const qc = useQueryClient();
-  for (const [, d] of qc.getQueriesData<InfiniteData<{ data: Thread[] }>>({ queryKey: ['threads', inboxId] })) {
-    const hit = d?.pages.flatMap((p) => p.data).find((t) => t.id === threadId);
-    if (hit) return hit;
-  }
-  return undefined;
+  return cachedThread(useQueryClient(), inboxId, threadId);
 }
 
 const kb = (n: number) => `${formatNumber(Math.max(1, Math.round(n / 1024)))} KB`;
@@ -93,9 +89,10 @@ export default function ThreadScreen() {
     ]);
   const scroll = useRef<ScrollViewInstance>(null);
 
-  // Opening a thread reads it, like any mail client.
+  // Opening a thread reads it, like any mail client. A thread the cache does not know (opened from a
+  // push or a link) is unread as far as we can tell, so it is marked too.
   useEffect(() => {
-    if (thread && !thread.read) update.mutate({ threadId: id, read: true });
+    if (!thread?.read) update.mutate({ threadId: id, read: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 

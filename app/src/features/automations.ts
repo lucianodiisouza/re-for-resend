@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 
@@ -22,8 +23,11 @@ import type { Palette } from '@/theme/tokens';
 export type AutomationFilter = 'all' | 'enabled' | 'disabled';
 export type RunFilter = 'all' | 'running' | 'completed' | 'failed' | 'cancelled';
 
-export function useAutomations() {
-  return useCursorList(['automations'], (after) => listAutomations({ limit: 100, after }));
+// The status filter runs on the server, so "disabled" finds every disabled automation, not only the
+// ones in the loaded pages.
+export function useAutomations(filter: AutomationFilter = 'all') {
+  const status = filter === 'all' ? undefined : filter;
+  return useCursorList(['automations', filter], (after) => listAutomations({ limit: 100, after, status }));
 }
 
 export function useAutomation(id: string | undefined) {
@@ -31,7 +35,7 @@ export function useAutomation(id: string | undefined) {
     queryKey: ['automation', id],
     enabled: !!id,
     staleTime: 60_000,
-    queryFn: () => getAutomation(id!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getAutomation(id!)),
   });
 }
 
@@ -52,7 +56,7 @@ export function useRun(id: string | undefined, runId: string | undefined) {
     queryKey: ['automation-run', id, runId],
     enabled: !!id && !!runId,
     staleTime: 15_000,
-    queryFn: () => getAutomationRun(id!, runId!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getAutomationRun(id!, runId!)),
   });
 }
 

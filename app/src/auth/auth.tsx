@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { track } from '@/lib/analytics';
+import { forgetCache, persistCache, restoreCache } from '@/lib/query';
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
 import { readQuery, toQuery } from '@/lib/qs';
 import { createPkce } from './pkce';
@@ -39,12 +40,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [teams, setTeams] = useState<string[]>([]);
   const [team, setTeam] = useState<string | null>(null);
   const current = useRef<string | null>(null);
+  const known = useRef<string[]>([]);
+  const stopPersisting = useRef<(() => void) | null>(null);
 
-  // Mirrors the Keychain index into state. Every cached query belongs to one team, so the cache is
-  // dropped whenever the active team changes.
+  // Mirrors the Keychain index into state. Every cached query belongs to one team, so when the active
+  // team changes its requests in flight are cancelled, its cache is saved and set aside, and the next
+  // team's saved cache comes back (synchronously, before the screens render again). A team that left
+  // the device (signed out, grant expired) takes its saved cache with it.
   const sync = useCallback(async () => {
     const index = await listTeams();
-    if (current.current !== index.active) queryClient.clear();
+    for (const gone of known.current.filter((t) => !index.teams.includes(t))) forgetCache(gone);
+    known.current = index.teams;
+    if (current.current !== index.active) {
+      stopPersisting.current?.();
+      stopPersisting.current = null;
+      if (current.current && !index.teams.includes(current.current)) forgetCache(current.current);
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      if (index.active) {
+        restoreCache(index.active);
+        stopPersisting.current = persistCache(index.active);
+      }
+    }
     current.current = index.active;
     setTeams(index.teams);
     setTeam(index.active);

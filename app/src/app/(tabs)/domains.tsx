@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,7 +12,7 @@ import { Bone, Pulse, SkeletonList } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { Button, Card, Screen } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
-import { useDomains, useUnverifiedDetails, useVerifyDomain } from '@/features/domains';
+import { UNVERIFIED_PRELOAD, useDomains, useUnverifiedDetails, useVerifyDomain } from '@/features/domains';
 import { useTheme } from '@/theme/theme';
 
 const open = (id: string) => router.push({ pathname: '/domain/[id]', params: { id } });
@@ -23,7 +24,13 @@ export default function Domains() {
   const list = domains.data ?? [];
   const verified = list.filter((d) => d.status === 'verified');
   const others = list.filter((d) => d.status !== 'verified');
-  const details = useUnverifiedDetails(others.map((d) => d.id));
+  // DNS records load for the first few pending domains on their own and for the rest when asked:
+  // one request per domain, so a team with many pending domains doesn't spend its limit on cards it
+  // never looks at.
+  const [asked, setAsked] = useState<string[]>([]);
+  const shown = others.filter((d, i) => i < UNVERIFIED_PRELOAD || asked.includes(d.id)).map((d) => d.id);
+  const details = useUnverifiedDetails(shown);
+  const detailOf = (id: string) => details[shown.indexOf(id)]?.data;
 
   return (
     <Screen
@@ -51,8 +58,13 @@ export default function Domains() {
         <Text muted>{tr('domains.empty')}</Text>
       ) : null}
 
-      {others.map((d, i) => (
-        <PendingCard key={d.id} domain={d} detail={details[i]?.data} />
+      {others.map((d) => (
+        <PendingCard
+          key={d.id}
+          domain={d}
+          detail={detailOf(d.id)}
+          onShowRecords={shown.includes(d.id) ? undefined : () => setAsked((a) => [...a, d.id])}
+        />
       ))}
 
       {!!verified.length && (
@@ -88,7 +100,15 @@ function subtitle(d: Domain, tr: (k: string) => string) {
 }
 
 // A domain that is not verified yet opens straight to what is missing.
-function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail }) {
+function PendingCard({
+  domain,
+  detail,
+  onShowRecords,
+}: {
+  domain: Domain;
+  detail?: DomainDetail;
+  onShowRecords?: () => void;
+}) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const verify = useVerifyDomain();
@@ -105,7 +125,11 @@ function PendingCard({ domain, detail }: { domain: Domain; detail?: DomainDetail
         </View>
         <StatusPill status={domain.status} />
       </Pressable>
-      {detail ? (
+      {onShowRecords ? (
+        <Pressable accessibilityRole="button" onPress={onShowRecords} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text color={t.text}>{tr('domains.showRecords')}</Text>
+        </Pressable>
+      ) : detail ? (
         <View>
           {detail.records.map((r) => (
             <RecordRow key={`${r.record}-${r.type}-${r.name}`} r={r} />

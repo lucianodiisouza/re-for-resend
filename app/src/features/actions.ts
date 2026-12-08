@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import {
   useInfiniteQuery,
   useMutation,
@@ -160,7 +161,7 @@ export function useRecipients(id: string | undefined, type: RecipientEvent) {
     enabled: !!id,
     staleTime: 60_000,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listBroadcastRecipients(id!, { type, limit: 50, after: pageParam }),
+    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listBroadcastRecipients(id!, { type, limit: 50, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
@@ -171,6 +172,6 @@ export function useAttachments(id: string | undefined) {
     queryKey: ['attachments', id],
     enabled: !!id,
     staleTime: 5 * 60_000,
-    queryFn: () => listEmailAttachments(id!).then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listEmailAttachments(id!).then((r) => r.data)),
   });
 }

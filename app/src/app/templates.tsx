@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TemplateSummary } from '@/api/resend';
-import { Chips, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
+import { Chips, ListFooter, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
 import { TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
@@ -31,6 +31,7 @@ export default function Templates() {
         (!s || x.name.toLowerCase().includes(s) || (x.alias ?? '').toLowerCase().includes(s)),
     );
   }, [list.items, filter, query]);
+  const narrowed = !!query.trim() || filter !== 'all';
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -38,7 +39,11 @@ export default function Templates() {
       <View style={styles.header}>
         <Title
           title={tr('templates.title')}
-          subtitle={list.data ? tr('templates.count', { count: list.items.length }) : undefined}
+          subtitle={
+            list.data
+              ? tr(list.hasNextPage ? 'templates.countMore' : 'templates.count', { count: list.items.length })
+              : undefined
+          }
         />
         <SearchField value={query} onChange={setQuery} placeholder={tr('templates.search')} />
         <Chips
@@ -56,7 +61,7 @@ export default function Templates() {
         refreshControl={
           <PullRefresh onRefresh={() => list.refetch()} />
         }
-        onEndReached={list.loadMore}
+        onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <ListState
@@ -67,7 +72,13 @@ export default function Templates() {
           />
         }
         ListFooterComponent={
-          list.isFetchingNextPage ? <ActivityIndicator color={t.muted} style={{ marginTop: 16 }} /> : undefined
+          <ListFooter
+            loading={list.isFetchingNextPage}
+            narrowed={narrowed}
+            hasMore={list.hasNextPage}
+            searched={list.items.length}
+            onLoadMore={list.loadMore}
+          />
         }
         renderItem={({ item, index }) => <Row item={item} first={index === 0} last={index === rows.length - 1} />}
       />

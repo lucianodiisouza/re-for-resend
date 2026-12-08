@@ -30,9 +30,11 @@ export function SystemBanner() {
   }, [net.pausedUntil]);
 
   // While offline, the screens on display retry every 15 s; a failed request costs nothing offline.
+  // Only stale queries, and infinite lists refetch their first page only (lib/query.ts), so coming
+  // back online costs one request per list on display, not one per page scrolled.
   useEffect(() => {
     if (!net.offline) return;
-    const timer = setInterval(() => void qc.refetchQueries({ type: 'active' }), 15_000);
+    const timer = setInterval(() => void qc.refetchQueries({ type: 'active', stale: true }), 15_000);
     return () => clearInterval(timer);
   }, [net.offline, qc]);
 

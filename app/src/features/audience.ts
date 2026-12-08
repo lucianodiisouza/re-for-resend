@@ -1,9 +1,18 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { ApiError, withReq } from '@/api/client';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 
 import {
   cancelBroadcast,
   getBroadcast,
   getContact,
+  getSuppression,
   getSegmentCounts,
   getTemplate,
   listBroadcasts,
@@ -33,8 +42,10 @@ export function useCursorList<T extends { id: string }>(key: unknown[], fetch: (
   const q = useInfiniteQuery({
     queryKey: key,
     staleTime: 60_000,
+    // Switching a server-side filter (segment, status) keeps the current rows until the new ones arrive.
+    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => fetch(pageParam),
+    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => fetch(pageParam)),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
   const items = (q.data?.pages ?? []).flatMap((p) => p.data);
@@ -72,7 +83,7 @@ export function useBroadcast(id: string | undefined) {
     queryKey: ['broadcast', id],
     enabled: !!id,
     staleTime: 30_000,
-    queryFn: () => getBroadcast(id!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getBroadcast(id!)),
     // A broadcast in flight changes status on its own: check again while it sends.
     refetchInterval: (q) => (q.state.data && broadcastGroup(q.state.data.status) === 'sending' ? 15_000 : false),
   });
@@ -99,7 +110,7 @@ export function useTemplates() {
 }
 
 export function useTemplate(id: string | undefined) {
-  return useQuery({ queryKey: ['template', id], enabled: !!id, staleTime: 60_000, queryFn: () => getTemplate(id!) });
+  return useQuery({ queryKey: ['template', id], enabled: !!id, staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => getTemplate(id!)) });
 }
 
 // "editado há 3 h" within a day, then "editado em 3 de out.".
@@ -113,7 +124,7 @@ export function editedLabel(tr: (k: string, o?: Record<string, unknown>) => stri
 // ---- Segments and topics
 
 export function useSegments() {
-  return useQuery({ queryKey: ['segments'], staleTime: 5 * 60_000, queryFn: () => listSegments().then((r) => r.data) });
+  return useQuery({ queryKey: ['segments'], staleTime: 5 * 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listSegments().then((r) => r.data)) });
 }
 
 // Documented, but answers 404 on some accounts: then counts are simply not shown, and not retried.
@@ -122,17 +133,17 @@ export function useSegmentCounts() {
     queryKey: ['segment-counts'],
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: async () => {
+    queryFn: ({ signal }) => withReq({ signal }, async () => {
       const r = await getSegmentCounts();
       const by: Record<string, number> = {};
       for (const d of r.data ?? []) by[d.id] = d.all_contacts ?? 0;
       return { total: r.totals.all_contacts ?? null, by };
-    },
+    }),
   });
 }
 
 export function useTopics() {
-  return useQuery({ queryKey: ['topics'], staleTime: 5 * 60_000, queryFn: () => listTopics().then((r) => r.data) });
+  return useQuery({ queryKey: ['topics'], staleTime: 5 * 60_000, queryFn: ({ signal }) => withReq({ signal }, () => listTopics().then((r) => r.data)) });
 }
 
 // ---- Contacts
@@ -148,7 +159,7 @@ export function useContacts(segmentId?: string) {
 }
 
 export function useContact(id: string | undefined) {
-  return useQuery({ queryKey: ['contact', id], enabled: !!id, staleTime: 60_000, queryFn: () => getContact(id!) });
+  return useQuery({ queryKey: ['contact', id], enabled: !!id, staleTime: 60_000, queryFn: ({ signal }) => withReq({ signal }, () => getContact(id!)) });
 }
 
 export function useContactSegments(id: string | undefined) {
@@ -156,7 +167,7 @@ export function useContactSegments(id: string | undefined) {
     queryKey: ['contact', id, 'segments'],
     enabled: !!id,
     staleTime: 60_000,
-    queryFn: () => listContactSegments(id!).then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listContactSegments(id!).then((r) => r.data)),
   });
 }
 
@@ -165,7 +176,7 @@ export function useContactTopics(id: string | undefined) {
     queryKey: ['contact', id, 'topics'],
     enabled: !!id,
     staleTime: 60_000,
-    queryFn: () => listContactTopics(id!).then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listContactTopics(id!).then((r) => r.data)),
   });
 }
 
@@ -200,6 +211,39 @@ export type SuppressionFilter = 'all' | 'bounce' | 'complaint' | 'manual';
 
 export function useSuppressions() {
   return useCursorList(['suppressions'], (after) => listSuppressions({ limit: 100, after }));
+}
+
+// "Is this address suppressed?" answered by the API for a full address, not by the loaded pages.
+// null: not suppressed (404).
+export function useSuppressionLookup(email: string | null) {
+  return useQuery({
+    queryKey: ['suppression', email],
+    enabled: !!email,
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      withReq({ signal }, () =>
+        getSuppression(email!).catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return null;
+          throw e;
+        }),
+      ),
+  });
+}
+
+// A contact by full email address, for searching audiences bigger than the loaded pages.
+export function useContactLookup(email: string | null) {
+  return useQuery({
+    queryKey: ['contact', email],
+    enabled: !!email,
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      withReq({ signal }, () =>
+        getContact(email!).catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return null;
+          throw e;
+        }),
+      ),
+  });
 }
 
 export function useRemoveSuppression() {

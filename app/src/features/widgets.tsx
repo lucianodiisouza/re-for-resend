@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { ExtensionStorage } from '@bacons/apple-targets';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { androidWidgetStorage } from '../../modules/re-android-widgets';
@@ -206,8 +206,18 @@ export function WidgetBridge() {
     };
   }, [qc, team, teams, lang, pref]);
 
-  return storage ? <WidgetFeed /> : null;
+  // The feed starts a few seconds in, after the screen on display has asked for what it needs: its
+  // requests are for the widgets, which nobody is looking at while the app is open.
+  const [feed, setFeed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFeed(true), FEED_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return storage && feed ? <WidgetFeed /> : null;
 }
+
+const FEED_DELAY_MS = 4000;
 
 // Keeps the queries the widgets lead with (24h metrics, bounces in the last hour, the inbox's first
 // page) in the cache even when the user never opens that period or tab. Same keys as the screens.

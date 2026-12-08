@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, currentReq } from './client';
 
 // Typed slices of the Resend API that the app uses. Field names follow the API as-is.
 
@@ -106,8 +106,9 @@ export function getUsage() {
   return api<Usage>('/usage');
 }
 
+// Without `limit` the API returns every item in one response.
 export function listDomains() {
-  return api<{ object: 'list'; has_more: boolean; data: Domain[] }>('/domains');
+  return api<List<Domain>>('/domains');
 }
 
 // last_event values seen on sent emails (webhook event names without the "email." prefix).
@@ -182,8 +183,9 @@ export function sendEmail(body: {
 // Retrieve and list return no token suffix and no permission: only name and usage dates.
 export type ApiKey = { id: string; name: string; created_at: string; last_used_at: string | null };
 
+// Without `limit` the API returns every item in one response.
 export function listApiKeys() {
-  return api<{ object: 'list'; has_more: boolean; data: ApiKey[] }>('/api-keys');
+  return api<List<ApiKey>>('/api-keys');
 }
 
 export function deleteApiKey(id: string) {
@@ -199,7 +201,7 @@ export type Webhook = {
 };
 
 export function listWebhooks() {
-  return api<{ object: 'list'; has_more: boolean; data: Webhook[] }>('/webhooks');
+  return listAll<Webhook>('/webhooks');
 }
 
 export function updateWebhook(id: string, body: { status?: Webhook['status'] }) {
@@ -227,6 +229,22 @@ export function getLog(id: string) {
 }
 
 type List<T> = { object: 'list'; has_more: boolean; data: T[] };
+
+// Every page of a short list that the API pages by default (webhooks, topics, inboxes: 20 per page
+// unless asked), 100 per request.
+// Most accounts fit in one request; the cap keeps a huge account from spending the rate limit here.
+export async function listAll<T extends { id: string }>(path: string, maxPages = 10): Promise<List<T>> {
+  const req = currentReq();
+  const data: T[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const r = await api<List<T>>(path, { ...req, query: { limit: 100, after } });
+    data.push(...r.data);
+    after = r.data.at(-1)?.id;
+    if (!r.has_more || !after) return { object: 'list', has_more: false, data };
+  }
+  return { object: 'list', has_more: true, data };
+}
 const enc = encodeURIComponent;
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'queued' | 'sending' | 'sent' | 'canceled' | string;
@@ -319,8 +337,9 @@ export function updateContact(id: string, body: { unsubscribed?: boolean }) {
 
 export type Segment = { id: string; name: string; created_at: string };
 
+// Without `limit` the API returns every item in one response.
 export function listSegments() {
-  return api<List<Segment>>('/segments', { query: { limit: 100 } });
+  return api<List<Segment>>('/segments');
 }
 
 export function listContactSegments(id: string) {
@@ -347,7 +366,7 @@ export type Topic = {
 };
 
 export function listTopics() {
-  return api<List<Topic>>('/topics', { query: { limit: 100 } });
+  return listAll<Topic>('/topics');
 }
 
 export function listContactTopics(id: string) {
@@ -363,6 +382,11 @@ export type Suppression = {
   source_id: string | null;
   created_at: string;
 };
+
+// By id or by email address.
+export function getSuppression(idOrEmail: string) {
+  return api<Suppression>(`/suppressions/${enc(idOrEmail)}`);
+}
 
 export function listSuppressions(q: { limit?: number; after?: string } = {}) {
   return api<List<Suppression>>('/suppressions', { query: q });

@@ -1,3 +1,4 @@
+import { withReq } from '@/api/client';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -85,8 +86,9 @@ export function useEmails() {
   return useInfiniteQuery({
     queryKey: ['emails'],
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listEmails({ limit: PAGE, after: pageParam }),
+    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listEmails({ limit: PAGE, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
@@ -97,7 +99,8 @@ export function useEmail(id: string | undefined) {
     queryKey: ['email', id],
     enabled: !!id,
     staleTime: 60_000,
-    queryFn: () => getEmail(id!),
+    // Typed parameter: keeps TypeScript inferring the data type from queryFn, not from placeholderData.
+    queryFn: ({ signal }: { signal: AbortSignal }) => withReq({ signal }, () => getEmail(id!)),
     // The list row already has most fields: show them while the full email loads.
     placeholderData: () => {
       const pages = qc.getQueryData<{ pages: { data: EmailSummary[] }[] }>(['emails'])?.pages ?? [];

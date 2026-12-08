@@ -1,6 +1,13 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 
-import { ApiError } from '@/api/client';
+import { ApiError, withReq } from '@/api/client';
 import {
   addThreadLabels,
   createDraft,
@@ -25,6 +32,7 @@ import {
   updateInbox,
   updateThread,
   type Folder,
+  type Inbox,
   type Thread,
 } from '@/api/inboxes';
 import { textToHtml } from '@/features/create';
@@ -37,8 +45,9 @@ export function useInboxes() {
   return useQuery({
     queryKey: ['inboxes'],
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
     retry: (n, e) => !noAccess(e) && n < 1,
-    queryFn: () => listInboxes().then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listInboxes().then((r) => r.data)),
   });
 }
 
@@ -47,7 +56,7 @@ export function useInbox(id: string | undefined) {
     queryKey: ['inbox', id],
     enabled: !!id,
     staleTime: 60_000,
-    queryFn: () => getInbox(id!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getInbox(id!)),
   });
 }
 
@@ -94,31 +103,73 @@ export function useThreads(inboxId: string | undefined, folder: Folder) {
     queryKey: ['threads', inboxId, folder],
     enabled: !!inboxId,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listThreads(inboxId!, { folders: [folder], limit: 30, after: pageParam }),
+    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listThreads(inboxId!, { folders: [folder], limit: 30, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
 
+const threadEmails = (inboxId: string, threadId: string) => ({
+  queryKey: ['thread', inboxId, threadId],
+  staleTime: 30_000,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    withReq({ signal }, () => listThreadEmails(inboxId, threadId).then((r) => r.data)),
+});
+
 export function useThreadEmails(inboxId: string, threadId: string) {
-  return useQuery({
-    queryKey: ['thread', inboxId, threadId],
-    staleTime: 30_000,
-    queryFn: () => listThreadEmails(inboxId, threadId).then((r) => r.data),
-  });
+  return useQuery(threadEmails(inboxId, threadId));
+}
+
+// Starts loading a thread's messages when the finger lands on the row, so the screen usually opens
+// with them. Background priority: it never delays what the user is waiting for, and it is skipped
+// when the messages are already fresh.
+export function usePrefetchThread(inboxId: string | undefined) {
+  const qc = useQueryClient();
+  return (threadId: string) => {
+    if (!inboxId) return;
+    const o = threadEmails(inboxId, threadId);
+    qc.prefetchQuery({
+      ...o,
+      queryFn: ({ signal }) =>
+        withReq({ signal, priority: 'background' }, () => listThreadEmails(inboxId, threadId).then((r) => r.data)),
+    });
+  };
 }
 
 type ThreadPages = InfiniteData<{ data: Thread[] }, string | undefined>;
 
-// Applies a change to the cached thread lists right away; the server confirms in the background.
-function patchThread(qc: ReturnType<typeof useQueryClient>, inboxId: string, threadId: string, patch: Partial<Thread>) {
+type QC = ReturnType<typeof useQueryClient>;
+
+// A thread as the cache knows it: from a folder list or from a search result.
+export function cachedThread(qc: QC, inboxId: string, threadId: string): Thread | undefined {
+  for (const [, d] of qc.getQueriesData<ThreadPages>({ queryKey: ['threads', inboxId] })) {
+    const hit = d?.pages.flatMap((p) => p.data).find((t) => t.id === threadId);
+    if (hit) return hit;
+  }
+  for (const [, d] of qc.getQueriesData<Thread[]>({ queryKey: ['thread-search', inboxId] })) {
+    const hit = d?.find((t) => t.id === threadId);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+// Applies a change to the cached thread lists and search results right away; the server confirms in
+// the background.
+function patchThread(qc: QC, inboxId: string, threadId: string, patch: Partial<Thread>) {
+  const apply = (t: Thread) => (t.id === threadId ? { ...t, ...patch } : t);
   qc.setQueriesData<ThreadPages>(
     { queryKey: ['threads', inboxId] },
-    (d) =>
-      d && {
-        ...d,
-        pages: d.pages.map((p) => ({ ...p, data: p.data.map((t) => (t.id === threadId ? { ...t, ...patch } : t)) })),
-      },
+    (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, data: p.data.map(apply) })) },
+  );
+  qc.setQueriesData<Thread[]>({ queryKey: ['thread-search', inboxId] }, (d) => d?.map(apply));
+}
+
+// Moves the inbox's unread count by `delta` in the cache, instead of asking the server again.
+function bumpUnread(qc: QC, inboxId: string, delta: number) {
+  qc.setQueryData<Inbox[]>(
+    ['inboxes'],
+    (d) => d?.map((i) => (i.id === inboxId ? { ...i, unread: Math.max(0, i.unread + delta) } : i)),
   );
 }
 
@@ -132,10 +183,23 @@ export function useUpdateThread(inboxId: string) {
     mutationFn: (v: { threadId: string; read?: boolean; folder?: Folder }) =>
       updateThread(inboxId, v.threadId, { read: v.read, folder: v.folder }),
     onMutate: (v) => {
-      if (v.read !== undefined) patchThread(qc, inboxId, v.threadId, { read: v.read });
+      if (v.read === undefined) return;
+      const before = cachedThread(qc, inboxId, v.threadId);
+      patchThread(qc, inboxId, v.threadId, { read: v.read });
+      // The unread count moves only when the read state really changed. A thread the cache does not
+      // know (opened from a push) leaves the count to the server.
+      const delta = before && before.read !== v.read ? (v.read ? -1 : 1) : 0;
+      if (delta) bumpUnread(qc, inboxId, delta);
+      return { delta };
     },
-    onSettled: (_r, _e, v) => {
-      qc.invalidateQueries({ queryKey: ['inboxes'] });
+    onError: (_e, v, ctx) => {
+      if (v.read !== undefined) patchThread(qc, inboxId, v.threadId, { read: !v.read });
+      if (ctx?.delta) bumpUnread(qc, inboxId, -ctx.delta);
+    },
+    onSettled: (_r, _e, v, ctx) => {
+      // Moving folders changes which list a thread is in (and maybe the count); an unknown thread's
+      // read state is settled by the server.
+      if (v.folder || (v.read !== undefined && !ctx?.delta)) qc.invalidateQueries({ queryKey: ['inboxes'] });
       if (v.folder) qc.invalidateQueries({ queryKey: ['threads', inboxId] });
     },
   });
@@ -205,7 +269,7 @@ export function useDrafts(inboxId: string | undefined) {
     queryKey: ['drafts', inboxId],
     enabled: !!inboxId,
     staleTime: 30_000,
-    queryFn: () => listDrafts(inboxId!).then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listDrafts(inboxId!).then((r) => r.data)),
   });
 }
 
@@ -214,7 +278,7 @@ export function useDraft(inboxId: string | undefined, draftId: string | undefine
     queryKey: ['draft', inboxId, draftId],
     enabled: !!inboxId && !!draftId,
     staleTime: 0,
-    queryFn: () => getDraft(inboxId!, draftId!),
+    queryFn: ({ signal }) => withReq({ signal }, () => getDraft(inboxId!, draftId!)),
   });
 }
 
@@ -281,7 +345,11 @@ export function useSearchThreads(inboxId: string | undefined, query: string) {
     queryKey: ['thread-search', inboxId, q],
     enabled: !!inboxId && q.length >= 2,
     staleTime: 30_000,
-    queryFn: () => searchThreads(inboxId!, { query: q, limit: 30 }).then((r) => r.data),
+    // While the next query runs, the previous results stay instead of a skeleton.
+    placeholderData: keepPreviousData,
+    // Typed so placeholderData does not take over the inference of the data type.
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      withReq({ signal }, () => searchThreads(inboxId!, { query: q, limit: 30 }).then((r) => r.data)),
   });
 }
 
@@ -302,7 +370,7 @@ export function useLabels(inboxId: string | undefined) {
     queryKey: ['labels', inboxId],
     enabled: !!inboxId,
     staleTime: 5 * 60_000,
-    queryFn: () => listLabels(inboxId!).then((r) => r.data),
+    queryFn: ({ signal }) => withReq({ signal }, () => listLabels(inboxId!).then((r) => r.data)),
   });
 }
 

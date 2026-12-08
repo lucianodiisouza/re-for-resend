@@ -1,4 +1,5 @@
 import { api } from './client';
+import { listAll } from './resend';
 
 // Inboxes is a private beta at Resend and the response shape may change before GA. Everything that
 // touches the Inboxes API goes through this file so a change there stays contained.
@@ -56,7 +57,7 @@ type List<T> = { object: 'list'; has_more: boolean; data: T[] };
 const enc = encodeURIComponent;
 
 export function listInboxes() {
-  return api<List<Inbox>>('/inboxes');
+  return listAll<Inbox>('/inboxes');
 }
 
 export function getInbox(inboxId: string) {
