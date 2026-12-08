@@ -24,6 +24,8 @@ import {
   listTemplates,
   listTopics,
   removeSuppression,
+  removeSuppressions,
+  addSuppressions,
   updateContact,
   addContactToSegment,
   listContactProperties,
@@ -348,5 +350,57 @@ export function useRemoveSuppression() {
         d ? { ...d, pages: d.pages.map((p) => ({ ...p, data: p.data.filter((s) => s.id !== id) })) } : d,
       ),
     onSettled: () => qc.invalidateQueries({ queryKey: ['suppressions'] }),
+  });
+}
+
+const BATCH = 100; // API limit per batch request
+
+export type BatchResult = { ok: number; failed: string[]; error?: string };
+
+// In chunks of 100, one after the other, so a long paste stays under the team's rate limit. A failed
+// chunk does not stop the rest; what was left is returned for the screen to report.
+async function inChunks(items: string[], run: (chunk: string[]) => Promise<unknown>): Promise<BatchResult> {
+  const r: BatchResult = { ok: 0, failed: [] };
+  for (let i = 0; i < items.length; i += BATCH) {
+    const chunk = items.slice(i, i + BATCH);
+    try {
+      await run(chunk);
+      r.ok += chunk.length;
+    } catch (e) {
+      r.failed.push(...chunk);
+      r.error ??= e instanceof Error ? e.message : undefined;
+    }
+  }
+  if (!r.ok) throw new Error(r.error ?? 'batch_failed');
+  return r;
+}
+
+export function useAddSuppressions() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'suppressions_added', props: (v: string[]) => ({ count: v.length }) },
+    mutationFn: (emails: string[]) => inChunks(emails, addSuppressions),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['suppressions'] });
+      qc.invalidateQueries({ queryKey: ['suppression'] });
+    },
+  });
+}
+
+export function useRemoveSuppressions() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'suppressions_removed', props: (v: string[]) => ({ count: v.length }) },
+    mutationFn: (ids: string[]) => inChunks(ids, removeSuppressions),
+    onSuccess: (r, ids) => {
+      const gone = new Set(ids.filter((id) => !r.failed.includes(id)));
+      qc.setQueryData<InfiniteData<Page<Suppression>>>(['suppressions'], (d) =>
+        d ? { ...d, pages: d.pages.map((p) => ({ ...p, data: p.data.filter((s) => !gone.has(s.id)) })) } : d,
+      );
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['suppressions'] });
+      qc.invalidateQueries({ queryKey: ['suppression'] });
+    },
   });
 }

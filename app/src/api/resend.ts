@@ -642,6 +642,18 @@ export function addSuppression(email: string, team?: string) {
   return api<{ id: string }>('/suppressions', { method: 'POST', body: { email }, team });
 }
 
+// Up to 100 per request (API limit).
+export function addSuppressions(emails: string[]) {
+  return api<{ data: { id: string }[] }>('/suppressions/batch/add', { method: 'POST', body: { emails } });
+}
+
+export function removeSuppressions(ids: string[]) {
+  return api<{ data: { id: string; deleted: boolean }[] }>('/suppressions/batch/remove', {
+    method: 'POST',
+    body: { ids },
+  });
+}
+
 export function duplicateBroadcast(id: string) {
   return api<{ id: string }>(`/broadcasts/${enc(id)}/duplicate`, { method: 'POST' });
 }
