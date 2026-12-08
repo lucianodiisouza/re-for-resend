@@ -8,6 +8,15 @@ Site and docs: https://tryre.dev
 
 > re: is an independent project. It is not made by, affiliated with or endorsed by Resend.
 
+## Try the beta
+
+The store listings aren't live yet. Until then:
+
+- **iPhone and iPad:** install [TestFlight](https://apps.apple.com/app/testflight/id899247664), then open
+  https://testflight.apple.com/join/PFABCp8g on the device. No invite needed.
+- **Android:** fill in [this form](https://forms.gle/ghxuxkSR8gobSRS67) with the Google account email on
+  your phone. You'll get an invite to the Google Play closed test.
+
 ## What's here
 
 | Folder | What it is | Stack | Runs on |
