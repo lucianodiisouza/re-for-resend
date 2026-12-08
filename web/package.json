@@ -1,0 +1,14 @@
+{
+  "name": "re-web",
+  "private": true,
+  "type": "module",
+  "description": "tryre.dev: landing, privacy, terms, support and the OAuth CIMD for the re: app",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node serve.mjs",
+    "og": "node scripts/og.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
