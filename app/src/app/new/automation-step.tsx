@@ -459,7 +459,7 @@ function Toggle({
         value={value}
         onValueChange={onChange}
         trackColor={{ true: t.priBg, false: t.fill }}
-        thumbColor={value ? t.priFg : t.surface}
+        thumbColor={value ? t.priFg : t.knobOff}
         ios_backgroundColor={t.fill}
       />
     </Pressable>

@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { Appearance, useColorScheme } from 'react-native';
 
 import { track } from '@/lib/analytics';
 import { prefs } from '@/lib/storage';
@@ -23,6 +23,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [pref, setPrefState] = useState<ThemePref>(readPref);
   const scheme: Scheme = pref === 'system' ? (system === 'light' ? 'light' : 'dark') : pref;
+
+  // Native UI the app does not draw (Android alert dialogs, iOS action sheets, pickers, the keyboard)
+  // follows the app's theme instead of the system's.
+  useLayoutEffect(() => {
+    Appearance.setColorScheme(pref === 'system' ? 'auto' : pref);
+  }, [pref]);
 
   const value = useMemo<ThemeValue>(
     () => ({

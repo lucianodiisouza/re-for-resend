@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ChevronRight, Globe, Inbox, Send, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AlertPrefs } from '@/api/relay';
@@ -78,7 +78,12 @@ function Found({ onNext }: { onNext: () => void }) {
     {
       icon: Globe,
       label: tr('onboarding.domains'),
-      sub: tr('onboarding.domainsSub', { verified, pending: pending.length }),
+      sub: [
+        tr('onboarding.domainsVerified', { count: verified }),
+        pending.length > 0 && tr('onboarding.domainsPending', { count: pending.length }),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       value: domains.data ? String(list.length) : '—',
     },
     {
@@ -228,7 +233,7 @@ function Events({ onNext }: { onNext: () => void }) {
   const sw = (on: boolean) => ({
     value: on,
     trackColor: { true: t.priBg, false: t.fill },
-    thumbColor: on ? t.priFg : t.surface,
+    thumbColor: on ? t.priFg : t.knobOff,
     ios_backgroundColor: t.fill,
   });
 
@@ -334,9 +339,9 @@ function Ready({ onDone }: { onDone: () => void }) {
               pressed && { opacity: 0.6 },
             ]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="bodyMedium">{tr(`onboarding.feature.${x}.title`)}</Text>
+              <Text variant="bodyMedium">{tr(`onboarding.feature.${feature(x)}.title`)}</Text>
               <Text variant="secondary" muted>
-                {tr(`onboarding.feature.${x}.sub`)}
+                {tr(`onboarding.feature.${feature(x)}.sub`)}
               </Text>
               {x === 'widgets' && (
                 <Text variant="secondary" style={{ fontFamily: fonts.medium, marginTop: 2 }}>
@@ -354,6 +359,10 @@ function Ready({ onDone }: { onDone: () => void }) {
     </>
   );
 }
+
+// Android has home screen widgets but no Live Activity or lock screen widgets.
+const feature = (key: 'rules' | 'widgets' | 'teams') =>
+  key === 'widgets' && Platform.OS === 'android' ? 'widgetsAndroid' : key;
 
 const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingBottom: 8 },

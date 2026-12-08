@@ -24,7 +24,8 @@ export async function setupChannels() {
         name: i18n.t(`alerts.channels.${id}`),
         description: i18n.t(`alerts.channels.${id}Desc`),
         importance: CHANNELS[id].importance,
-        sound: CHANNELS[id].sound ? 'default' : null,
+        // No sound key means the system default; 'default' would be looked up as a bundled file.
+        ...(CHANNELS[id].sound ? {} : { sound: null }),
         enableVibrate: CHANNELS[id].sound,
         showBadge: id !== 'digest',
       }),

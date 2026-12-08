@@ -122,7 +122,7 @@ function Create() {
             value={forwarding}
             onValueChange={setForwarding}
             trackColor={{ true: t.priBg, false: t.fill }}
-            thumbColor={forwarding ? t.priFg : t.surface}
+            thumbColor={forwarding ? t.priFg : t.knobOff}
             ios_backgroundColor={t.fill}
           />
         </View>

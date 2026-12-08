@@ -210,7 +210,7 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
   const switchProps = (on: boolean) => ({
     value: on,
     trackColor: { true: t.priBg, false: t.fill },
-    thumbColor: on ? t.priFg : t.surface,
+    thumbColor: on ? t.priFg : t.knobOff,
     ios_backgroundColor: t.fill,
   });
 

@@ -157,7 +157,7 @@ export default function ContactScreen() {
                         )
                       }
                       trackColor={{ true: t.priBg, false: t.fill }}
-                      thumbColor={member ? t.priFg : t.surface}
+                      thumbColor={member ? t.priFg : t.knobOff}
                       ios_backgroundColor={t.fill}
                     />
                   }
@@ -198,7 +198,7 @@ export default function ContactScreen() {
                         )
                       }
                       trackColor={{ true: t.priBg, false: t.fill }}
-                      thumbColor={on ? t.priFg : t.surface}
+                      thumbColor={on ? t.priFg : t.knobOff}
                       ios_backgroundColor={t.fill}
                     />
                   }

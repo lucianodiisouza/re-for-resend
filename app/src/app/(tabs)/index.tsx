@@ -41,7 +41,9 @@ import { setPrivacy, usePrivacy } from '@/lib/privacy';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-const pct = (v: number | null) => (v == null ? '—' : formatPercent(v));
+// A rate above zero that rounds to 0,0% reads "<0,1%", so a highlighted cell never shows zero.
+const pct = (v: number | null) =>
+  v == null ? '—' : v > 0 && v < 0.0005 ? `<${formatPercent(0.001)}` : formatPercent(v);
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
 // A bar's label: the hour for 24h, the day otherwise. Periods come bucketed in the device timezone, so

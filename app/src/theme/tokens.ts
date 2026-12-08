@@ -8,6 +8,8 @@ export const palettes = {
     border: '#E6E6E1',
     divider: '#EEEEEA',
     fill: '#E4E4DF',
+    // Switch knob when off (canvas: white on the light track, gray on the dark one).
+    knobOff: '#FFFFFF',
     text: '#111113',
     muted: '#6B6B72',
     priBg: '#111113',
@@ -30,6 +32,7 @@ export const palettes = {
     border: '#26262A',
     divider: '#1E1E21',
     fill: '#2E2E33',
+    knobOff: '#9A9AA2',
     text: '#F2F2F0',
     muted: '#9A9AA2',
     priBg: '#E8FF59',

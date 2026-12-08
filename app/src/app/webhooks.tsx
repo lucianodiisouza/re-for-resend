@@ -144,7 +144,7 @@ function HookCard({ item }: { item: Webhook }) {
           value={on}
           onValueChange={set}
           trackColor={{ true: t.priBg, false: t.fill }}
-          thumbColor={on ? t.priFg : t.surface}
+          thumbColor={on ? t.priFg : t.knobOff}
           ios_backgroundColor={t.fill}
         />
       </View>

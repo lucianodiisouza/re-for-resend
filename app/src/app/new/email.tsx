@@ -423,7 +423,7 @@ export default function Compose() {
                 value={separate}
                 onValueChange={field('separate')}
                 trackColor={{ true: t.priBg, false: t.fill }}
-                thumbColor={separate ? t.priFg : t.surface}
+                thumbColor={separate ? t.priFg : t.knobOff}
                 ios_backgroundColor={t.fill}
               />
             </View>

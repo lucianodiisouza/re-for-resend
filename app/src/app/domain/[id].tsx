@@ -198,7 +198,7 @@ export default function DomainScreen() {
                           )
                         }
                         trackColor={{ true: t.priBg, false: t.fill }}
-                        thumbColor={d[k] ? t.priFg : t.surface}
+                        thumbColor={d[k] ? t.priFg : t.knobOff}
                         ios_backgroundColor={t.fill}
                       />
                     </View>

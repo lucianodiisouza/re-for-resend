@@ -157,7 +157,7 @@ function Form({ inboxId, agent }: { inboxId: string; agent: InboxAgent }) {
                   value={on}
                   onValueChange={(v) => toggle(a, v)}
                   trackColor={{ true: t.priBg, false: t.fill }}
-                  thumbColor={on ? t.priFg : t.surface}
+                  thumbColor={on ? t.priFg : t.knobOff}
                   ios_backgroundColor={t.fill}
                 />
               </View>

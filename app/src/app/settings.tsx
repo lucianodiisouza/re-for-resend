@@ -150,7 +150,7 @@ function LockRow({ pref, label, last }: { pref: LockPref; label: string; last?: 
           value={on}
           onValueChange={change}
           trackColor={{ true: t.priBg, false: t.fill }}
-          thumbColor={on ? t.priFg : t.surface}
+          thumbColor={on ? t.priFg : t.knobOff}
           ios_backgroundColor={t.fill}
         />
       }
@@ -173,7 +173,7 @@ function PrivacyRow() {
           value={on}
           onValueChange={setPrivacy}
           trackColor={{ true: t.priBg, false: t.fill }}
-          thumbColor={on ? t.priFg : t.surface}
+          thumbColor={on ? t.priFg : t.knobOff}
           ios_backgroundColor={t.fill}
         />
       }
@@ -195,7 +195,7 @@ function AnalyticsRow() {
           value={on}
           onValueChange={setAnalyticsEnabled}
           trackColor={{ true: t.priBg, false: t.fill }}
-          thumbColor={on ? t.priFg : t.surface}
+          thumbColor={on ? t.priFg : t.knobOff}
           ios_backgroundColor={t.fill}
         />
       }
