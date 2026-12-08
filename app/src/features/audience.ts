@@ -25,7 +25,15 @@ import {
   listTopics,
   removeSuppression,
   updateContact,
+  addContactToSegment,
+  listContactProperties,
+  removeContactFromSegment,
+  updateContactTopics,
   type BroadcastStatus,
+  type ContactDetail,
+  type ContactPatch,
+  type Segment,
+  type Subscription,
   type Contact,
   type Suppression,
 } from '@/api/resend';
@@ -202,6 +210,90 @@ export function useSetUnsubscribed() {
           : d,
       );
     },
+  });
+}
+
+// Custom contact property definitions (key, type, fallback), for the edit form.
+export function useContactProperties() {
+  return useQuery({
+    queryKey: ['contact-properties'],
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => withReq({ signal }, () => listContactProperties().then((r) => r.data)),
+  });
+}
+
+function patchContactLists(qc: ReturnType<typeof useQueryClient>, id: string, patch: Partial<Contact>) {
+  qc.setQueriesData<InfiniteData<Page<Contact>>>({ queryKey: ['contacts'] }, (d) =>
+    d
+      ? {
+          ...d,
+          pages: d.pages.map((p) => ({ ...p, data: p.data.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
+        }
+      : d,
+  );
+}
+
+export function useUpdateContact() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: {
+      event: 'contact_updated',
+      props: (v: { body: ContactPatch }) => ({ properties: Object.keys(v.body.properties ?? {}).length }),
+    },
+    mutationFn: ({ id, body }: { id: string; body: ContactPatch }) => updateContact(id, body),
+    onSuccess: (_r, { id, body }) => {
+      if (!('first_name' in body)) return;
+      const names = { first_name: body.first_name ?? null, last_name: body.last_name ?? null };
+      patchContactLists(qc, id, names);
+      qc.setQueryData<ContactDetail>(['contact', id], (c) => (c ? { ...c, ...names } : c));
+    },
+    onSettled: (_r, _e, { id }) => qc.invalidateQueries({ queryKey: ['contact', id], exact: true }),
+  });
+}
+
+// Adds or removes the contact from one segment; the membership list updates at once.
+export function useToggleContactSegment() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { event: 'contact_segment_changed', props: (v: { add: boolean }) => ({ add: v.add }) },
+    mutationFn: ({ id, segment, add }: { id: string; segment: Segment; add: boolean }) =>
+      add ? addContactToSegment(id, segment.id) : removeContactFromSegment(id, segment.id),
+    onMutate: ({ id, segment, add }) => {
+      const key = ['contact', id, 'segments'];
+      const before = qc.getQueryData<Segment[]>(key);
+      qc.setQueryData<Segment[]>(key, (l = []) =>
+        add ? [...l.filter((s) => s.id !== segment.id), segment] : l.filter((s) => s.id !== segment.id),
+      );
+      return { before };
+    },
+    onError: (_e, { id }, ctx) => qc.setQueryData(['contact', id, 'segments'], ctx?.before),
+    onSettled: (_r, _e, { id }) => {
+      qc.invalidateQueries({ queryKey: ['contact', id, 'segments'] });
+      qc.invalidateQueries({ queryKey: ['segment-counts'] });
+    },
+  });
+}
+
+type TopicRef = { id: string; name: string; description: string | null };
+type ContactTopic = TopicRef & { subscription: Subscription };
+
+export function useSetContactTopic() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: {
+      event: 'contact_topic_changed',
+      props: (v: { subscription: Subscription }) => ({ subscription: v.subscription }),
+    },
+    mutationFn: ({ id, topic, subscription }: { id: string; topic: TopicRef; subscription: Subscription }) =>
+      updateContactTopics(id, [{ id: topic.id, subscription }]),
+    onMutate: ({ id, topic, subscription }) => {
+      const key = ['contact', id, 'topics'];
+      const before = qc.getQueryData<ContactTopic[]>(key);
+      qc.setQueryData<ContactTopic[]>(key, (l = []) => [...l.filter((x) => x.id !== topic.id), { ...topic, subscription }]);
+      return { before };
+    },
+    onError: (_e, { id }, ctx) => qc.setQueryData(['contact', id, 'topics'], ctx?.before),
+    onSettled: (_r, _e, { id }) => qc.invalidateQueries({ queryKey: ['contact', id, 'topics'] }),
   });
 }
 

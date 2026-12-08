@@ -106,6 +106,7 @@ function Root() {
             <Stack.Screen name="template/[id]" />
             <Stack.Screen name="contacts" />
             <Stack.Screen name="contact/[id]" />
+            <Stack.Screen name="contact/edit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="segments" />
             <Stack.Screen name="suppressions" />
             <Stack.Screen name="new/broadcast" options={{ presentation: 'modal' }} />

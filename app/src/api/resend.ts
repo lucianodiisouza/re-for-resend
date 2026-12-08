@@ -416,8 +416,40 @@ export function getContact(id: string) {
   return api<ContactDetail>(`/contacts/${enc(id)}`);
 }
 
-export function updateContact(id: string, body: { unsubscribed?: boolean }) {
+export type ContactPatch = {
+  first_name?: string | null;
+  last_name?: string | null;
+  unsubscribed?: boolean;
+  // Custom property key -> value; null clears it.
+  properties?: Record<string, string | number | null>;
+};
+
+export function updateContact(id: string, body: ContactPatch) {
   return api<{ id: string }>(`/contacts/${enc(id)}`, { method: 'PATCH', body });
+}
+
+export function addContactToSegment(id: string, segmentId: string) {
+  return api<{ id: string }>(`/contacts/${enc(id)}/segments/${enc(segmentId)}`, { method: 'POST' });
+}
+
+export function removeContactFromSegment(id: string, segmentId: string) {
+  return api<unknown>(`/contacts/${enc(id)}/segments/${enc(segmentId)}`, { method: 'DELETE' });
+}
+
+export function updateContactTopics(id: string, topics: { id: string; subscription: Subscription }[]) {
+  return api<unknown>(`/contacts/${enc(id)}/topics`, { method: 'PATCH', body: { topics } });
+}
+
+export type ContactProperty = {
+  id: string;
+  key: string;
+  type: 'string' | 'number';
+  fallback_value: string | number | null;
+  created_at: string;
+};
+
+export function listContactProperties() {
+  return listAll<ContactProperty>('/contact-properties');
 }
 
 export type Segment = { id: string; name: string; created_at: string };
@@ -457,6 +489,7 @@ export function listTopics() {
 export function listContactTopics(id: string) {
   return api<List<{ id: string; name: string; description: string | null; subscription: Subscription }>>(
     `/contacts/${enc(id)}/topics`,
+    { query: { limit: 100 } },
   );
 }
 

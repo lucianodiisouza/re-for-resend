@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -12,7 +12,17 @@ import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { useDeleteContact } from '@/features/actions';
-import { contactName, useContact, useContactSegments, useContactTopics, useSetUnsubscribed } from '@/features/audience';
+import {
+  contactName,
+  useContact,
+  useContactSegments,
+  useContactTopics,
+  useSegments,
+  useSetContactTopic,
+  useSetUnsubscribed,
+  useToggleContactSegment,
+  useTopics,
+} from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
 import { formatDay } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
@@ -29,6 +39,10 @@ export default function ContactScreen() {
   const topics = useContactTopics(id);
   const setUnsub = useSetUnsubscribed();
   const del = useDeleteContact();
+  const allSegments = useSegments();
+  const allTopics = useTopics();
+  const toggleSegment = useToggleContactSegment();
+  const setTopic = useSetContactTopic();
   const c = q.data;
 
   if (!c) {
@@ -85,7 +99,15 @@ export default function ContactScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/contact/edit', params: { id: c.id } })}
+          hitSlop={8}
+          style={styles.edit}>
+          <Text variant="bodyMedium">{tr('contacts.edit')}</Text>
+        </Pressable>
+      </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={
@@ -111,33 +133,78 @@ export default function ContactScreen() {
         </View>
 
         <Group title={tr('contacts.segments')}>
-          {segments.isPending ? (
+          {segments.isPending || allSegments.isPending ? (
             <SkeletonRows />
-          ) : !segments.data?.length ? (
-            <Row label={tr('contacts.noSegments')} last />
+          ) : !allSegments.data?.length ? (
+            <Row label={tr('contacts.noSegmentsDefined')} last />
           ) : (
-            segments.data.map((s, n) => (
-              <Row key={s.id} label={s.name} sensitive="label" last={n === segments.data.length - 1} />
-            ))
+            allSegments.data.map((s, n) => {
+              const member = !!segments.data?.some((x) => x.id === s.id);
+              return (
+                <Row
+                  key={s.id}
+                  label={s.name}
+                  sensitive="label"
+                  last={n === allSegments.data.length - 1}
+                  right={
+                    <Switch
+                      accessibilityLabel={tr('contacts.inSegment', { name: s.name })}
+                      value={member}
+                      onValueChange={(add) =>
+                        toggleSegment.mutate(
+                          { id: c.id, segment: s, add },
+                          { onError: (e) => Alert.alert(tr('contacts.updateError'), e.message) },
+                        )
+                      }
+                      trackColor={{ true: t.priBg, false: t.fill }}
+                      thumbColor={member ? t.priFg : t.surface}
+                      ios_backgroundColor={t.fill}
+                    />
+                  }
+                />
+              );
+            })
           )}
         </Group>
 
         <Group title={tr('contacts.topics')}>
-          {topics.isPending ? (
+          {topics.isPending || allTopics.isPending ? (
             <SkeletonRows />
-          ) : !topics.data?.length ? (
+          ) : !allTopics.data?.length ? (
             <Row label={tr('contacts.noTopics')} last />
           ) : (
-            topics.data.map((p, n) => (
-              <Row
-                key={p.id}
-                label={p.name}
-                sensitive="label"
-                meta={p.subscription === 'opt_in' ? tr('contacts.optIn') : tr('contacts.optOut')}
-                metaColor={p.subscription === 'opt_in' ? t.ok : t.muted}
-                last={n === topics.data.length - 1}
-              />
-            ))
+            allTopics.data.map((p, n) => {
+              // A contact without an explicit choice follows the topic's default.
+              const sub = topics.data?.find((x) => x.id === p.id)?.subscription ?? p.default_subscription;
+              const on = sub === 'opt_in';
+              return (
+                <Row
+                  key={p.id}
+                  label={p.name}
+                  sensitive="label"
+                  last={n === allTopics.data.length - 1}
+                  right={
+                    <Switch
+                      accessibilityLabel={tr('contacts.topicSwitch', { name: p.name })}
+                      value={on}
+                      onValueChange={(next) =>
+                        setTopic.mutate(
+                          {
+                            id: c.id,
+                            topic: { id: p.id, name: p.name, description: p.description },
+                            subscription: next ? 'opt_in' : 'opt_out',
+                          },
+                          { onError: (e) => Alert.alert(tr('contacts.updateError'), e.message) },
+                        )
+                      }
+                      trackColor={{ true: t.priBg, false: t.fill }}
+                      thumbColor={on ? t.priFg : t.surface}
+                      ios_backgroundColor={t.fill}
+                    />
+                  }
+                />
+              );
+            })
           )}
         </Group>
 
@@ -199,4 +266,5 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  edit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
 });
