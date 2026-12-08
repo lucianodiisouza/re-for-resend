@@ -26,7 +26,8 @@ export class SessionExpiredError extends Error {
   }
 }
 
-let loaded = false;
+// The Keychain index is read once; callers during that read wait for it instead of seeing no teams.
+let loading: Promise<void> | null = null;
 let teams: string[] = [];
 let active: string | null = null;
 const access = new Map<string, Access>();
@@ -75,9 +76,16 @@ async function saveIndex() {
   else await SecureStore.deleteItemAsync(ACTIVE_KEY, opts);
 }
 
-async function load() {
-  if (loaded) return;
-  loaded = true;
+function load() {
+  // A failed read (Keychain locked before the first unlock) is tried again by the next caller.
+  loading ??= readIndex().catch((e: unknown) => {
+    loading = null;
+    throw e;
+  });
+  return loading;
+}
+
+async function readIndex() {
   teams = JSON.parse((await SecureStore.getItemAsync(TEAMS_KEY, opts)) ?? '[]');
   active = await SecureStore.getItemAsync(ACTIVE_KEY, opts);
 
