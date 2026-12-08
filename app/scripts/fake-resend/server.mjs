@@ -3,7 +3,8 @@
 // No dependencies: node scripts/fake-resend/server.mjs (or npm run fake-resend). See README.md here.
 //
 // - Same paths and shapes as api.resend.com for everything app/src/api calls, cursor pagination included.
-// - Four teams on the sign-in page: Volume (5k contacts, 2k emails…), Pequeno, Vazio and Só envio.
+// - Six teams on the sign-in page: Volume (5k contacts, 2k emails…), Pequeno, Vazio, Só envio, and the two
+//   demo teams for store screenshots (demo.mjs).
 // - OAuth 2.1 + PKCE like Resend's: 15-min JWT with team_id, refresh tokens that rotate, and reusing an
 //   old refresh token revokes the whole grant (the bug the app's serialized refresh guards against).
 // - Rate limit of 10 req/s per team with ratelimit-* headers and real 429s, plus latency.
@@ -15,7 +16,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
-import { buildTeams, DAY, fmt, HOUR, rng } from './data.mjs';
+import { buildTeams, DAY, fmt, HOUR, iso, rng } from './data.mjs';
+import { buildDemoTeams } from './demo.mjs';
 
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === '' ? d : process.env[k]);
 const PORT = Number(env('PORT', 8790));
@@ -29,7 +31,7 @@ const QUIET = env('FAKE_QUIET', '') === '1';
 let teams = new Map();
 const build = () => {
   const t0 = Date.now();
-  teams = new Map(buildTeams(SCALE, SEED).map((t) => [t.id, t]));
+  teams = new Map([...buildTeams(SCALE, SEED), ...buildDemoTeams(SEED)].map((t) => [t.id, t]));
   return Date.now() - t0;
 };
 const buildMs = build();
@@ -127,13 +129,21 @@ function hourMetrics(t, hourStart) {
   const idx = Math.floor(hourStart / HOUR);
   const h = new Date(hourStart).getUTCHours();
   const curve = 0.35 + 0.65 * Math.max(0, Math.sin(((h - 9) / 24) * 2 * Math.PI) * 0.5 + 0.5);
-  const sent = Math.round(t.metricsBase * curve * (0.7 + 0.6 * noise(t.seed, idx)));
-  const bounced = Math.round(sent * (0.006 + 0.02 * noise(t.seed + 7, idx)));
+  // A team can shape its numbers (the demo teams: steady growth, a healthy bounce rate, a set count of
+  // bounces in the last hour).
+  const shape = t.metricsShape;
+  const daysAgo = Math.max(0, (now() - hourStart) / DAY);
+  const growth = shape ? Math.max(0.3, 1 - shape.trend * daysAgo) : 1;
+  const sent = Math.round(t.metricsBase * growth * curve * (0.7 + 0.6 * noise(t.seed, idx)));
+  let bounced = Math.round(sent * (shape ? shape.bounce : 0.006 + 0.02 * noise(t.seed + 7, idx)));
+  // The app asks for bounces since an hour ago, which spans the current and the previous hour.
+  if (shape?.lastHourBounced != null && now() - hourStart < 2 * HOUR) bounced = hourStart > now() - HOUR ? shape.lastHourBounced : 0;
+  const failed = Math.round(sent * (shape ? shape.failed : 0.002));
   const delivered = Math.max(0, sent - bounced - Math.round(sent * 0.004));
   return {
     sent, delivered, bounced,
     bounced_permanent: Math.round(bounced * 0.7), bounced_transient: bounced - Math.round(bounced * 0.7),
-    delivery_delayed: Math.round(sent * 0.003), failed: Math.round(sent * 0.002), suppressed: Math.round(sent * 0.004),
+    delivery_delayed: Math.round(sent * 0.003), failed, suppressed: Math.round(sent * (shape ? 0.001 : 0.004)),
     complained: Math.round(sent * 0.0006 * noise(t.seed + 3, idx) * 2), unique_opened: Math.round(delivered * (0.3 + 0.1 * noise(t.seed + 5, idx))),
     unique_clicked: Math.round(delivered * (0.04 + 0.04 * noise(t.seed + 9, idx))),
   };
@@ -197,9 +207,11 @@ function metrics(t, q) {
 
 function records(d) {
   const st = d.status === 'verified' ? 'verified' : d.status === 'failed' ? 'failed' : d.status === 'not_started' ? 'not_started' : 'pending';
+  // _verified (demo teams): record kinds already found, the rest still pending.
+  const ok = (kind) => (d._verified?.includes(kind) ? 'verified' : null);
   const recs = [
-    { record: 'SPF', name: 'send', type: 'MX', ttl: 'Auto', status: st, value: 'feedback-smtp.us-east-1.amazonses.com', priority: 10 },
-    { record: 'SPF', name: 'send', type: 'TXT', ttl: 'Auto', status: d.status === 'partially_verified' ? 'verified' : st, value: '"v=spf1 include:amazonses.com ~all"' },
+    { record: 'SPF', name: 'send', type: 'MX', ttl: 'Auto', status: ok('SPF') ?? st, value: 'feedback-smtp.us-east-1.amazonses.com', priority: 10 },
+    { record: 'SPF', name: 'send', type: 'TXT', ttl: 'Auto', status: ok('SPF') ?? (d.status === 'partially_verified' ? 'verified' : st), value: '"v=spf1 include:amazonses.com ~all"' },
     { record: 'DKIM', name: 'resend._domainkey', type: 'TXT', ttl: 'Auto', status: st, value: `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQ${d.id.replace(/-/g, '')}IDAQAB` },
   ];
   if (d.tracking_subdomain) recs.push({ record: 'Tracking', name: d.tracking_subdomain, type: 'CNAME', ttl: 'Auto', status: st, value: 'links.resend.com' });
@@ -207,8 +219,8 @@ function records(d) {
   if (d._forge) recs.push({ record: 'SPF', name: d._forge, type: 'CNAME', ttl: 'Auto', status: d._forgeVerified ? 'verified' : 'pending', value: 'forge.resend.com' });
   return recs;
 }
-const domainDetail = (d) => ({ object: 'domain', ...clean(d, ['_forge', '_forgeVerified']), records: records(d) });
-const domainSummary = (d) => clean(d, ['tracking_subdomain', 'tls', 'capabilities', 'claim']);
+const domainDetail = (d) => ({ object: 'domain', ...clean(d, ['_forge', '_forgeVerified', '_verified']), records: records(d) });
+const domainSummary = (d) => clean(d, ['tracking_subdomain', 'tls', 'capabilities', 'claim', '_verified']);
 
 // ---------------------------------------------------------------- auth
 
@@ -585,7 +597,7 @@ function recipients(t, b, type) {
     const seed = [...b.id].reduce((s, c) => s + c.charCodeAt(0), 0);
     const out = pool.filter((c, i) => noise(seed + type.length, i) < rate).map((c, i) => ({
       id: c.id, contact_id: c.id, email: c.email, count: type === 'opened' || type === 'clicked' ? 1 + Math.floor(noise(seed, i) * 4) : undefined,
-      clicked_links: type === 'clicked' ? [{ url: 'https://acme.dev/app', clicks: 1 }] : undefined,
+      clicked_links: type === 'clicked' ? [{ url: 'https://acme.example/app', clicks: 1 }] : undefined,
     }));
     recipientsCache.set(k, out);
   }
@@ -637,7 +649,7 @@ on('GET', '/broadcasts/:id/recipients', ({ t, p, q }) => list(recipients(t, find
 on('GET', '/broadcasts/:id/clicked-links', ({ t, p, q }) => {
   const b = find(t.broadcasts, p.id, 'Broadcast');
   if (b.status !== 'sent') return { object: 'list', has_more: false, data: [] };
-  const links = ['https://acme.dev/app', 'https://acme.dev/blog/novidades-de-dezembro', 'https://acme.dev/precos', 'https://acme.dev/docs/um-caminho-bem-longo/para/testar/truncamento?utm_source=resend&utm_medium=email'];
+  const links = ['https://acme.example/app', 'https://acme.example/blog/novidades-de-dezembro', 'https://acme.example/precos', 'https://acme.example/docs/um-caminho-bem-longo/para/testar/truncamento?utm_source=resend&utm_medium=email'];
   return list(links.map((url, i) => ({ id: `${b.id.slice(0, 8)}-link-${i}`, url, clicks: 400 >> i, unique_clicks: 300 >> i })), q);
 });
 
@@ -925,7 +937,7 @@ const threadFind = (t, p) => find(inboxFind(t, p.id).threads, p.tid, 'Thread');
 on('GET', '/inboxes', ({ t, q }) => list(t.inboxes, q, inboxOut));
 on('POST', '/inboxes', ({ t, body }) => {
   if (!body?.email_address) throw invalid('Missing `email_address` field.');
-  const i = { id: newId(), name: body.name ?? null, email_address: body.email_address, from_name: body.from_name ?? null, created_at: fmt(now()), receiving_address: body.forwarding ? `${randomBytes(6).toString('hex')}@inbound.resend.dev` : null, labels: [], threads: [], drafts: [], agent: { object: 'inbox_agent', instructions: null, tone: null, actions: [] } };
+  const i = { id: newId(), name: body.name ?? null, email_address: body.email_address, from_name: body.from_name ?? null, created_at: iso(now()), receiving_address: body.forwarding ? `${randomBytes(6).toString('hex')}@inbound.resend.dev` : null, labels: [], threads: [], drafts: [], agent: { object: 'inbox_agent', instructions: null, tone: null, actions: [] } };
   t.inboxes.push(i);
   return { object: 'inbox', id: i.id };
 });
@@ -969,7 +981,7 @@ on('GET', '/inboxes/:id/threads/:tid/emails', ({ t, p, q }) => list(threadFind(t
 on('GET', '/inboxes/:id/threads/:tid/emails/:eid', ({ t, p }) => ({ object: 'inbox_email', ...find(threadFind(t, p).emails, p.eid, 'Email') }));
 const outbound = (i, th, body, to) => {
   const n = now();
-  const e = { id: newId(), direction: 'outbound', from: i.email_address, to, cc: body.cc ?? [], reply_to: [], subject: `Re: ${th.subject}`, html: body.html ?? null, text: body.text ?? '', attachments: [], read: true, received_at: fmt(n) };
+  const e = { id: newId(), direction: 'outbound', from: i.email_address, to, cc: body.cc ?? [], reply_to: [], subject: `Re: ${th.subject}`, html: body.html ?? null, text: body.text ?? '', attachments: [], read: true, received_at: iso(n) };
   th.emails.push(e);
   th.email_count = th.emails.length;
   th.received_at = e.received_at;
@@ -1017,7 +1029,7 @@ on('POST', '/inboxes/:id/labels', ({ t, p, body }) => {
   const i = inboxFind(t, p.id);
   if (!body?.name) throw invalid('Missing `name` field.');
   if (i.labels.some((l) => l.name === body.name)) throw invalid('A label with this name already exists.');
-  const l = { id: newId(), name: body.name, color: body.color ?? 'gray', created_at: fmt(now()) };
+  const l = { id: newId(), name: body.name, color: body.color ?? 'gray', created_at: iso(now()) };
   i.labels.push(l);
   return { object: 'inbox_label', id: l.id };
 });
@@ -1038,7 +1050,7 @@ on('DELETE', '/inboxes/:id/labels/:lid', ({ t, p }) => {
 on('GET', '/inboxes/:id/drafts', ({ t, p, q }) => list(inboxFind(t, p.id).drafts, q));
 on('POST', '/inboxes/:id/drafts', ({ t, p, body }) => {
   const i = inboxFind(t, p.id);
-  const d = { id: newId(), type: 'standalone', to: body?.to ?? [], cc: body?.cc ?? [], bcc: [], subject: body?.subject ?? null, html: body?.html ?? null, text: body?.text ?? null, snippet: (body?.text ?? '').slice(0, 80), thread_id: null, reply_to_email_id: null, updated_at: fmt(now()) };
+  const d = { id: newId(), type: 'standalone', to: body?.to ?? [], cc: body?.cc ?? [], bcc: [], subject: body?.subject ?? null, html: body?.html ?? null, text: body?.text ?? null, snippet: (body?.text ?? '').slice(0, 80), thread_id: null, reply_to_email_id: null, updated_at: iso(now()) };
   i.drafts.unshift(d);
   return { object: 'inbox_draft', id: d.id };
 });
@@ -1047,7 +1059,7 @@ on('PATCH', '/inboxes/:id/drafts/:did', ({ t, p, body }) => {
   const d = find(inboxFind(t, p.id).drafts, p.did, 'Draft');
   for (const k of ['to', 'cc', 'subject', 'text', 'html']) if (body?.[k] !== undefined) d[k] = body[k];
   d.snippet = (d.text ?? '').slice(0, 80);
-  d.updated_at = fmt(now());
+  d.updated_at = iso(now());
   return { object: 'inbox_draft', id: d.id };
 });
 on('POST', '/inboxes/:id/drafts/:did/send', ({ t, p }) => {
@@ -1055,7 +1067,7 @@ on('POST', '/inboxes/:id/drafts/:did/send', ({ t, p }) => {
   const d = remove(i.drafts, p.did, 'Draft');
   if (!d.to.length) throw invalid('Missing `to` field.');
   const n = now();
-  const e = { id: newId(), direction: 'outbound', from: i.email_address, to: d.to, cc: d.cc, reply_to: [], subject: d.subject, html: d.html, text: d.text, attachments: [], read: true, received_at: fmt(n) };
+  const e = { id: newId(), direction: 'outbound', from: i.email_address, to: d.to, cc: d.cc, reply_to: [], subject: d.subject, html: d.html, text: d.text, attachments: [], read: true, received_at: iso(n) };
   i.threads.unshift({ id: newId(), subject: d.subject, from: i.email_address, to: d.to, cc: d.cc, labels: [], email_count: 1, has_attachment: false, has_draft: false, read: true, received_at: e.received_at, folder: 'sent', emails: [e], _t: n });
   return { object: 'inbox_email', id: e.id };
 });

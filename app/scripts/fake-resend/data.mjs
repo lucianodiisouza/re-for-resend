@@ -25,6 +25,9 @@ export function rng(seed) {
 }
 
 // Resend's own date format: "2026-12-08 13:04:22.123456+00".
+// Inboxes (still in beta) answer in plain ISO 8601, unlike the rest of the API.
+export const iso = (ms) => new Date(ms).toISOString();
+
 export function fmt(ms) {
   const iso = new Date(ms).toISOString(); // 2026-12-08T13:04:22.123Z
   return `${iso.slice(0, 10)} ${iso.slice(11, 23)}456+00`;
@@ -41,7 +44,8 @@ const LAST = [
   'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha', 'Ribeiro', 'Smith', 'Johnson', 'Müller',
   'García', 'Rossi', 'Tanaka', 'Kowalski', 'O’Brien', 'Nguyen', 'van der Berg', 'Andrade-Montenegro',
 ];
-const MAIL_HOSTS = ['gmail.com', 'outlook.com', 'yahoo.com.br', 'icloud.com', 'hotmail.com', 'uol.com.br', 'proton.me'];
+// Only reserved names (RFC 2606 and 6761): no generated address can belong to a real person.
+const MAIL_HOSTS = ['example.com', 'example.org', 'example.net', 'mail.example', 'correio.test', 'empresa.example', 'cliente.test'];
 const SUBJECTS = [
   'Confirme seu email', 'Seu código de acesso: {n}', 'Recibo do pedido #{n}', 'Redefinir senha',
   'Bem-vindo ao Acme', 'Sua fatura de dezembro', 'Novo login detectado', 'Your weekly report',
@@ -66,9 +70,12 @@ function weighted(r, pairs) {
 // Newer items are denser: most of an account's activity is recent.
 const recent = (r, now, spanDays) => now - Math.floor(Math.pow(r.next(), 2) * spanDays * DAY);
 
-const htmlBody = (title, para) =>
+// The sender brand of a team. The demo teams (demo.mjs) bring their own.
+const BRAND = { name: 'Acme', domain: 'acme.example', domains: null };
+
+export const htmlBody = (title, para, brand = BRAND, cta = 'Abrir o painel') =>
   `<!doctype html><html><body style="font-family:system-ui;padding:24px"><h1>${title}</h1><p>${para}</p>` +
-  `<p><a href="https://acme.dev/app">Abrir o painel</a></p><p style="color:#888;font-size:12px">Acme · Rua Exemplo, 100</p></body></html>`;
+  `<p><a href="https://${brand.domain}/app">${cta}</a></p><p style="color:#888;font-size:12px">${brand.name} · Rua Exemplo, 100</p></body></html>`;
 
 // How many of each thing a team has, at scale 1.
 const VOLUME = {
@@ -77,8 +84,9 @@ const VOLUME = {
   webhookEvents: 300, logs: 1500, apiKeys: 15, inboxes: 3, threads: 400, grants: 5,
 };
 
-export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = Date.now() }) {
+export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = Date.now(), brand = BRAND }) {
   const r = rng(seed);
+  const body = (title, para) => htmlBody(title, para, brand);
   const n = (k) => Math.round(VOLUME[k] * scale);
   const counts = Object.fromEntries(Object.keys(VOLUME).map((k) => [k, n(k)]));
   // A team with any data has at least one domain and one of the short lists, so screens are not empty.
@@ -88,9 +96,10 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
 
   // ---- Domains: mostly verified, with every other status represented.
   const domainStatuses = ['pending', 'failed', 'partially_verified', 'not_started', 'temporary_failure', 'partially_failed'];
-  t.domains = Array.from({ length: counts.domains }, (_, i) => {
-    const status = i <= domainStatuses.length && i > 0 ? domainStatuses[i - 1] : 'verified';
-    const base = i === 0 ? 'acme.dev' : `${r.pick(['mail', 'news', 'app', 'notify', 'tx', 'mkt'])}${i}.${r.pick(['acme.dev', 'acme.com.br', 'exemplo.io', 'loja-muito-longa-de-teste.com.br'])}`;
+  const brandDomains = brand.domains ?? [];
+  t.domains = Array.from({ length: brand.domains ? brandDomains.length : counts.domains }, (_, i) => {
+    const status = brand.domains ? brandDomains[i].status : i <= domainStatuses.length && i > 0 ? domainStatuses[i - 1] : 'verified';
+    const base = brand.domains ? brandDomains[i].name : i === 0 ? brand.domain : `${r.pick(['mail', 'news', 'app', 'notify', 'tx', 'mkt'])}${i}.${r.pick(['acme.example', 'acme-br.example', 'exemplo.test', 'loja-muito-longa-de-teste.example'])}`;
     return {
       id: r.uuid(), name: base, status, created_at: fmt(recent(r, now, 400)), region: r.pick(['us-east-1', 'sa-east-1', 'eu-west-1']),
       open_tracking: i % 3 === 0, click_tracking: i % 2 === 0, tls: 'opportunistic',
@@ -98,7 +107,7 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
       capabilities: { sending: 'enabled', receiving: i < 3 ? 'enabled' : 'disabled' },
     };
   });
-  const domainName = () => (t.domains.length ? r.pick(t.domains.filter((d) => d.status === 'verified')).name : 'acme.dev');
+  const domainName = () => (t.domains.length ? r.pick(t.domains.filter((d) => d.status === 'verified')).name : brand.domain);
 
   const person = () => {
     const first = r.pick(FIRST);
@@ -115,10 +124,10 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     const subject = r.pick(SUBJECTS).replace('{n}', String(r.int(1000, 999999)));
     return {
       id: r.uuid(), to: r.chance(0.05) ? [p.email, person().email, person().email] : [p.email],
-      from: `Acme <no-reply@${domainName()}>`, created_at: fmt(created), subject,
-      cc: r.chance(0.05) ? [person().email] : null, bcc: null, reply_to: r.chance(0.2) ? ['suporte@acme.dev'] : null,
+      from: `${brand.name} <no-reply@${domainName()}>`, created_at: fmt(created), subject,
+      cc: r.chance(0.05) ? [person().email] : null, bcc: null, reply_to: r.chance(0.2) ? [`suporte@${brand.domain}`] : null,
       last_event: ev, scheduled_at: ev === 'scheduled' ? fmt(now + r.int(1, 72) * HOUR) : null,
-      html: htmlBody(subject, `Olá ${p.first}, esta é uma mensagem de teste gerada pela Resend falsa.`),
+      html: body(subject, `Olá ${p.first}, esta é uma mensagem de teste gerada pela Resend falsa.`),
       text: `Olá ${p.first}, esta é uma mensagem de teste gerada pela Resend falsa.`,
       tags: r.chance(0.6) ? [{ name: r.pick(TAG_NAMES), value: r.pick(TAG_VALUES) }] : [],
       attachments: r.chance(0.08) ? [{ id: r.uuid(), filename: r.pick(['fatura.pdf', 'recibo.pdf', 'relatorio-anual-2026.xlsx']), size: r.int(20_000, 4_000_000), content_type: 'application/pdf', content_disposition: 'attachment' }] : [],
@@ -133,9 +142,9 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     const subject = r.pick(['Re: Recibo do pedido', 'Dúvida sobre a fatura', 'Out of office', 'Fwd: contrato', 'Problema no login', 'Parceria']);
     const atts = r.chance(0.2) ? [{ id: r.uuid(), filename: 'anexo.pdf', content_type: 'application/pdf', content_disposition: 'attachment', content_id: null, size: r.int(10_000, 2_000_000) }] : [];
     return {
-      id: r.uuid(), to: [`suporte@${t.domains[0]?.name ?? 'acme.dev'}`], from: `${p.first} ${p.last} <${p.email}>`,
+      id: r.uuid(), to: [`suporte@${t.domains[0]?.name ?? brand.domain}`], from: `${p.first} ${p.last} <${p.email}>`,
       created_at: fmt(created), subject, cc: [], bcc: [], reply_to: [], message_id: `<${r.uuid()}@${p.email.split('@')[1]}>`,
-      attachments: atts, html: htmlBody(subject, 'Mensagem recebida de teste.'), text: 'Mensagem recebida de teste.',
+      attachments: atts, html: body(subject, 'Mensagem recebida de teste.'), text: 'Mensagem recebida de teste.',
       headers: { 'x-mailer': 'Fake', 'message-id': `<${r.uuid()}@mail>` },
       authentication: { spf: r.pick(['pass', 'pass', 'fail', 'gray']), dkim: r.pick(['pass', 'pass', 'fail']), dmarc: r.pick(['pass', 'fail', 'unknown']) },
       _t: created,
@@ -177,7 +186,7 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     const created = recent(r, now, 120);
     const status = i === 0 ? 'in_progress' : i === 1 ? 'failed' : 'completed';
     const total = r.int(50, 20000);
-    return { object: 'contact_import', id: r.uuid(), status, created_at: fmt(created), completed_at: status === 'completed' ? fmt(created + 60_000) : null, counts: status === 'completed' ? { total, created: Math.round(total * 0.8), updated: Math.round(total * 0.15), skipped: Math.round(total * 0.04), failed: total - Math.round(total * 0.8) - Math.round(total * 0.15) - Math.round(total * 0.04) } : null, _t: created };
+    return { object: 'contact_import', id: r.uuid(), status, created_at: fmt(created), completed_at: status === 'completed' ? fmt(Math.min(now, created + 60_000)) : null, counts: status === 'completed' ? { total, created: Math.round(total * 0.8), updated: Math.round(total * 0.15), skipped: Math.round(total * 0.04), failed: total - Math.round(total * 0.8) - Math.round(total * 0.15) - Math.round(total * 0.04) } : null, _t: created };
   }).sort((a, b) => b._t - a._t);
 
   // ---- Sending.
@@ -189,8 +198,8 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     return {
       id: r.uuid(), name: r.chance(0.9) ? subject : null, segment_id: t.segments.length ? r.pick(t.segments).id : null, status,
       created_at: fmt(created), scheduled_at: status === 'scheduled' ? fmt(now + r.int(1, 240) * HOUR) : null,
-      sent_at: status === 'sent' ? fmt(created + HOUR) : null, from: `Acme <news@${domainName()}>`, subject,
-      reply_to: null, preview_text: 'Uma prévia curta do conteúdo.', html: htmlBody(subject, 'Conteúdo do broadcast de teste.'), text: 'Conteúdo do broadcast de teste.',
+      sent_at: status === 'sent' ? fmt(Math.min(now, created + HOUR)) : null, from: `${brand.name} <news@${domainName()}>`, subject,
+      reply_to: null, preview_text: 'Uma prévia curta do conteúdo.', html: body(subject, 'Conteúdo do broadcast de teste.'), text: 'Conteúdo do broadcast de teste.',
       topic_id: t.topics.length && r.chance(0.5) ? r.pick(t.topics).id : null, _t: created,
     };
   }).sort((a, b) => b._t - a._t);
@@ -199,9 +208,9 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     const published = r.chance(0.75);
     return {
       id: r.uuid(), name: `${r.pick(['Boas-vindas', 'Recibo', 'Redefinir senha', 'Convite', 'Fatura', 'Alerta de login'])} v${i + 1}`,
-      alias: r.chance(0.5) ? `tpl-${i + 1}` : null, status: published ? 'published' : 'draft', published_at: published ? fmt(created + DAY) : null,
-      created_at: fmt(created), updated_at: fmt(created + DAY), from: `Acme <no-reply@${domainName()}>`, subject: 'Olá {{{FIRST_NAME}}}',
-      html: htmlBody('Olá {{{FIRST_NAME}}}', 'Template de teste.'), text: null, reply_to: null, has_unpublished_versions: r.chance(0.2),
+      alias: r.chance(0.5) ? `tpl-${i + 1}` : null, status: published ? 'published' : 'draft', published_at: published ? fmt(Math.min(now, created + DAY)) : null,
+      created_at: fmt(created), updated_at: fmt(Math.min(now, created + DAY)), from: `${brand.name} <no-reply@${domainName()}>`, subject: 'Olá {{{FIRST_NAME}}}',
+      html: body('Olá {{{FIRST_NAME}}}', 'Template de teste.'), text: null, reply_to: null, has_unpublished_versions: r.chance(0.2),
       variables: [{ id: r.uuid(), key: 'FIRST_NAME', type: 'string', fallback_value: 'cliente' }], _t: created,
     };
   }).sort((a, b) => b._t - a._t);
@@ -217,16 +226,16 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
     const runs = Array.from({ length: r.int(0, 120) }, () => {
       const rc = recent(r, now, 60);
       const status = weighted(r, runStatuses);
-      return { id: r.uuid(), status, started_at: fmt(rc), completed_at: ['completed', 'failed', 'cancelled', 'skipped'].includes(status) ? fmt(rc + r.int(1, 3000) * 1000) : null, created_at: fmt(rc), _t: rc };
+      return { id: r.uuid(), status, started_at: fmt(rc), completed_at: ['completed', 'failed', 'cancelled', 'skipped'].includes(status) ? fmt(Math.min(now, rc + r.int(1, 3000) * 1000)) : null, created_at: fmt(rc), _t: rc };
     }).sort((a, b) => b._t - a._t);
     const trigger = t.events.length ? r.pick(t.events).name : 'user.signed_up';
     return {
       id: r.uuid(), name: `${r.pick(['Onboarding', 'Recuperar carrinho', 'Fim do teste', 'Reativação', 'Pós-compra'])} ${i + 1}`,
-      status: r.chance(0.6) ? 'enabled' : 'disabled', created_at: fmt(created), updated_at: fmt(created + DAY),
+      status: r.chance(0.6) ? 'enabled' : 'disabled', created_at: fmt(created), updated_at: fmt(Math.min(now, created + DAY)),
       steps: [
         { key: 'trigger', type: 'trigger', config: { event: trigger } },
         { key: 'wait', type: 'delay', config: { duration: '1 day' } },
-        { key: 'send', type: 'send_email', config: { template: { id: t.templates[0]?.id ?? 'tpl' }, from: 'Acme <no-reply@acme.dev>', subject: 'Oi' } },
+        { key: 'send', type: 'send_email', config: { template: { id: t.templates[0]?.id ?? 'tpl' }, from: `${brand.name} <no-reply@${brand.domain}>`, subject: 'Oi' } },
       ],
       connections: [{ from: 'trigger', to: 'wait', type: 'default' }, { from: 'wait', to: 'send', type: 'default' }],
       runs, _t: created,
@@ -244,13 +253,13 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
       const tries = status === 'success' ? r.int(1, 2) : r.int(1, 5);
       const attempts = Array.from({ length: tries }, (_, k) => ({
         id: r.uuid(), http_status_code: status === 'success' && k === tries - 1 ? 200 : r.pick([500, 502, 503, 404, null]),
-        response: r.chance(0.5) ? '{"ok":false,"error":"upstream timeout"}' : null, sent_at: fmt(ec + k * 60_000),
+        response: r.chance(0.5) ? '{"ok":false,"error":"upstream timeout"}' : null, sent_at: fmt(Math.min(now, ec + k * 60_000)),
       }));
       return { id: r.uuid(), type, created_at: fmt(ec), status, next_attempt_at: status === 'attempting' ? fmt(now + 600_000) : null, payload: { type, created_at: new Date(ec).toISOString(), data: { email_id: t.emails[0]?.id ?? r.uuid() } }, attempts, _t: ec };
     }).sort((a, b) => b._t - a._t);
     return {
       id: r.uuid(), created_at: fmt(created), status: i === counts.webhooks - 1 && i > 0 ? 'disabled' : 'enabled',
-      endpoint: i === 0 ? 'https://api.acme.dev/webhooks/resend' : `https://hooks${i}.exemplo.io/resend`,
+      endpoint: i === 0 ? `https://api.${brand.domain}/webhooks/resend` : `https://hooks${i}.exemplo.test/resend`,
       events: eventTypes.slice(0, r.int(2, eventTypes.length)), signing_secret: `whsec_${r.uuid().replace(/-/g, '')}`, deliveries: events, _t: created,
     };
   });
@@ -260,7 +269,7 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
   t.logs = Array.from({ length: counts.logs }, () => {
     const created = recent(r, now, 14);
     const [method, endpoint, response_status] = weighted(r, logEndpoints.map((e, i) => [e, i === 0 ? 60 : 6]));
-    return { id: r.uuid(), created_at: fmt(created), endpoint, method, response_status, user_agent: r.pick(['resend-node:6.1.0', 'resend-python:2.4.0', null, 're-app/1.0.0']), request_body: { to: 'x@acme.dev', subject: 'teste' }, response_body: response_status < 300 ? { id: r.uuid() } : { name: 'validation_error', message: 'Invalid `to` field.' }, _t: created };
+    return { id: r.uuid(), created_at: fmt(created), endpoint, method, response_status, user_agent: r.pick(['resend-node:6.1.0', 'resend-python:2.4.0', null, 're-app/1.0.0']), request_body: { to: `x@${brand.domain}`, subject: 'teste' }, response_body: response_status < 300 ? { id: r.uuid() } : { name: 'validation_error', message: 'Invalid `to` field.' }, _t: created };
   }).sort((a, b) => b._t - a._t);
 
   t.apiKeys = Array.from({ length: counts.apiKeys }, (_, i) => ({
@@ -276,21 +285,23 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
   // ---- Inboxes, threads and their emails.
   const labelColors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'gray'];
   t.inboxes = Array.from({ length: counts.inboxes }, (_, i) => {
-    const address = `${['suporte', 'vendas', 'luciano'][i % 3]}@${t.domains[0]?.name ?? 'acme.dev'}`;
-    const labels = ['Bug', 'Feedback', 'Parceria', 'Urgente', 'Financeiro'].map((name, k) => ({ id: r.uuid(), name, color: labelColors[k], created_at: fmt(now - 90 * DAY) }));
+    const address = `${['suporte', 'vendas', 'contato'][i % 3]}@${t.domains[0]?.name ?? brand.domain}`;
+    const labels = ['Bug', 'Feedback', 'Parceria', 'Urgente', 'Financeiro'].map((name, k) => ({ id: r.uuid(), name, color: labelColors[k], created_at: iso(now - 90 * DAY) }));
     const threadCount = i === 0 ? counts.threads : Math.round(counts.threads / 8);
     const threads = Array.from({ length: threadCount }, () => {
       const p = person();
       const received = recent(r, now, 90);
       const subject = r.pick(['Não consigo fazer login', 'Proposta de parceria', 'Cobrança duplicada', 'Sugestão: modo escuro', 'Re: pedido #4821', 'Integração com webhook falhando', 'Obrigado!']);
-      const emails = Array.from({ length: r.int(1, 6) }, (_, k) => {
+      // The last message lands at `received`; earlier ones an hour apart before it.
+      const n = r.int(1, 6);
+      const emails = Array.from({ length: n }, (_, k) => {
         const inbound = k % 2 === 0;
         return {
           id: r.uuid(), direction: inbound ? 'inbound' : 'outbound', from: inbound ? `${p.first} ${p.last} <${p.email}>` : address,
           to: inbound ? [address] : [p.email], cc: [], reply_to: [], subject: k === 0 ? subject : `Re: ${subject}`,
-          html: htmlBody(k === 0 ? subject : `Re: ${subject}`, 'Corpo da mensagem de teste da thread.'), text: 'Corpo da mensagem de teste da thread.',
+          html: body(k === 0 ? subject : `Re: ${subject}`, 'Corpo da mensagem de teste da thread.'), text: 'Corpo da mensagem de teste da thread.',
           attachments: r.chance(0.1) ? [{ id: r.uuid(), filename: 'print.png', size: r.int(30_000, 900_000) }] : [],
-          read: true, received_at: fmt(received + k * HOUR),
+          read: true, received_at: iso(received - (n - 1 - k) * HOUR),
         };
       });
       const read = r.chance(0.7);
@@ -304,8 +315,8 @@ export function buildTeam({ id, name, scale, seed, scope = 'full_access', now = 
       };
     }).sort((a, b) => b._t - a._t);
     return {
-      id: r.uuid(), name: ['Suporte', 'Vendas', 'Pessoal'][i % 3], email_address: address, from_name: 'Acme',
-      created_at: fmt(now - 120 * DAY), domain_id: t.domains[0]?.id, receiving_address: null,
+      id: r.uuid(), name: ['Suporte', 'Vendas', 'Pessoal'][i % 3], email_address: address, from_name: brand.name,
+      created_at: iso(now - 120 * DAY), domain_id: t.domains[0]?.id, receiving_address: null,
       labels, threads, drafts: [], agent: { object: 'inbox_agent', instructions: null, tone: null, actions: [] },
     };
   });

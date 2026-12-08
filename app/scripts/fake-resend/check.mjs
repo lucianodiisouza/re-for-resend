@@ -119,16 +119,16 @@ const m = await api(`/emails/metrics?start_date=${new Date(Date.now() - 2 * 86_4
 ok(m.json.data.length >= 48 && m.json.totals.sent > 0, `métricas por hora: ${m.json.data.length} baldes, ${m.json.totals.sent} enviados`);
 
 console.log('Escritas');
-const sent = await api('/emails', { method: 'POST', body: { from: 'a@acme.dev', to: ['b@x.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
-const again = await api('/emails', { method: 'POST', body: { from: 'a@acme.dev', to: ['b@x.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
+const sent = await api('/emails', { method: 'POST', body: { from: 'a@acme.example', to: ['b@example.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
+const again = await api('/emails', { method: 'POST', body: { from: 'a@acme.example', to: ['b@example.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
 ok(sent.json.id && again.json.id === sent.json.id, 'Idempotency-Key repete a mesma resposta');
-const conflict = await api('/emails', { method: 'POST', body: { from: 'a@acme.dev', to: ['c@x.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
+const conflict = await api('/emails', { method: 'POST', body: { from: 'a@acme.example', to: ['c@example.com'], subject: 'oi', text: 'oi' }, headers: { 'Idempotency-Key': 'k1' } });
 ok(conflict.status === 409, 'mesma chave com outro corpo é 409');
-const batch = await api('/emails/batch', { method: 'POST', body: [{ from: 'a@acme.dev', to: ['b@x.com'], subject: 'x', text: 'x' }, { from: 'a@acme.dev', subject: 'sem to' }], headers: { 'x-batch-validation': 'permissive' } });
+const batch = await api('/emails/batch', { method: 'POST', body: [{ from: 'a@acme.example', to: ['b@example.com'], subject: 'x', text: 'x' }, { from: 'a@acme.example', subject: 'sem to' }], headers: { 'x-batch-validation': 'permissive' } });
 ok(batch.json.data.length === 1 && batch.json.errors.length === 1, 'batch permissivo lista o erro');
-const supp = await api('/suppressions/batch/add', { method: 'POST', body: { emails: ['z1@x.com', 'z2@x.com'] } });
+const supp = await api('/suppressions/batch/add', { method: 'POST', body: { emails: ['z1@example.com', 'z2@example.com'] } });
 ok(supp.json.data.length === 2, 'suppression em lote');
-ok((await api('/suppressions/z1%40x.com')).status === 200, 'suppression por email');
+ok((await api('/suppressions/z1%40example.com')).status === 200, 'suppression por email');
 const patched = await api(`/contacts/${contact.id}`, { method: 'PATCH', body: { first_name: 'Teste', properties: { plan: 'pro' } } });
 ok(patched.status === 200, 'editar contato');
 const labeled = await api(`/inboxes/${inbox.id}/threads/${thread.id}/labels`, { method: 'PUT', body: { labels: [] } });
@@ -157,7 +157,7 @@ const e1 = await empty('/emails');
 ok(e1.json.data.length === 0 && !e1.json.has_more, 'time vazio sem emails');
 const sendOnly = client((await signIn('team_send')).access_token);
 ok((await sendOnly('/domains')).status === 401, 'só envio: 401 em leitura');
-ok((await sendOnly('/emails', { method: 'POST', body: { from: 'a@acme.dev', to: ['b@x.com'], subject: 'x', text: 'x' } })).status === 200, 'só envio: pode enviar');
+ok((await sendOnly('/emails', { method: 'POST', body: { from: 'a@acme.example', to: ['b@example.com'], subject: 'x', text: 'x' } })).status === 200, 'só envio: pode enviar');
 
 await fetch(`${BASE}/__mark?label=check`, { method: 'POST' });
 console.log(failures ? `\n${failures} falha(s)` : '\nTudo certo');

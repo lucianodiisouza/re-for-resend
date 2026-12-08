@@ -16,7 +16,7 @@ EXPO_PUBLIC_API_BASE=http://localhost:8790 EXPO_PUBLIC_RELAY_URL=mock npx expo s
 
 No simulador do iOS, `localhost` funciona. Num aparelho físico, use o IP da rede que o servidor mostra ao subir (`http://192.168.x.x:8790`).
 
-O login abre a página da Resend falsa, com quatro times:
+O login abre a página da Resend falsa, com seis times:
 
 | Time | Para testar |
 |---|---|
@@ -24,6 +24,9 @@ O login abre a página da Resend falsa, com quatro times:
 | Pequeno | Uma conta comum (2% do volume) |
 | Vazio | Todos os estados vazios |
 | Só envio | Escopo `emails:send`: tudo menos enviar responde 401 `restricted_api_key` |
+| Demo · loja (PT) / Demo · store (EN) | Screenshots das lojas (`st-StoreShots`): marca fictícia Lumen, 3 bounces na última hora em `atlas.example`, 4 threads não lidas, `news.lumen.example` verificando, key `prod-vercel` usada há 4 min, broadcast enviando. Conteúdo em `demo.mjs` |
+
+Todo endereço e domínio gerado é um nome reservado (`example.com/.org/.net`, `*.example`, `*.test`), então nenhum é de alguém de verdade. Os horários do time demo são relativos a quando o servidor sobe: reinicie (ou chame `__reset`) logo antes de capturar.
 
 Os dados saem de uma semente fixa: a mesma semente gera sempre a mesma conta. As escritas ficam na memória e somem quando o servidor reinicia (ou com `curl -s localhost:8790/__reset`).
 
