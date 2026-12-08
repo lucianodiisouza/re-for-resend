@@ -194,6 +194,14 @@ function buildUrl(path: string, query?: Query) {
   return API_BASE + path + (q ? `?${q}` : '');
 }
 
+// retry-after is seconds or an HTTP date; anything else waits a second.
+function retryAfter(v: string | null) {
+  const n = Number(v);
+  if (v && Number.isFinite(n) && n >= 0) return Math.max(n, 1);
+  const at = v ? Date.parse(v) : NaN;
+  return Number.isFinite(at) ? Math.max((at - Date.now()) / 1000, 1) : 1;
+}
+
 export async function api<T>(
   path: string,
   init: { method?: string; query?: Query; body?: unknown; team?: string; headers?: Record<string, string> } & Req = {},
@@ -207,6 +215,7 @@ export async function api<T>(
   // A FormData body (file upload) goes as is, and fetch sets its multipart boundary.
   const form = typeof FormData !== 'undefined' && init.body instanceof FormData;
   let forceRefresh = false;
+  let retried401 = false;
   for (let attempt = 0; ; attempt++) {
     await takeSlot(priority, signal, method, path);
     if (!init.team && team && activeTeam() !== team) throw aborted(method, path);
@@ -235,13 +244,17 @@ export async function api<T>(
 
     if (res.status === 429 && attempt < MAX_RETRIES) {
       if (attempt === 0) track('rate_limited', { method, path: pathTemplate(path) });
-      const wait = Number(res.headers.get('retry-after')) || 1;
+      const wait = retryAfter(res.headers.get('retry-after'));
       pausedUntil = Math.max(pausedUntil, Date.now() + wait * 1000);
       setNet({ pausedUntil });
       continue;
     }
-    if (res.status === 401 && !forceRefresh) {
-      forceRefresh = true; // token rejected early (clock skew, revoked key rotation): refresh once
+    if (res.status === 401 && !retried401) {
+      // Token rejected early (clock skew, revoked key rotation): try once more. If another request already
+      // refreshed it meanwhile, the new token is used as is; only a token still unchanged is refreshed, since
+      // every extra rotation risks invalid_grant.
+      retried401 = true;
+      forceRefresh = (await getAccessToken(false, team)) === token;
       continue;
     }
 
