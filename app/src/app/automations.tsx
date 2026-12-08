@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AutomationSummary } from '@/api/resend';
 import { Chips, ListFooter, ListState, Pill, SearchField, Title, cardRow, divider } from '@/components/controls';
-import { TopBar } from '@/components/list';
+import { AddButton, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel } from '@/features/audience';
@@ -33,7 +33,9 @@ export default function Automations() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TopBar />
+      <TopBar>
+        <AddButton label={tr('flowEdit.newTitle')} onPress={() => router.push('/new/automation')} />
+      </TopBar>
       <View style={styles.header}>
         <Title
           title={tr('automations.title')}
@@ -56,9 +58,7 @@ export default function Automations() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
-        refreshControl={
-          <PullRefresh onRefresh={() => list.refetch()} />
-        }
+        refreshControl={<PullRefresh onRefresh={() => list.refetch()} />}
         onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={

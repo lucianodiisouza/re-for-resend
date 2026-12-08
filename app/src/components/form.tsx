@@ -93,7 +93,7 @@ export function Field({
   const { t } = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      <Text variant="section">{label}</Text>
+      {!!label && <Text variant="section">{label}</Text>}
       <TextInput
         placeholderTextColor={t.muted}
         accessibilityLabel={label}

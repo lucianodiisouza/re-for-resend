@@ -114,6 +114,8 @@ function Root() {
             <Stack.Screen name="new/domain" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/webhook" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/suppressions" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="new/automation" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="new/automation-step" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
             <Stack.Screen name="activity" />
             <Stack.Screen name="bounces" />

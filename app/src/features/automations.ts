@@ -6,12 +6,15 @@ import {
   deleteAutomation,
   duplicateAutomation,
   getAutomation,
+  createAutomation,
   getAutomationRun,
   listAutomationRuns,
+  listEvents,
   listAutomations,
   stopAutomation,
   updateAutomation,
   type Automation,
+  type AutomationGraph,
   type AutomationStep,
   type ConnectionType,
   type RunStatus,
@@ -61,6 +64,24 @@ export function useRun(id: string | undefined, runId: string | undefined) {
 }
 
 const touched = (id: string) => [['automation', id], ['automations']];
+
+// Event names for the trigger and wait pickers, with their payload fields for rule suggestions.
+export function useEvents() {
+  return useCursorList(['events'], (after) => listEvents({ limit: 100, after }));
+}
+
+type Save = { id?: string; name?: string; graph: AutomationGraph };
+
+// Creates a disabled automation, or replaces the graph (and name) of an existing one.
+export const useSaveAutomation = () =>
+  useAction(
+    { event: 'automation_saved', props: (v: Save) => ({ created: !v.id, steps: v.graph.steps.length }) },
+    ({ id, name, graph }: Save) =>
+      id
+        ? updateAutomation(id, { name, ...graph })
+        : createAutomation({ name: name ?? '', status: 'disabled', ...graph }),
+    (v) => (v.id ? touched(v.id) : [['automations']]),
+  );
 
 export const useRenameAutomation = () =>
   useAction(

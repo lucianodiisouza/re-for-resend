@@ -713,7 +713,7 @@ export function listEmailAttachments(id: string) {
   return api<List<Attachment>>(`/emails/${enc(id)}/attachments`);
 }
 
-// ---- Automations: event-triggered workflows. The graph is read-only here; it is built in the dashboard.
+// ---- Automations: event-triggered workflows, edited here as a list of steps (features/flow.ts).
 
 export type AutomationStatus = 'enabled' | 'disabled';
 
@@ -774,8 +774,31 @@ export function getAutomation(id: string) {
   return api<Automation>(`/automations/${enc(id)}`);
 }
 
-export function updateAutomation(id: string, body: { name?: string; status?: AutomationStatus }) {
+export type AutomationGraph = { steps: AutomationStep[]; connections: AutomationConnection[] };
+
+// Steps and connections go together; Resend refuses a new graph on an enabled automation.
+export function createAutomation(body: { name: string; status?: AutomationStatus } & Partial<AutomationGraph>) {
+  return api<{ id: string }>('/automations', { method: 'POST', body });
+}
+
+export function updateAutomation(
+  id: string,
+  body: { name?: string; status?: AutomationStatus } & Partial<AutomationGraph>,
+) {
   return api<{ id: string }>(`/automations/${enc(id)}`, { method: 'PATCH', body });
+}
+
+// Named events that trigger automations; `schema` maps payload fields to their types.
+export type EventDef = {
+  id: string;
+  name: string;
+  schema: Record<string, string> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function listEvents(q: { limit?: number; after?: string } = {}) {
+  return api<List<EventDef>>('/events', { query: q });
 }
 
 export function stopAutomation(id: string) {

@@ -1,16 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RunSummary } from '@/api/resend';
@@ -21,7 +12,7 @@ import { STEP_ICON } from '@/components/steps';
 import { ErrorScreen } from '@/components/error-screen';
 import { SkeletonDetail, SkeletonRows } from '@/components/skeleton';
 import { Text } from '@/components/text';
-import { Card } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { editedLabel, useSegments, useTemplates } from '@/features/audience';
 import {
@@ -42,7 +33,6 @@ import { guard } from '@/lib/biometric';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
-import { track } from '@/lib/analytics';
 
 const RUN_FILTERS: RunFilter[] = ['all', 'running', 'completed', 'failed', 'cancelled'];
 
@@ -106,6 +96,26 @@ export default function AutomationScreen() {
       ],
     );
 
+  const openEditor = (target: string) => router.push({ pathname: '/new/automation', params: { id: target } });
+
+  // Resend refuses a new graph on an enabled automation: offer to turn it off (cancels runs in
+  // progress) or to edit a copy.
+  const editFlow = () => {
+    if (!on) return openEditor(a.id);
+    Alert.alert(tr('flowEdit.enabledTitle'), tr('flowEdit.enabledBody'), [
+      { text: tr('form.cancel'), style: 'cancel' },
+      {
+        text: tr('flowEdit.editCopy'),
+        onPress: () => dup.mutate(a.id, { onSuccess: (r) => openEditor(r.id), onError: fail }),
+      },
+      {
+        text: tr('flowEdit.disableAndEdit'),
+        style: 'destructive',
+        onPress: () => toggle.mutate({ id: a.id, on: false }, { onSuccess: () => openEditor(a.id), onError: fail }),
+      },
+    ]);
+  };
+
   const doDuplicate = () =>
     dup.mutate(a.id, {
       onSuccess: (r) => router.replace({ pathname: '/automation/[id]', params: { id: r.id } }),
@@ -138,7 +148,11 @@ export default function AutomationScreen() {
           <View style={styles.head}>
             <View style={{ gap: 8 }}>
               <View style={{ flexDirection: 'row' }}>
-                <Pill label={tr(`automations.status.${a.status}`)} fg={on ? t.ok : t.neutral} bg={on ? t.okBg : t.fill} />
+                <Pill
+                  label={tr(`automations.status.${a.status}`)}
+                  fg={on ? t.ok : t.neutral}
+                  bg={on ? t.okBg : t.fill}
+                />
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -207,17 +221,9 @@ export default function AutomationScreen() {
                   );
                 })}
               </Group>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => {
-                  track('link_opened', { target: 'resend_automations' });
-                  WebBrowser.openBrowserAsync('https://resend.com/automations');
-                }}
-                style={styles.link}>
-                <Text variant="secondary" muted>
-                  {tr('automations.editInDashboard')}
-                </Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row' }}>
+                <Button label={tr('flowEdit.edit')} kind="secondary" onPress={editFlow} />
+              </View>
             </View>
 
             <RunsHeader filter={runFilter} onFilter={setRunFilter} q={runs} />
@@ -306,7 +312,11 @@ function RunRow({
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/automation/run', params: { id: automation, run: run.id } })}
-      style={({ pressed }) => [...cardRow(t, first, last), { marginHorizontal: 0 }, pressed && { backgroundColor: t.fill }]}>
+      style={({ pressed }) => [
+        ...cardRow(t, first, last),
+        { marginHorizontal: 0 },
+        pressed && { backgroundColor: t.fill },
+      ]}>
       <View style={[styles.run, divider(t, last)]}>
         <Text style={{ flex: 1, fontFamily: fonts.mono, fontSize: 13 }}>{formatDateTime(start)}</Text>
         {took != null && (
