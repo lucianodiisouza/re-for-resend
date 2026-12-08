@@ -183,17 +183,108 @@
 
   // Dynamic Island: expands into a notification, cycling through the events.
   var island = document.getElementById('island');
-  if (island) {
+  var islandOpen = function (t, body) {
+    if (!island) return;
+    island.querySelector('b').innerHTML = hl(t); island.querySelector('small').innerHTML = hl(body);
+    island.classList.add('open');
+    setTimeout(function () { island.classList.remove('open'); }, 3200);
+  };
+  var cycleStarted = false;
+  var startCycle = function (delay) {
+    if (!island || cycleStarted) return;
+    cycleStarted = true;
     var evs = JSON.parse(island.dataset.events), n = 0;
-    var b = island.querySelector('b'), s = island.querySelector('small');
-    var show = function () {
-      var ev = evs[n++ % evs.length];
-      b.innerHTML = hl(ev.t); s.innerHTML = hl(ev.b);
-      island.classList.add('open');
-      setTimeout(function () { island.classList.remove('open'); }, 3200);
+    var show = function () { var ev = evs[n++ % evs.length]; islandOpen(ev.t, ev.b); };
+    setTimeout(function () { show(); setInterval(show, 5200); }, delay);
+  };
+
+  // Hero: the page writes and sends its own email. The subject and the headline type themselves, Send is
+  // pressed, the message goes queued → sent → delivered and lands as a push on the phone. The HTML already
+  // holds the end state, so no JS, reduced motion or a page opened mid-scroll just shows it. Any input skips.
+  var copy = document.querySelector('.hero-copy');
+  var send = copy && copy.querySelector('.mh-send');
+  if (send && scrollY < 80 && !location.hash) {
+    var subj = copy.querySelector('.mh-subj'), h1 = copy.querySelector('h1'), date = copy.querySelector('.mh-date');
+    var steps = [].slice.call(send.querySelectorAll('li'));
+    var push = JSON.parse(send.dataset.push);
+    var keep = { subj: subj.innerHTML, h1: h1.innerHTML, date: date.textContent };
+    var timers = [], finished = false;
+    var later = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
+    var clock = function () { return new Date().toTimeString().slice(0, 8); };
+    // Text goes from an invisible copy into the visible one, so the block never changes size while typing.
+    // When the mockup phone is below the fold (small screens), the push drops from the top of the visitor's own screen.
+    var dropNotif = function (t, body) {
+      var n = document.createElement('div');
+      n.className = 'drop-notif'; n.setAttribute('aria-hidden', 'true');
+      n.innerHTML = '<span class="app-ico">re<i>:</i></span><div class="n-body"><div class="top"><span></span><small></small></div><p></p></div>';
+      n.querySelector('.top span').innerHTML = hl(t); n.querySelector('small').textContent = date.textContent === date.dataset.draft ? keep.date : date.textContent;
+      n.querySelector('p').innerHTML = hl(body);
+      document.body.appendChild(n);
+      requestAnimationFrame(function () { n.classList.add('in'); });
+      setTimeout(function () { n.classList.remove('in'); setTimeout(function () { n.remove(); }, 500); }, 3400);
     };
-    setTimeout(function () { show(); setInterval(show, 5200); }, 1700);
-  }
+    var typeInto = function (el, text, speed, done) {
+      // The caret hangs off an empty inline wrapper, out of the flow: no width and no line-break opportunity.
+      el.innerHTML = '<span class="ty"></span><span class="cw"><span class="caret"></span></span><span class="ghost"></span>';
+      var ty = el.firstChild, ghost = el.lastChild, i = 0;
+      ghost.textContent = text;
+      var step = function () {
+        i++; ty.textContent = text.slice(0, i); ghost.textContent = text.slice(i);
+        if (i < text.length) later(step, text[i - 1] === ' ' ? speed * 0.5 : speed * (0.7 + Math.random() * 0.6));
+        else done();
+      };
+      later(step, speed);
+    };
+    var finish = function () {
+      if (finished) return;
+      finished = true;
+      timers.forEach(clearTimeout);
+      subj.innerHTML = keep.subj; h1.innerHTML = keep.h1; date.textContent = keep.date;
+      steps.forEach(function (li) { if (!li.classList.contains('on')) li.querySelector('time').textContent = clock(); li.classList.add('on'); });
+      btn.textContent = btn.dataset.sent;
+      send.classList.remove('pressed'); send.classList.add('done');
+      copy.classList.remove('composing');
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { removeEventListener(ev, finish, true); });
+      startCycle(3400);
+    };
+    var btn = send.querySelector('.mh-btn');
+    copy.classList.add('composing');
+    btn.textContent = btn.dataset.send;
+    send.classList.remove('done');
+    steps.forEach(function (li) { li.classList.remove('on'); });
+    date.textContent = date.dataset.draft;
+    subj.innerHTML = '<span class="ghost">' + push.t + '</span>';
+    h1.innerHTML = '<span class="ghost">' + h1.textContent + '</span><span class="caret" style="visibility:hidden"></span>';
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { addEventListener(ev, finish, true); });
+
+    later(function () {
+      typeInto(subj, push.t, 30, function () {
+        subj.textContent = push.t;
+        later(function () {
+          typeInto(h1, h1.textContent, 38, function () {
+            later(function () {
+              send.classList.add('pressed');
+              var at = 0;
+              steps.forEach(function (li, k) {
+                at += k ? 520 : 260;
+                later(function () {
+                  li.classList.add('on'); li.querySelector('time').textContent = clock();
+                  if (li.dataset.s === 'delivered') {
+                    var pr = document.getElementById('phone-wrap').getBoundingClientRect();
+                    if (pr.top < innerHeight - 120) islandOpen(push.t, push.b);
+                    else dropNotif(push.t, push.b);
+                    var m = document.querySelector('.phone [data-count]');
+                    if (m) { m.textContent = new Intl.NumberFormat(root.lang).format(+m.dataset.count + 1); m.classList.add('bump'); }
+                    later(finish, 700);
+                  }
+                }, at);
+              });
+            }, 380);
+          });
+        }, 260);
+      });
+    }, 700);
+  } else startCycle(1700);
 
   // Push section: a packet travels Resend → relay → phone, then a new notification lands on the stack.
   var stack = document.getElementById('stack');

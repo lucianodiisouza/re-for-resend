@@ -305,8 +305,12 @@ function landing(L) {
           <dl>
             <div><dt>${x.mail.to}</dt><dd>${x.mail.you}</dd></div>
             <div><dt>${x.mail.subject}</dt><dd class="mh-subj">${x.mail.subj}</dd></div>
-            <div><dt>${x.mail.date}</dt><dd>${x.mail.now}<span class="auth no-re"><i></i>spf=pass<i></i>dkim=pass<i></i>dmarc=pass</span></dd></div>
+            <div><dt>${x.mail.date}</dt><dd><span class="mh-date" data-draft="${x.mail.draft}">${x.mail.now}</span><span class="auth no-re"><i></i>spf=pass<i></i>dkim=pass<i></i>dmarc=pass</span></dd></div>
           </dl>
+          <div class="mh-send done no-re" data-push="${esc(JSON.stringify({ t: x.mail.subj, b: x.h1 }))}">
+            <span class="mh-btn" aria-hidden="true" data-send="${x.mail.send}" data-sent="${x.mail.sent}">${x.mail.sent}</span>
+            <ol aria-label="${x.mail.status}">${[['queued', '14:02:07'], ['sent', '14:02:08'], ['delivered', '14:02:08']].map(([st, t]) => `<li class="on" data-s="${st}"><i></i>${st}<time>${t}</time></li>`).join('')}</ol>
+          </div>
         </div>
         <h1>${x.h1.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h1>
         <p class="lede">${x.lede}</p>

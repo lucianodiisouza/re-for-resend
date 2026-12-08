@@ -22,7 +22,7 @@ export const pt = (c) => ({
   landing: {
     title: 're: for Resend · sua conta Resend no bolso',
     description: 'App pra iOS e Android que gerencia sua conta Resend: bounce em tempo real, inbox, domínios e DNS. Login OAuth, sem colar API key.',
-    mail: { to: 'Para', subject: 'Assunto', date: 'Data', you: 'você', subj: 'Re: dá pra ver a Resend no celular?', now: 'agora', original: 'Ver original', originalT: 'Mensagem original', close: 'Fechar', sig: 'grátis e open source' },
+    mail: { to: 'Para', subject: 'Assunto', date: 'Data', you: 'você', subj: 'Re: dá pra ver a Resend no celular?', now: 'agora', original: 'Ver original', originalT: 'Mensagem original', close: 'Fechar', sig: 'grátis e open source', send: 'Enviar', sent: 'Enviado', draft: 'rascunho', status: 'Status do envio' },
     h1: 'Sua conta Resend inteira, no bolso.',
     lede: 'Métricas, emails, inbox, domínios, broadcasts, automações e webhooks, com push em tempo real. Entre com a sua conta Resend, sem colar API key.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
@@ -203,7 +203,7 @@ export const en = (c) => ({
   landing: {
     title: 're: for Resend · your Resend account in your pocket',
     description: 'iOS and Android app for your Resend account: real-time bounces, inbox, domains and DNS. OAuth sign-in, no API key pasting.',
-    mail: { to: 'To', subject: 'Subject', date: 'Date', you: 'you', subj: 'Re: Resend on my phone?', now: 'now', original: 'Show original', originalT: 'Original message', close: 'Close', sig: 'free and open source' },
+    mail: { to: 'To', subject: 'Subject', date: 'Date', you: 'you', subj: 'Re: Resend on my phone?', now: 'now', original: 'Show original', originalT: 'Original message', close: 'Close', sig: 'free and open source', send: 'Send', sent: 'Sent', draft: 'draft', status: 'Delivery status' },
     h1: 'Your whole Resend account, in your pocket.',
     lede: 'Metrics, emails, inbox, domains, broadcasts, automations and webhooks, with real-time push. Sign in with your Resend account. No API key to paste.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
