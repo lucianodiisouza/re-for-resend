@@ -11,7 +11,7 @@ import {
   Tag,
   Users,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -112,6 +112,15 @@ function InboxView() {
   const threads = useThreads(inbox?.id, folder);
   const drafts = useDrafts(view === 'drafts' ? inbox?.id : undefined);
   const prefetch = usePrefetchThread(inbox?.id);
+  // While the list moves, a finger on a row is scrolling, not choosing: no prefetch then.
+  const moving = useRef(false);
+  const still = () => (moving.current = false);
+  const scrolling = {
+    onScrollBeginDrag: () => (moving.current = true),
+    onMomentumScrollBegin: () => (moving.current = true),
+    onScrollEndDrag: still,
+    onMomentumScrollEnd: still,
+  };
   const searched = useDebounced(query);
   const search = useSearchThreads(inbox?.id, searched);
   const searching = query.trim().length >= 2;
@@ -232,6 +241,7 @@ function InboxView() {
             !searching && threads.hasNextPage && !threads.isFetchingNextPage && threads.fetchNextPage()
           }
           onEndReachedThreshold={0.5}
+          {...scrolling}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
@@ -258,7 +268,7 @@ function InboxView() {
               first={index === 0}
               last={index === rows.length - 1}
               self={inbox.email_address}
-              onPressIn={() => prefetch(item.id)}
+              onHold={() => !moving.current && prefetch(item.id)}
               onPress={() => router.push({ pathname: '/thread/[id]', params: { id: item.id, inbox: inbox.id } })}
             />
           )}
@@ -376,17 +386,22 @@ function ThreadRow({
   first,
   last,
   self,
-  onPressIn,
+  onHold,
   onPress,
 }: {
   item: Thread;
   first: boolean;
   last: boolean;
   self: string;
-  onPressIn: () => void;
+  onHold: () => void;
   onPress: () => void;
 }) {
   const { t } = useTheme();
+  // Prefetch once the finger has rested on the row for a moment: a scroll that starts on a row ends the
+  // press before then, so flicking through the list costs no requests.
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const release = () => clearTimeout(hold.current);
+  useEffect(() => release, []);
   const { t: tr } = useTranslation();
   // `from` is the thread's latest sender, which is the inbox itself after a reply (and always in Sent).
   // The row is about the other party, so it falls back to the first recipient then.
@@ -410,7 +425,11 @@ function ThreadRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      onPressIn={onPressIn}
+      onPressIn={() => {
+        release();
+        hold.current = setTimeout(onHold, 90);
+      }}
+      onPressOut={release}
       onPress={onPress}
       style={({ pressed }) => [
         styles.rowWrap,

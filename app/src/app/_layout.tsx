@@ -70,6 +70,13 @@ function Root() {
     if (status === 'signedIn' && !limited && !splash && inTabs && !onboardingDone()) router.push('/onboarding');
   }, [status, limited, splash, inTabs]);
 
+  // Send-only access: when the guards rebuild the stack (cold start, switching to such a team) they can
+  // land on the unguarded "access" screen with nothing under it. The send-only home is "limited".
+  useEffect(() => {
+    if (status !== 'signedIn' || !limited || router.canGoBack()) return;
+    if (segments[0] !== 'limited' && segments[0] !== 'oauth') router.replace('/limited');
+  }, [status, limited, segments]);
+
   // Signed out of every team: the widgets go back to "open re:".
   useEffect(() => {
     if (status === 'signedOut') clearWidgetSummary();

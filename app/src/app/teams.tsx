@@ -25,10 +25,14 @@ export default function Teams() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  // The OAuth return can rebuild the stack under this screen, and a send-only team swaps the whole stack
+  // for the limited screen: then there is nothing to go back to, and the stack's guards already moved on.
+  const close = () => router.canGoBack() && router.back();
+
   const pick = async (id: string) => {
-    if (id === active) return router.back();
+    if (id === active) return close();
     await switchTeam(id);
-    router.back();
+    close();
     toast(tr('teams.switched', { name: name(id) }));
   };
 
@@ -38,7 +42,7 @@ export default function Teams() {
     setAdding(false);
     if (err === 'cancelled') return;
     if (err) return Alert.alert(tr(`login.error.${err}`));
-    router.back();
+    close();
     // Resend's consent screen picks the team; choosing one already saved just renews its grant.
     toast(tr('teams.added'));
   };

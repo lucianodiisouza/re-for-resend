@@ -279,7 +279,7 @@ export default function Overview() {
           </Pulse>
         )}
         {attention.data?.length === 0 && limits.length === 0 && (
-          <Attention icon={CircleCheck} tone="ok" title={tr('home.allClear')} subtitle={tr('home.allClearSub')} />
+          <Attention icon={CircleCheck} tone="ok" title={tr('home.allClear')} subtitle={tr(domainCount === 0 ? 'home.allClearNoDomains' : 'home.allClearSub')} />
         )}
         {limits.map((l) => (
           <Attention

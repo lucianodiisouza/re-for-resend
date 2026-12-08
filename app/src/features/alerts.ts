@@ -165,12 +165,19 @@ async function pushToken() {
 
 // The webhook can be deleted from the dashboard or by a teammate; the app finds out when it looks.
 // A webhook made before the relay pushed more event kinds gets the missing ones added (any others the
-// user subscribed it to stay), so a newly offered toggle works without reconnecting.
-async function webhookGone(id: string, events: string[]) {
+// user subscribed it to stay), so a newly offered toggle works without reconnecting. One that still
+// points at an old relay host (Railway, before the move to relay.tryre.dev) is pointed at the hook URL
+// the relay hands out now, in the same call.
+async function webhookGone(id: string, events: string[], hookUrl: string) {
   try {
     const wh = await getWebhook(id);
     const missing = events.filter((e) => !wh.events.includes(e));
-    if (missing.length) await setWebhookEvents(id, { events: [...wh.events, ...missing] }).catch(() => {});
+    const moved = !!hookUrl && wh.endpoint !== hookUrl;
+    if (missing.length || moved)
+      await setWebhookEvents(id, {
+        events: [...wh.events, ...missing],
+        ...(moved ? { endpoint: hookUrl } : {}),
+      }).catch(() => {});
     return false;
   } catch (e) {
     return e instanceof ApiError && e.status === 404;
@@ -189,7 +196,7 @@ export function useAlerts() {
         const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
         if ((await permission()) === 'denied') return { kind: 'denied', sub };
         if (!sub) return { kind: 'off' };
-        if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId, sub.events)))
+        if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId, sub.events, sub.hookUrl)))
           return { kind: 'repair', sub };
         return { kind: 'on', sub };
       }),

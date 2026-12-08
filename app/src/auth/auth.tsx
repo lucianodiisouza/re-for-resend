@@ -3,7 +3,10 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { toast } from '@/components/toast';
 import { teardownTeamAlerts } from '@/features/alerts';
+import { teamName } from '@/features/team-names';
+import i18n from '@/i18n';
 import { track } from '@/lib/analytics';
 import { forgetCache, persistCache, restoreCache } from '@/lib/query';
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
@@ -52,21 +55,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const index = await listTeams();
     for (const gone of known.current.filter((t) => !index.teams.includes(t))) forgetCache(gone);
     known.current = index.teams;
-    if (current.current !== index.active) {
+    const switched = current.current !== index.active;
+    if (switched) {
       stopPersisting.current?.();
       stopPersisting.current = null;
       if (current.current && !index.teams.includes(current.current)) forgetCache(current.current);
       await queryClient.cancelQueries();
-      queryClient.clear();
+      // Not queryClient.clear(): a mounted screen keeps the query it observes, so after a clear() it goes
+      // on showing the old team's data until something re-renders it. Reset in place instead: its
+      // observers see it empty, the next team's saved cache fills it, and what is on screen refetches.
+      const cache = queryClient.getQueryCache();
+      for (const q of cache.getAll()) {
+        if (q.getObserversCount() > 0) q.reset();
+        else cache.remove(q);
+      }
+      queryClient.getMutationCache().clear();
       if (index.active) {
         restoreCache(index.active);
         stopPersisting.current = persistCache(index.active);
       }
     }
+    const limitedNow = index.active ? await isLimited() : false;
+    // A send-only team can't read anything: the screens still mounted would only collect 401s.
+    if (switched && index.active && !limitedNow) void queryClient.refetchQueries({ type: 'active', stale: true });
     current.current = index.active;
     setTeams(index.teams);
     setTeam(index.active);
-    setLimited(index.active ? await isLimited() : false);
+    setLimited(limitedNow);
     return index;
   }, [queryClient]);
 
@@ -76,13 +91,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus(index.active ? 'signedIn' : 'signedOut');
     })();
     // A dead grant takes its team off this device; with no team left, the session ended on its own.
-    setOnExpired(async () => {
+    setOnExpired(async (gone) => {
       const index = await sync();
       track('session_expired', { remaining_teams: index.teams.length });
       if (!index.active) {
         setExpired(true);
         setStatus('signedOut');
+        return;
       }
+      // Another saved team took over: say so, or its data would show up with no explanation.
+      toast(i18n.t('login.teamExpired', { name: teamName(gone) }), { kind: 'warn', ms: 6000 });
     });
   }, [sync]);
 

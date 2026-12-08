@@ -4,12 +4,13 @@ import { useAuth } from '@/auth/auth';
 import { useDomains } from '@/features/overview';
 import { prefs } from '@/lib/storage';
 
+import { aliasKey, labelKey, teamName } from './team-names';
+
 // The API has no team endpoint and the access token only carries team_id. A team is shown by the
 // name the user gave it here, else its main sending domain (first verified, else first), remembered
 // so the switcher can label teams that are not active.
 
-const aliasKey = (id: string) => `team.alias.${id}`;
-const labelKey = (id: string) => `team.label.${id}`;
+export { teamName };
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -29,10 +30,6 @@ function bump() {
 export function setAlias(id: string, alias: string) {
   prefs.set(aliasKey(id), alias.trim());
   bump();
-}
-
-export function teamName(id: string): string {
-  return prefs.get(aliasKey(id)) || prefs.get(labelKey(id)) || `Time ${id.slice(0, 8)}`;
 }
 
 export const hasAlias = (id: string) => !!prefs.get(aliasKey(id));

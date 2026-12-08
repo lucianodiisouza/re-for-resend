@@ -18,7 +18,11 @@ const LEGACY_REFRESH = 'oauth.refresh';
 const LEGACY_ACCESS = 'oauth.access';
 
 type TokenResponse = { access_token: string; refresh_token: string; expires_in: number; scope: string };
-type Access = { token: string; expiresAt: number; scope: string };
+// refreshAt: when to renew. A minute before expiry, or halfway through for a token that lives two minutes
+// or less, so a short-lived token is not renewed before every request. Older saved tokens lack it.
+type Access = { token: string; expiresAt: number; scope: string; refreshAt?: number };
+
+const refreshAtFor = (now: number, ttlMs: number) => now + Math.max(ttlMs - 60_000, ttlMs / 2);
 
 export class SessionExpiredError extends Error {
   constructor() {
@@ -126,7 +130,9 @@ export async function setActiveTeam(team: string) {
 }
 
 async function persist(res: TokenResponse, expected?: string): Promise<{ team: string; access: Access }> {
-  const next = { token: res.access_token, expiresAt: Date.now() + res.expires_in * 1000, scope: res.scope };
+  const now = Date.now();
+  const ttl = res.expires_in * 1000;
+  const next = { token: res.access_token, expiresAt: now + ttl, scope: res.scope, refreshAt: refreshAtFor(now, ttl) };
   const team = teamOf(res.access_token) ?? expected ?? 'legacy';
   await SecureStore.setItemAsync(refreshKey(team), res.refresh_token, opts);
   await SecureStore.setItemAsync(accessKey(team), JSON.stringify(next), opts);
@@ -200,14 +206,14 @@ async function cached(team: string): Promise<Access | null> {
 }
 
 // Returns a token for the active team (or the one given, e.g. a push action for another saved team) with
-// at least a minute left, refreshing when needed.
+// time left, refreshing when needed (see Access.refreshAt).
 export async function getAccessToken(force = false, forTeam?: string): Promise<string> {
   await load();
   const team = forTeam ?? active;
   if (forTeam && !teams.includes(forTeam)) throw new SessionExpiredError();
   if (!team) throw new SessionExpiredError();
   const a = force ? null : await cached(team);
-  if (a && a.expiresAt - Date.now() > 60_000) return a.token;
+  if (a && Date.now() < (a.refreshAt ?? a.expiresAt - 60_000)) return a.token;
   return (await refresh(team)).token;
 }
 

@@ -19,7 +19,8 @@ export const RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL ?? 'https://relay.try
 
 // Every address the relay has answered on. Webhooks created before the move to relay.tryre.dev keep
 // the Railway address, and both still reach the same service.
-export const RELAY_ORIGINS = [RELAY_URL, 'https://relay.tryre.dev', 'https://relay-production-f37f.up.railway.app'];
+// The old Railway host is gone: Alertas points a webhook still aimed at it to the current relay (features/alerts.ts).
+export const RELAY_ORIGINS = [RELAY_URL, 'https://relay.tryre.dev'];
 export const isRelayHook = (endpoint: string) => RELAY_ORIGINS.some((o) => endpoint.startsWith(`${o}/hook/`));
 
 // Landing, privacy, terms and support (web/ in this repository). Overridable per build with EXPO_PUBLIC_WEB_URL.
