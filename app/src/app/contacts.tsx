@@ -222,7 +222,10 @@ export default function Contacts() {
             selecting={selecting}
             checked={picked.has(item.id)}
             onToggle={bulk.isPending ? undefined : () => toggle(item.id)}
-            onLongPress={selecting ? undefined : () => startSelecting(item.id)}
+            // Always set: a press that turns selection on must not end in the toggle that replaces it.
+            onLongPress={
+              selecting ? (bulk.isPending ? undefined : () => toggle(item.id)) : () => startSelecting(item.id)
+            }
           />
         )}
       />
@@ -266,7 +269,9 @@ export default function Contacts() {
                   !picked.size && { opacity: 0.4 },
                 ]}>
                 <Text variant="bodyMedium" color={t.warn}>
-                  {tr('contactBulk.delete', { count: picked.size, n: formatNumber(picked.size) })}
+                  {picked.size
+                    ? tr('contactBulk.delete', { count: picked.size, n: formatNumber(picked.size) })
+                    : tr('contactBulk.deleteNone')}
                 </Text>
               </Pressable>
             </>
