@@ -346,7 +346,7 @@ h2.sub { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
 .mail-head dd.mh-subj { display: block; }
 .mh-subj .caret { height: .9em; width: .12em; vertical-align: -0.1em; margin-right: -.18em; }
 .cw { position: relative; }
-.cw .caret { position: absolute; left: .06em; bottom: .2em; margin: 0; }
+.cw .caret { position: absolute; left: .06em; bottom: .292em; margin: 0; } /* measured: sits where the inline caret sits on the baseline */
 .mh-subj .cw .caret { left: .04em; bottom: .05em; }
 /* The headline caret takes no width, so typing never moves a line break. */
 .hero h1 .caret { margin-right: -.26em; }
