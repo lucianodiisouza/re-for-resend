@@ -34,6 +34,9 @@ import {
   updateDomain,
   updateTopic,
   type RecipientEvent,
+  createTemplate,
+  updateTemplate,
+  type TemplateInput,
 } from '@/api/resend';
 
 // Edits, deletes and creations on screens that already list things. Each mutation refreshes the
@@ -190,7 +193,8 @@ export function useRecipients(id: string | undefined, type: RecipientEvent) {
     enabled: !!id,
     staleTime: 60_000,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => withReq({ signal }, () => listBroadcastRecipients(id!, { type, limit: 50, after: pageParam })),
+    queryFn: ({ pageParam, signal }) =>
+      withReq({ signal }, () => listBroadcastRecipients(id!, { type, limit: 50, after: pageParam })),
     getNextPageParam: (last) => (last.has_more ? last.data.at(-1)?.id : undefined),
   });
 }
@@ -216,3 +220,13 @@ export function useAttachments(id: string | undefined) {
     queryFn: ({ signal }) => withReq({ signal }, () => listEmailAttachments(id!).then((r) => r.data)),
   });
 }
+
+// ---- Templates: create and edit
+
+export const useSaveTemplate = () =>
+  useAction(
+    { event: 'template_saved', props: (v: { id?: string }) => ({ created: !v.id }) },
+    ({ id, body }: { id?: string; body: TemplateInput }) =>
+      id ? updateTemplate(id, body) : createTemplate(body as TemplateInput & { name: string; html: string }),
+    (v, r) => [['templates'], ['template', v.id ?? r?.id]],
+  );

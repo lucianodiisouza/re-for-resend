@@ -9,6 +9,7 @@ import type { SendEmailBody } from '@/api/resend';
 import { useAuth } from '@/auth/auth';
 import { Chips } from '@/components/controls';
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
+import { HtmlField } from '@/components/html-field';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import {
@@ -23,7 +24,6 @@ import { useTemplate, useTemplates, useTopics } from '@/features/audience';
 import { scheduleAt, textToHtml, useSendEmail, useSenderDomains, type When } from '@/features/create';
 import { useLocalDraft } from '@/features/local-drafts';
 import { formatAgo, formatBytes, formatDateTime } from '@/lib/format';
-import { setPreview } from '@/lib/preview';
 import { prefs } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -360,32 +360,7 @@ export default function Compose() {
       {d.mode === 'text' && (
         <Field label={tr('compose.message')} value={d.body} onChangeText={field('body')} multiline />
       )}
-      {d.mode === 'html' && (
-        <View style={{ gap: 8 }}>
-          <Field
-            label="HTML"
-            value={d.html}
-            onChangeText={field('html')}
-            multiline
-            mono
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            placeholder="<p>Olá</p>"
-            style={{ minHeight: 220 }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            disabled={!d.html.trim()}
-            onPress={() => {
-              setPreview(d.html, d.subject);
-              router.push({ pathname: '/email/rendered', params: { id: 'draft', kind: 'draft' } });
-            }}
-            style={[styles.link, !d.html.trim() && { opacity: 0.4 }]}>
-            <Text variant="bodyMedium">{tr('compose.preview')}</Text>
-          </Pressable>
-        </View>
-      )}
+      {d.mode === 'html' && <HtmlField value={d.html} onChange={field('html')} subject={d.subject} />}
       {d.mode === 'template' && (
         <TemplatePicker
           value={d.templateId}
@@ -529,7 +504,6 @@ const styles = StyleSheet.create({
   restored: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: -8 },
   clear: { minHeight: 44, justifyContent: 'center' },
   more: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   files: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
   file: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

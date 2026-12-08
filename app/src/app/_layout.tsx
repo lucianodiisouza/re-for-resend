@@ -118,6 +118,8 @@ function Root() {
             <Stack.Screen name="new/automation-step" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/event" options={{ presentation: 'modal' }} />
             <Stack.Screen name="new/event-send" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="new/template" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="new/template-test" options={{ presentation: 'modal' }} />
             <Stack.Screen name="usage" />
             <Stack.Screen name="activity" />
             <Stack.Screen name="bounces" />
