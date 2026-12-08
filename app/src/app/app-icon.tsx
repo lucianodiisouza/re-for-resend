@@ -1,31 +1,25 @@
-import { router } from 'expo-router';
 import { Check, Info } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Pill } from '@/components/controls';
 import { TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
-import { hasPro, usePro } from '@/features/pro';
 import { track } from '@/lib/analytics';
 import { APP_ICONS, canChangeIcon, setAppIcon, useAppIcon, type AppIcon } from '@/lib/app-icon';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-// Ajustes > Ícone do app (reference: lt-AppIcon). B and C are re: Pro; on the free plan they open the paywall.
+// Ajustes > Ícone do app (reference: lt-AppIcon). All three are free.
 export default function AppIconScreen() {
   const { t, scheme } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
-  const pro = usePro();
-  const unlocked = hasPro(pro);
   const icon = useAppIcon();
 
   const pick = async (key: AppIcon) => {
     if (key === icon) return;
-    if (key !== 'A' && !unlocked) return router.push('/paywall');
     if (!canChangeIcon) return toast(tr('appIcon.unsupported'), { kind: 'warn' });
     try {
       await setAppIcon(key);
@@ -35,24 +29,15 @@ export default function AppIconScreen() {
     }
   };
 
-  const note = !canChangeIcon
-    ? tr('appIcon.unsupported')
-    : pro.kind === 'trial'
-      ? tr('appIcon.trial', { count: pro.daysLeft })
-      : pro.kind === 'free'
-        ? tr('appIcon.free')
-        : null;
+  const note = canChangeIcon ? null : tr('appIcon.unsupported');
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TopBar />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text variant="screenTitle" accessibilityRole="header">
-            {tr('appIcon.title')}
-          </Text>
-          <Pill label="Pro" fg={t.priFg} bg={t.priBg} />
-        </View>
+        <Text variant="screenTitle" accessibilityRole="header">
+          {tr('appIcon.title')}
+        </Text>
         <Text variant="secondary" muted style={{ marginTop: -4, lineHeight: 18 }}>
           {tr('appIcon.intro')}
         </Text>
@@ -66,7 +51,7 @@ export default function AppIconScreen() {
                 key={c.key}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={c.key === 'A' ? `${label}, ${tr('appIcon.default')}` : `${label}, Pro`}
+                accessibilityLabel={c.key === 'A' ? `${label}, ${tr('appIcon.default')}` : label}
                 onPress={() => pick(c.key)}
                 style={({ pressed }) => [
                   styles.card,
@@ -86,12 +71,10 @@ export default function AppIconScreen() {
                   <Text variant="secondary" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>
                     {label}
                   </Text>
-                  {c.key === 'A' ? (
+                  {c.key === 'A' && (
                     <Text variant="caption" muted>
                       {tr('appIcon.default')}
                     </Text>
-                  ) : (
-                    <Pill label="Pro" fg={t.priFg} bg={t.priBg} />
                   )}
                 </View>
                 {on && (

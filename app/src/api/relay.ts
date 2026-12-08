@@ -1,5 +1,3 @@
-import * as Application from 'expo-application';
-import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -8,11 +6,8 @@ import { RELAY_URL } from '@/lib/config';
 
 // Client for the push relay. The device credential (id + key) is created on first registration and
 // kept in the keychain; the relay stores only the key's hash. No Resend token is ever sent here.
-// The install id is generated here once and outlives the credential ("apagar meus dados do relay"
-// drops the credential, not the install id), so the trial cannot restart by erasing or reinstalling.
 
 const KEY = 'relay.device';
-const INSTALL = 'relay.installId';
 const opts: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
 export type AlertEvent =
@@ -45,8 +40,6 @@ export type Subscription = {
   webhookId: string | null;
   connected: boolean;
   prefs: AlertPrefs;
-  // False when the device is neither Pro nor in the trial: the advanced rules stay stored but paused.
-  rulesActive?: boolean;
   lastEventAt: string | null;
   today: { received: number; delivered: number };
   events: string[];
@@ -61,31 +54,7 @@ export class RelayError extends Error {
   }
 }
 
-// What the relay answers about re: Pro, per install (the trial clock is the earliest of the install's
-// and its teams'; a purchase is linked to every install that restores it).
-export type Entitlement = {
-  status: 'pro' | 'trial' | 'free';
-  pro: boolean;
-  trial: { startedAt: string; endsAt: string; active: boolean };
-  purchase: { platform: 'apple' | 'google'; productId: string; purchasedAt: string } | null;
-  serverTime: string;
-};
 let cached: string | null | undefined;
-let install: Promise<string> | null = null;
-
-// iOS: a random id in the keychain, which survives reinstalls. Android: ANDROID_ID, which is per
-// app-signing key and also survives reinstalls (the keychain equivalent does not), kept in the
-// keystore-backed store like the rest. Also the purchase's appAccountToken / obfuscatedAccountId.
-export function installId() {
-  install ??= (async () => {
-    const saved = await SecureStore.getItemAsync(INSTALL, opts);
-    if (saved) return saved;
-    const id = (Platform.OS === 'android' && Application.getAndroidId()) || Crypto.randomUUID();
-    await SecureStore.setItemAsync(INSTALL, id, opts);
-    return id;
-  })();
-  return install;
-}
 
 async function credential() {
   if (cached === undefined) cached = await SecureStore.getItemAsync(KEY, opts);
@@ -122,7 +91,7 @@ export async function registerDevice(body: { platform: 'ios' | 'android'; locale
   await SecureStore.setItemAsync(KEY, cached, opts);
 }
 
-// Pro and the trial are answered per device, so the device registers on first launch, push or not.
+// Registers this device with the relay once; later calls reuse the same credential.
 let registering: Promise<void> | null = null;
 export async function ensureDevice(locale: string) {
   if (await credential()) return;
@@ -153,13 +122,3 @@ export const updateSubscription = (id: string, body: { prefs?: AlertPrefs; label
   call<Subscription>(`/v1/subscriptions/${id}`, { method: 'PATCH', body });
 export const removeSubscription = (id: string) => call<void>(`/v1/subscriptions/${id}`, { method: 'DELETE' });
 
-// Registers this install (and the hashes of its teams) and answers its plan; starts the trial the first
-// time anything of it is seen. Idempotent.
-export const registerInstall = async (teamHashes: string[]) =>
-  call<Entitlement>('/v1/entitlement/install', { method: 'POST', body: { installId: await installId(), teamHashes } });
-export const purchaseApple = (signedTransaction: string) =>
-  call<Entitlement>('/v1/purchases/apple', { method: 'POST', body: { signedTransaction } });
-export const purchaseGoogle = (purchaseToken: string, productId: string) =>
-  call<Entitlement>('/v1/purchases/google', { method: 'POST', body: { purchaseToken, productId } });
-export const restorePurchases = (body: { apple: string[]; google: { purchaseToken: string; productId: string }[] }) =>
-  call<Entitlement & { restored: number }>('/v1/purchases/restore', { method: 'POST', body });

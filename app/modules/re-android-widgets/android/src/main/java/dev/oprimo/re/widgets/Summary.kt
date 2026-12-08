@@ -38,7 +38,6 @@ data class Team(
 data class Summary(
   val lang: String,
   val theme: String,
-  val pro: Boolean,
   val activeTeam: String?,
   val teams: List<Team>,
 ) {
@@ -73,7 +72,6 @@ object SummaryStore {
   private fun parse(o: JSONObject) = Summary(
     lang = o.optString("lang", "en"),
     theme = o.optString("theme", "dark"),
-    pro = o.optBoolean("pro"),
     activeTeam = o.optStringOrNull("activeTeam"),
     teams = o.optJSONArray("teams").objects().map { team(it) },
   )

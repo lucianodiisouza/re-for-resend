@@ -1,14 +1,10 @@
-import { router } from 'expo-router';
 import { Info } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Pill } from '@/components/controls';
 import { Group, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
-import { Button } from '@/components/ui';
-import { hasPro, usePro } from '@/features/pro';
 import { formatNumber, formatPercent } from '@/lib/format';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -24,8 +20,6 @@ export default function Widgets() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
-  const pro = usePro();
-  const unlocked = hasPro(pro);
   const os = ios ? 'ios' : 'android';
   const kinds = ios ? (['metrics', 'lock', 'live'] as const) : (['overview', 'attention', 'inbox'] as const);
   const steps = tr(`widgets.${os}.steps`, { returnObjects: true }) as string[];
@@ -36,12 +30,9 @@ export default function Widgets() {
       <TopBar />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}>
         <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text variant="screenTitle" accessibilityRole="header">
-              {tr('widgets.title')}
-            </Text>
-            <Pill label="Pro" fg={t.priFg} bg={t.priBg} />
-          </View>
+          <Text variant="screenTitle" accessibilityRole="header">
+            {tr('widgets.title')}
+          </Text>
           <Text variant="secondary" muted style={{ lineHeight: 19 }}>
             {tr('widgets.intro')}
           </Text>
@@ -95,17 +86,6 @@ export default function Widgets() {
           </Text>
         </View>
 
-        {!unlocked && (
-          <View style={[styles.locked, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <Text variant="bodyMedium">{tr('widgets.lockedTitle')}</Text>
-            <Text variant="secondary" muted style={{ lineHeight: 18 }}>
-              {tr('widgets.lockedBody')}
-            </Text>
-            <View style={{ flexDirection: 'row', marginTop: 4 }}>
-              <Button label={tr('widgets.seePro')} onPress={() => router.push('/paywall')} />
-            </View>
-          </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -300,5 +280,4 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
   num: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 0 },
   note: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: radius.card, padding: 14 },
-  locked: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 6 },
 });

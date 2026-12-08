@@ -6,46 +6,33 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth';
-import { Pill } from '@/components/controls';
 import { Prompt } from '@/components/prompt';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
-import { Button } from '@/components/ui';
-import { fallbackPrice, hasPro, usePro } from '@/features/pro';
 import { setAlias, useTeamNames } from '@/features/team';
 import { track } from '@/lib/analytics';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 // Team switcher (reference: lt-TeamSwitcher). Each team is its own OAuth grant on this device; names
-// are local aliases. More than one team is re: Pro (reference: lt-UpsellTeam): without it the saved
-// teams stay listed but only the active one opens.
+// are local aliases. Any number of teams, all free.
 export default function Teams() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
   const { teams, team: active, switchTeam, signIn } = useAuth();
   const name = useTeamNames();
-  const pro = hasPro(usePro());
-  const [upsell, setUpsell] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const pick = async (id: string) => {
     if (id === active) return router.back();
-    if (!pro) return showUpsell('switch');
     await switchTeam(id);
     router.back();
     toast(tr('teams.switched', { name: name(id) }));
   };
 
-  const showUpsell = (via: 'switch' | 'add') => {
-    track('teams_upsell_shown', { via });
-    setUpsell(true);
-  };
-
   const add = async () => {
-    if (!pro && teams.length >= 1) return showUpsell('add');
     setAdding(true);
     const err = await signIn();
     setAdding(false);
@@ -55,46 +42,6 @@ export default function Teams() {
     // Resend's consent screen picks the team; choosing one already saved just renews its grant.
     toast(tr('teams.added'));
   };
-
-  if (upsell) {
-    const price = fallbackPrice();
-    return (
-      <ScrollView
-        style={{ backgroundColor: t.bg }}
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={{ flexDirection: 'row' }}>
-          <Pill label="Pro" fg={t.priFg} bg={t.priBg} />
-        </View>
-        <Text variant="detailTitle" accessibilityRole="header">
-          {tr('teams.upsellTitle')}
-        </Text>
-        <Text muted style={{ lineHeight: 22 }}>
-          {tr('teams.upsellBody')}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-          <Text style={{ fontFamily: fonts.mono, fontSize: 28 }}>{price.now}</Text>
-          {!!price.was && (
-            <Text muted style={{ fontFamily: fonts.mono, textDecorationLine: 'line-through' }}>
-              {price.was}
-            </Text>
-          )}
-          <Text variant="secondary" muted>
-            {tr('teams.oneTime')}
-          </Text>
-        </View>
-        <View style={{ gap: 10 }}>
-          <Button
-            label={tr('teams.buy')}
-            onPress={() => {
-              router.back();
-              router.push('/paywall');
-            }}
-          />
-          <Button label={tr('teams.notNow')} kind="secondary" onPress={() => setUpsell(false)} />
-        </View>
-      </ScrollView>
-    );
-  }
 
   return (
     <ScrollView
@@ -129,7 +76,6 @@ export default function Teams() {
                   {id}
                 </Text>
               </View>
-              {!on && !pro && <Pill label="Pro" fg={t.muted} bg={t.fill} />}
               {on && <Check size={18} color={t.text} strokeWidth={2} />}
               <Pressable
                 accessibilityRole="button"
@@ -150,7 +96,6 @@ export default function Teams() {
         style={({ pressed }) => [styles.add, { borderColor: t.border }, pressed && { opacity: 0.6 }]}>
         <Plus size={18} color={t.text} strokeWidth={2} />
         <Text style={{ fontFamily: fonts.medium }}>{adding ? '…' : tr('teams.add')}</Text>
-        {!pro && teams.length >= 1 && <Pill label="Pro" fg={t.muted} bg={t.fill} />}
       </Pressable>
 
       <Text variant="caption" muted style={{ lineHeight: 18 }}>

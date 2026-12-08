@@ -1,7 +1,7 @@
 import AppIntents
 import UIKit
 
-// Siri and Shortcuts (re: Pro). None of these call the Resend API: the summary comes from the App
+// Siri and Shortcuts. None of these call the Resend API: the summary comes from the App
 // Group the app writes, and the actions open the app at the right screen, where the app's own
 // session (and its serialized OAuth refresh) does the work.
 
@@ -12,9 +12,7 @@ private func fmt(_ s: ReSummary?) -> ReFormat {
 
 @MainActor
 private func open(_ path: String) async {
-  // Free plan: the shortcut lands on the paywall instead.
-  let target = summary()?.pro == false ? "paywall" : path
-  if let url = URL(string: "re://\(target)") { await UIApplication.shared.open(url) }
+  if let url = URL(string: "re://\(path)") { await UIApplication.shared.open(url) }
 }
 
 struct OpenInboxIntent: AppIntent {
@@ -49,9 +47,7 @@ struct MetricsSummaryIntent: AppIntent {
     let s = summary()
     let f = fmt(s)
     let text: String
-    if s?.pro == false {
-      text = f.t("Atalhos fazem parte do re: Pro. Abra o app para ver.", "Shortcuts are part of re: Pro. Open the app to see.")
-    } else if let team = s?.team(nil), let day = team.day {
+    if let team = s?.team(nil), let day = team.day {
       var parts = [
         f.t("\(team.name): \(f.number(day.sent)) enviados nas últimas 24 h", "\(team.name): \(f.number(day.sent)) sent in the last 24 h"),
         f.t("entregues \(f.percent(day.deliveryRate))", "delivered \(f.percent(day.deliveryRate))"),

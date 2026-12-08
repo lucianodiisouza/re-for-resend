@@ -16,13 +16,11 @@ import { AuthProvider, useAuth } from '@/auth/auth';
 import { AnalyticsBridge } from '@/components/analytics';
 import { SystemBanner } from '@/components/banner';
 import { LockGate } from '@/components/lock';
-import { ProSync } from '@/components/pro-sync';
 import { PushBridge } from '@/components/push';
 import { AnimatedSplash } from '@/components/splash';
 import { ToastHost } from '@/components/toast';
 import { onboardingDone } from '@/features/onboarding';
 import { LiveActivityBridge } from '@/features/live-activity';
-import { initPro } from '@/features/pro';
 import { clearWidgetSummary, WidgetBridge } from '@/features/widgets';
 import { initAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query';
@@ -30,7 +28,6 @@ import { ThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
 // The plan (cached relay answer, then a fresh one) loads before anything can be gated.
-void initPro();
 initAnalytics();
 
 export default function RootLayout() {
@@ -132,7 +129,6 @@ function Root() {
             <Stack.Screen name="automations" />
             <Stack.Screen name="automation/[id]" />
             <Stack.Screen name="automation/run" />
-            <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
             <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedIn' && limited}>
@@ -151,7 +147,6 @@ function Root() {
         </Stack>
       )}
       {status === 'signedIn' && <PushBridge />}
-      {status === 'signedIn' && <ProSync />}
       {status === 'signedIn' && !limited && <WidgetBridge />}
       {status === 'signedIn' && !limited && <LiveActivityBridge />}
       {status === 'signedIn' && <LockGate />}

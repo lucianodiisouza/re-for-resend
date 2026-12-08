@@ -6,8 +6,8 @@ import { Platform } from 'react-native';
 import { POSTHOG_HOST, POSTHOG_KEY } from '@/lib/config';
 import { prefs } from '@/lib/storage';
 
-// Product analytics, sent to PostHog and Firebase (Google Analytics) with the same names and props.
-// Never sent: email content, subjects, addresses, domain names, Resend ids or tokens. Screens are
+// Product analytics, sent to PostHog. Off unless the build sets EXPO_PUBLIC_POSTHOG_KEY, so forks send
+// nothing anywhere. Never sent: email content, subjects, addresses, domain names, Resend ids or tokens. Screens are
 // tracked by route template ("/email/[id]"), API errors by path template ("/emails/:id"), and the team
 // only as a truncated SHA-256 of its id. Off switch in Ajustes > Privacidade (`analytics.off`).
 
@@ -17,40 +17,17 @@ const OFF_KEY = 'analytics.off';
 let enabled = prefs.get(OFF_KEY) !== '1';
 const listeners = new Set<() => void>();
 
-export const posthog = new PostHog(POSTHOG_KEY, {
-  host: POSTHOG_HOST,
-  captureAppLifecycleEvents: true, // Application Installed / Updated / Opened / Backgrounded
-  enableSessionReplay: false, // screens show email content: never recorded
-  personProfiles: 'identified_only', // the app never identifies anyone
-  defaultOptIn: enabled,
-});
+export const posthog = POSTHOG_KEY
+  ? new PostHog(POSTHOG_KEY, {
+      host: POSTHOG_HOST,
+      captureAppLifecycleEvents: true, // Application Installed / Updated / Opened / Backgrounded
+      enableSessionReplay: false, // screens show email content: never recorded
+      personProfiles: 'identified_only', // the app never identifies anyone
+      defaultOptIn: enabled,
+    })
+  : null;
 
-// Firebase's native module only exists in a dev or store build; Expo Go gets PostHog only.
-type Fa = typeof import('@react-native-firebase/analytics');
-let fa: { m: Fa; a: ReturnType<Fa['getAnalytics']> } | null | undefined;
-function firebase() {
-  if (fa !== undefined) return fa;
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return (fa = null);
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred: the import throws in Expo Go
-    const m = require('@react-native-firebase/analytics') as Fa;
-    fa = { m, a: m.getAnalytics() };
-    // firebase.json starts with collection off, so an opted-out user never sends a first_open.
-    m.setAnalyticsCollectionEnabled(fa.a, enabled).catch(() => {});
-  } catch {
-    fa = null;
-  }
-  return fa;
-}
-
-// Native calls must never break the screen that logged them.
-function quiet(call: () => unknown) {
-  try {
-    Promise.resolve(call()).catch(() => {});
-  } catch {}
-}
-
-// Firebase: names ≤40 chars, ≤25 params, string values ≤100 chars, no booleans.
+// Short string values, no booleans, nulls dropped.
 function clean(props?: Props) {
   const out: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(props ?? {})) {
@@ -69,9 +46,7 @@ export const safeValue = (v: string) => (/^[0-9a-f-]{16,}$/i.test(v) || v.includ
 export function track(event: string, props?: Props) {
   if (!enabled) return;
   const p = clean({ screen: current, ...props });
-  posthog.capture(event, p);
-  const f = firebase();
-  quiet(() => f?.m.logEvent(f.a, event, p));
+  posthog?.capture(event, p);
 }
 
 export function screen(name: string, props?: Props) {
@@ -79,21 +54,13 @@ export function screen(name: string, props?: Props) {
   current = name;
   if (!enabled) return;
   const p = clean({ from, ...props });
-  posthog.screen(name, p);
-  const f = firebase();
-  quiet(() => f?.m.logScreenView(f.a, { screen_name: name, screen_class: name, ...p }));
+  posthog?.screen(name, p);
 }
 
-// Super properties: attached to every later event (PostHog) and as user properties (Firebase).
+// Super properties: attached to every later event .
 export function setContext(props: Props) {
   const p = clean(props);
-  posthog.register(p);
-  const f = firebase();
-  if (f) {
-    const user: Record<string, string> = {};
-    for (const [k, v] of Object.entries(p)) user[k] = String(v).slice(0, 36);
-    quiet(() => f.m.setUserProperties(f.a, user));
-  }
+  posthog?.register(p);
 }
 
 export async function teamHash(teamId: string) {
@@ -123,16 +90,13 @@ export function setAnalyticsEnabled(on: boolean) {
   if (!on) track('analytics_opted_out'); // the last event before the switch goes off
   enabled = on;
   prefs.set(OFF_KEY, on ? '0' : '1');
-  if (on) posthog.optIn();
-  else posthog.optOut();
-  const f = firebase();
-  quiet(() => f?.m.setAnalyticsCollectionEnabled(f.a, on));
+  if (on) posthog?.optIn();
+  else posthog?.optOut();
   if (on) track('analytics_opted_in');
   listeners.forEach((fn) => fn());
 }
 
 export function initAnalytics() {
-  firebase();
   setContext({
     app_version: Constants.expoConfig?.version ?? null,
     env: __DEV__ ? 'dev' : 'prod',

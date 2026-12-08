@@ -1,5 +1,3 @@
-import { router } from 'expo-router';
-import { Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,7 +32,6 @@ import {
   useTestAlert,
   useUpdatePrefs,
 } from '@/features/alerts';
-import { fallbackPrice, hasPro, usePro } from '@/features/pro';
 import { useTeam } from '@/features/team';
 import { guard } from '@/lib/biometric';
 import { RELAY_URL } from '@/lib/config';
@@ -205,7 +202,6 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
   const erase = useEraseRelayData();
   const p = sub.prefs;
   const [vips, setVips] = useState(p.dnd.vips.join(', '));
-  const unlocked = hasPro(usePro());
 
   const save = (next: AlertPrefs) =>
     update.mutate({ id: sub.id, prefs: next }, { onError: () => Alert.alert(tr('alerts.saveError')) });
@@ -289,175 +285,164 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
         ))}
       </Group>
 
-      {unlocked ? (
-        <>
-          {sub.rulesActive === false && (
-            <Text variant="caption" muted>
-              {tr('alerts.rulesPaused')}
-            </Text>
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.threshold')}</Text>
+        <Chips
+          value={p.bounceThreshold == null ? 'off' : String(p.bounceThreshold)}
+          onChange={(v) => save({ ...p, bounceThreshold: v === 'off' ? null : Number(v) })}
+          options={THRESHOLDS.map((v) => ({ value: v, label: v === 'off' ? tr('alerts.off') : `${v}%` }))}
+        />
+        <Text variant="caption" muted>
+          {tr('alerts.thresholdHint')}
+        </Text>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.dnd')}</Text>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <View style={styles.between}>
+            <Text>{tr('alerts.dndOn')}</Text>
+            <Switch
+              accessibilityLabel={tr('alerts.dndOn')}
+              {...switchProps(p.dnd.enabled)}
+              onValueChange={(v) => setDnd({ enabled: v })}
+            />
+          </View>
+          {p.dnd.enabled && (
+            <>
+              <TimeRow label={tr('alerts.from')} value={p.dnd.start} onChange={(v) => setDnd({ start: v })} />
+              <TimeRow label={tr('alerts.until')} value={p.dnd.end} onChange={(v) => setDnd({ end: v })} />
+              <View style={styles.days}>
+                {[0, 1, 2, 3, 4, 5, 6].map((d) => {
+                  const on = p.dnd.days.includes(d);
+                  return (
+                    <Pressable
+                      key={d}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={tr(`alerts.dayLong.${d}`)}
+                      onPress={() =>
+                        setDnd({ days: on ? p.dnd.days.filter((x) => x !== d) : [...p.dnd.days, d].sort() })
+                      }
+                      style={[
+                        styles.day,
+                        { backgroundColor: on ? t.selBg : t.bg, borderColor: on ? t.selBg : t.border },
+                      ]}>
+                      <Text variant="secondary" color={on ? t.selFg : t.text}>
+                        {tr(`alerts.day.${d}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.between}>
+                <Text style={{ flex: 1 }}>{tr('alerts.bypass')}</Text>
+                <Switch
+                  accessibilityLabel={tr('alerts.bypass')}
+                  {...switchProps(p.dnd.bypassThreshold)}
+                  onValueChange={(v) => setDnd({ bypassThreshold: v })}
+                />
+              </View>
+              <Field
+                label={tr('alerts.vips')}
+                hint={tr('alerts.vipsHint')}
+                value={vips}
+                onChangeText={setVips}
+                onEndEditing={() =>
+                  setDnd({
+                    vips: vips
+                      .split(/[,;\s]+/)
+                      .map((v) => v.trim().toLowerCase())
+                      .filter((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
+                  })
+                }
+                placeholder="ana@empresa.com"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+              />
+              <Text variant="caption" muted>
+                {tr('alerts.digest', { time: p.dnd.end })}
+              </Text>
+            </>
           )}
-          <View style={{ gap: 8 }}>
-            <Text variant="section">{tr('alerts.threshold')}</Text>
-            <Chips
-              value={p.bounceThreshold == null ? 'off' : String(p.bounceThreshold)}
-              onChange={(v) => save({ ...p, bounceThreshold: v === 'off' ? null : Number(v) })}
-              options={THRESHOLDS.map((v) => ({ value: v, label: v === 'off' ? tr('alerts.off') : `${v}%` }))}
-            />
-            <Text variant="caption" muted>
-              {tr('alerts.thresholdHint')}
-            </Text>
-          </View>
+        </View>
+      </View>
 
-          <View style={{ gap: 8 }}>
-            <Text variant="section">{tr('alerts.dnd')}</Text>
-            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
-              <View style={styles.between}>
-                <Text>{tr('alerts.dndOn')}</Text>
-                <Switch
-                  accessibilityLabel={tr('alerts.dndOn')}
-                  {...switchProps(p.dnd.enabled)}
-                  onValueChange={(v) => setDnd({ enabled: v })}
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.grouping')}</Text>
+        <Chips
+          value={String(groupingMinutes(p))}
+          onChange={(v) =>
+            save({
+              ...p,
+              grouping: v === '0' ? { window: 15, byKind: false } : { window: Number(v) * 60, byKind: true },
+            })
+          }
+          options={GROUPING.map((v) => ({
+            value: v,
+            label: v === '0' ? tr('alerts.groupingOff') : tr('alerts.minutes', { count: Number(v) }),
+          }))}
+        />
+        <Text variant="caption" muted>
+          {groupingMinutes(p) > 0
+            ? tr('alerts.groupingHint', { count: groupingMinutes(p) })
+            : tr('alerts.groupingOffHint')}
+        </Text>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Text variant="section">{tr('alerts.oncall')}</Text>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <View style={styles.between}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text>{tr('alerts.oncallOn')}</Text>
+              <Text variant="caption" muted>
+                {onCallLive && onCall.until
+                  ? tr('alerts.oncallUntil', { time: formatTime(Date.parse(onCall.until)) })
+                  : tr('alerts.oncallSub')}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel={tr('alerts.oncallOn')}
+              {...switchProps(onCallLive)}
+              onValueChange={(v) => setOnCall({ enabled: v, until: null })}
+            />
+          </View>
+          {onCallLive && (
+            <>
+              <View style={{ gap: 8 }}>
+                <Text variant="secondary" muted>
+                  {tr('alerts.oncallShift')}
+                </Text>
+                <Chips
+                  value={
+                    onCall.until
+                      ? (SHIFTS.find(
+                          (h) =>
+                            h !== 'off' &&
+                            Math.abs(shiftEnd(Number(h), now) - Date.parse(onCall.until!)) < 5 * 60_000,
+                        ) ?? 'custom')
+                      : 'off'
+                  }
+                  onChange={(v) =>
+                    setOnCall({
+                      until: v === 'off' ? null : new Date(shiftEnd(Number(v), Date.now())).toISOString(),
+                    })
+                  }
+                  options={SHIFTS.map((v) => ({
+                    value: v,
+                    label: v === 'off' ? tr('alerts.oncallManual') : tr('alerts.hours', { count: Number(v) }),
+                  }))}
                 />
               </View>
-              {p.dnd.enabled && (
-                <>
-                  <TimeRow label={tr('alerts.from')} value={p.dnd.start} onChange={(v) => setDnd({ start: v })} />
-                  <TimeRow label={tr('alerts.until')} value={p.dnd.end} onChange={(v) => setDnd({ end: v })} />
-                  <View style={styles.days}>
-                    {[0, 1, 2, 3, 4, 5, 6].map((d) => {
-                      const on = p.dnd.days.includes(d);
-                      return (
-                        <Pressable
-                          key={d}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: on }}
-                          accessibilityLabel={tr(`alerts.dayLong.${d}`)}
-                          onPress={() =>
-                            setDnd({ days: on ? p.dnd.days.filter((x) => x !== d) : [...p.dnd.days, d].sort() })
-                          }
-                          style={[
-                            styles.day,
-                            { backgroundColor: on ? t.selBg : t.bg, borderColor: on ? t.selBg : t.border },
-                          ]}>
-                          <Text variant="secondary" color={on ? t.selFg : t.text}>
-                            {tr(`alerts.day.${d}`)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <View style={styles.between}>
-                    <Text style={{ flex: 1 }}>{tr('alerts.bypass')}</Text>
-                    <Switch
-                      accessibilityLabel={tr('alerts.bypass')}
-                      {...switchProps(p.dnd.bypassThreshold)}
-                      onValueChange={(v) => setDnd({ bypassThreshold: v })}
-                    />
-                  </View>
-                  <Field
-                    label={tr('alerts.vips')}
-                    hint={tr('alerts.vipsHint')}
-                    value={vips}
-                    onChangeText={setVips}
-                    onEndEditing={() =>
-                      setDnd({
-                        vips: vips
-                          .split(/[,;\s]+/)
-                          .map((v) => v.trim().toLowerCase())
-                          .filter((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
-                      })
-                    }
-                    placeholder="ana@empresa.com"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                  />
-                  <Text variant="caption" muted>
-                    {tr('alerts.digest', { time: p.dnd.end })}
-                  </Text>
-                </>
-              )}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text variant="section">{tr('alerts.grouping')}</Text>
-            <Chips
-              value={String(groupingMinutes(p))}
-              onChange={(v) =>
-                save({
-                  ...p,
-                  grouping: v === '0' ? { window: 15, byKind: false } : { window: Number(v) * 60, byKind: true },
-                })
-              }
-              options={GROUPING.map((v) => ({
-                value: v,
-                label: v === '0' ? tr('alerts.groupingOff') : tr('alerts.minutes', { count: Number(v) }),
-              }))}
-            />
-            <Text variant="caption" muted>
-              {groupingMinutes(p) > 0
-                ? tr('alerts.groupingHint', { count: groupingMinutes(p) })
-                : tr('alerts.groupingOffHint')}
-            </Text>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text variant="section">{tr('alerts.oncall')}</Text>
-            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
-              <View style={styles.between}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text>{tr('alerts.oncallOn')}</Text>
-                  <Text variant="caption" muted>
-                    {onCallLive && onCall.until
-                      ? tr('alerts.oncallUntil', { time: formatTime(Date.parse(onCall.until)) })
-                      : tr('alerts.oncallSub')}
-                  </Text>
-                </View>
-                <Switch
-                  accessibilityLabel={tr('alerts.oncallOn')}
-                  {...switchProps(onCallLive)}
-                  onValueChange={(v) => setOnCall({ enabled: v, until: null })}
-                />
-              </View>
-              {onCallLive && (
-                <>
-                  <View style={{ gap: 8 }}>
-                    <Text variant="secondary" muted>
-                      {tr('alerts.oncallShift')}
-                    </Text>
-                    <Chips
-                      value={
-                        onCall.until
-                          ? (SHIFTS.find(
-                              (h) =>
-                                h !== 'off' &&
-                                Math.abs(shiftEnd(Number(h), now) - Date.parse(onCall.until!)) < 5 * 60_000,
-                            ) ?? 'custom')
-                          : 'off'
-                      }
-                      onChange={(v) =>
-                        setOnCall({
-                          until: v === 'off' ? null : new Date(shiftEnd(Number(v), Date.now())).toISOString(),
-                        })
-                      }
-                      options={SHIFTS.map((v) => ({
-                        value: v,
-                        label: v === 'off' ? tr('alerts.oncallManual') : tr('alerts.hours', { count: Number(v) }),
-                      }))}
-                    />
-                  </View>
-                  <Text variant="caption" muted>
-                    {tr('alerts.oncallHint')}
-                  </Text>
-                </>
-              )}
-            </View>
-          </View>
-        </>
-      ) : (
-        <LockedRules prefs={p} />
-      )}
+              <Text variant="caption" muted>
+                {tr('alerts.oncallHint')}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
 
       {!muted && (
         <View style={{ flexDirection: 'row' }}>
@@ -488,46 +473,6 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
         </Pressable>
         <Text variant="caption" muted>
           {tr('alerts.eraseHint')}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-// Free plan: the rules stay visible with their saved values, locked behind Pro (reference: lt-ProLocked).
-function LockedRules({ prefs: p }: { prefs: AlertPrefs }) {
-  const { t } = useTheme();
-  const { t: tr } = useTranslation();
-  const threshold = p.bounceThreshold;
-  const dnd = p.dnd.enabled;
-  const grouping = groupingMinutes(p);
-  const onCall = !!p.onCall?.enabled;
-  const rows = [
-    { label: tr('alerts.threshold'), value: threshold != null ? `${threshold}%` : tr('alerts.off') },
-    { label: tr('alerts.dnd'), value: dnd ? `${p.dnd.start}–${p.dnd.end}` : tr('alerts.off') },
-    { label: tr('alerts.grouping'), value: grouping ? tr('alerts.minutes', { count: grouping }) : tr('alerts.off') },
-    { label: tr('alerts.oncall'), value: onCall ? tr('alerts.on') : tr('alerts.off') },
-  ];
-  return (
-    <View style={{ gap: 8 }}>
-      <Text variant="section">{tr('alerts.rules')}</Text>
-      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
-        {rows.map((r) => (
-          <View key={r.label} style={styles.between}>
-            <View style={styles.status}>
-              <Lock size={14} color={t.muted} strokeWidth={2} />
-              <Text muted>{r.label}</Text>
-            </View>
-            <Text variant="secondary" muted style={{ fontFamily: fonts.mono }}>
-              {r.value}
-            </Text>
-          </View>
-        ))}
-        <View style={{ flexDirection: 'row' }}>
-          <Button label={tr('alerts.unlock', { price: fallbackPrice().now })} onPress={() => router.push('/paywall')} />
-        </View>
-        <Text variant="caption" muted>
-          {tr('alerts.freeNote')}
         </Text>
       </View>
     </View>

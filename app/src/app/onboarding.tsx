@@ -22,14 +22,13 @@ import { noAccess, useInboxes } from '@/features/inbox';
 import { useDomains, useOverview } from '@/features/overview';
 import { ONBOARDING_KEY } from '@/features/onboarding';
 import { track } from '@/lib/analytics';
-import { fallbackPrice, TRIAL_DAYS, usePro } from '@/features/pro';
 import { useTeam } from '@/features/team';
-import { formatDay, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
 import { prefs as kv } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-// First run after sign-in: what we found, push, which alerts, and the Pro trial. No paywall here.
+// First run after sign-in: what we found, push, which alerts, and a short tour.
 export default function Onboarding() {
   const { t } = useTheme();
   const insets = useSafeAreaInsets();
@@ -133,15 +132,6 @@ function Found({ onNext }: { onNext: () => void }) {
           {tr('onboarding.pendingNote', { name: pending[0].name })}
         </Text>
       )}
-      <View style={[styles.trial, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Text variant="caption" style={{ fontFamily: fonts.monoMedium, letterSpacing: 0.6 }}>
-          {tr('onboarding.trialTag', { days: TRIAL_DAYS })}
-        </Text>
-        <Text variant="bodyMedium">{tr('onboarding.trialTitle', { days: TRIAL_DAYS })}</Text>
-        <Text variant="secondary" muted>
-          {tr('onboarding.trialBody')}
-        </Text>
-      </View>
       <View style={{ flexDirection: 'row' }}>
         <Button label={tr('onboarding.continue')} onPress={onNext} />
       </View>
@@ -258,7 +248,7 @@ function Events({ onNext }: { onNext: () => void }) {
           </View>
         ))}
       </Group>
-      <Group title={tr('onboarding.rulesInTrial')}>
+      <Group title={tr('onboarding.rules')}>
         <View style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text>{tr('alerts.threshold')}</Text>
@@ -298,11 +288,6 @@ function Events({ onNext }: { onNext: () => void }) {
 function Ready({ onDone }: { onDone: () => void }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  const pro = usePro();
-  const price = fallbackPrice();
-  const daysLeft = pro.kind === 'trial' ? pro.daysLeft : TRIAL_DAYS;
-  const [fallbackEnd] = useState(() => Date.now() + TRIAL_DAYS * 86_400_000);
-  const endsAt = pro.kind === 'trial' ? pro.endsAt : fallbackEnd;
   const tries = ['rules', 'widgets', 'teams'];
   // The widgets have to be added from the home screen, so the tour says how.
   const openWidgets = () => {
@@ -317,15 +302,7 @@ function Ready({ onDone }: { onDone: () => void }) {
         </Text>
         <Text muted>{tr('onboarding.readyBody')}</Text>
       </View>
-      <View style={[styles.trial, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <View style={styles.days}>
-          {Array.from({ length: TRIAL_DAYS }, (_, i) => (
-            <View key={i} style={[styles.day, { backgroundColor: i < daysLeft ? t.hi : t.fill }]} />
-          ))}
-        </View>
-        <Text variant="bodyMedium">{tr('onboarding.trialUntil', { date: formatDay(endsAt) })}</Text>
-      </View>
-      <Group title={tr('onboarding.tryPro')}>
+      <Group title={tr('onboarding.tour')}>
         {tries.map((x, n) => (
           <Pressable
             key={x}
@@ -338,9 +315,9 @@ function Ready({ onDone }: { onDone: () => void }) {
               pressed && { opacity: 0.6 },
             ]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="bodyMedium">{tr(`paywall.feature.${x}.title`)}</Text>
+              <Text variant="bodyMedium">{tr(`onboarding.feature.${x}.title`)}</Text>
               <Text variant="secondary" muted>
-                {tr(`paywall.feature.${x}.sub`)}
+                {tr(`onboarding.feature.${x}.sub`)}
               </Text>
               {x === 'widgets' && (
                 <Text variant="secondary" style={{ fontFamily: fonts.medium, marginTop: 2 }}>
@@ -352,24 +329,8 @@ function Ready({ onDone }: { onDone: () => void }) {
           </Pressable>
         ))}
       </Group>
-      <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row' }}>
-          <Button label={tr('onboarding.open')} onPress={onDone} />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            onDone();
-            router.push('/paywall');
-          }}
-          style={styles.link}>
-          <Text variant="secondary" muted>
-            {tr('onboarding.buyNow', { price: price.now })}
-          </Text>
-        </Pressable>
-        <Text variant="caption" muted style={{ textAlign: 'center' }}>
-          {tr('onboarding.noCharge')}
-        </Text>
+      <View style={{ flexDirection: 'row' }}>
+        <Button label={tr('onboarding.open')} onPress={onDone} />
       </View>
     </>
   );
@@ -381,10 +342,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 16, gap: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  trial: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 8 },
   notif: { flexDirection: 'row', gap: 12, borderWidth: 1, borderRadius: radius.card, padding: 14 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
-  days: { flexDirection: 'row', gap: 6 },
-  day: { flex: 1, height: 8, borderRadius: 4 },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

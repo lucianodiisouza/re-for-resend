@@ -10,25 +10,24 @@ struct LockWidgetView: View {
 
   var body: some View {
     let f = ReFormat(entry.summary?.isPT ?? (Locale.current.language.languageCode?.identifier == "pt"))
-    let locked = entry.summary?.pro == false
     Group {
       switch family {
-      case .accessoryCircular: circular(f, locked)
-      case .accessoryInline: inline(f, locked)
-      default: rectangular(f, locked)
+      case .accessoryCircular: circular(f)
+      case .accessoryInline: inline(f)
+      default: rectangular(f)
       }
     }
     .reTextSizeLimit()
     .containerBackground(.clear, for: .widget)
-    .widgetURL(URL(string: locked ? "re://paywall" : "re://inbox"))
+    .widgetURL(URL(string: "re://inbox"))
   }
 
   // 0–2% scale, the same range as the bounce alert limit.
-  private func circular(_ f: ReFormat, _ locked: Bool) -> some View {
+  private func circular(_ f: ReFormat) -> some View {
     let rate = entry.team?.day?.bounceRate
     return ZStack {
       AccessoryWidgetBackground()
-      if locked || rate == nil {
+      if rate == nil {
         ReGlyph(dot: 6, color: .primary)
       } else {
         Gauge(value: min(rate ?? 0, 0.02), in: 0...0.02) {
@@ -44,17 +43,14 @@ struct LockWidgetView: View {
     }
   }
 
-  private func rectangular(_ f: ReFormat, _ locked: Bool) -> some View {
+  private func rectangular(_ f: ReFormat) -> some View {
     VStack(alignment: .leading, spacing: 1) {
       HStack(spacing: 4) {
         Image(systemName: "tray").font(.system(size: 11, weight: .medium))
         Text("re:").font(ReFont.ui(11))
       }
       .foregroundStyle(.secondary)
-      if locked {
-        Text("re: Pro").font(ReFont.ui(14, .semibold))
-        Text(f.t("Toque para ver", "Tap to see")).font(ReFont.ui(12)).foregroundStyle(.secondary)
-      } else if let team = entry.team {
+      if let team = entry.team {
         headline(team, f).font(ReFont.ui(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         if let last = team.inbox?.threads.first {
           // The sender truncates, the time never does.
@@ -79,8 +75,8 @@ struct LockWidgetView: View {
     return Text(f.number(inbox.unread)).font(ReFont.mono(14, .medium)) + Text(f.t(" não lidas · ", " unread · ")) + bounce
   }
 
-  private func inline(_ f: ReFormat, _ locked: Bool) -> some View {
-    guard !locked, let team = entry.team else { return Text("re:") }
+  private func inline(_ f: ReFormat) -> some View {
+    guard let team = entry.team else { return Text("re:") }
     let bounce = "\(f.percent(team.day?.bounceRate)) bounce"
     guard let inbox = team.inbox else { return Text("re: \(bounce)") }
     return Text("re: \(f.number(inbox.unread))\(f.t(" não lidas", " unread")) · \(bounce)")

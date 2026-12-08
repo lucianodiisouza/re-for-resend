@@ -13,7 +13,6 @@
       "infoPlist": {
         "NSSupportsLiveActivities": true
       },
-      "googleServicesFile": "./GoogleService-Info.plist",
       "appleTeamId": "TJ7XUV6VQ9",
       "config": {
         "usesNonExemptEncryption": false
@@ -72,21 +71,6 @@
           "faceIDPermission": "O re: usa o Face ID para abrir o app e confirmar ações destrutivas, se você ligar isso em Ajustes."
         }
       ],
-      "expo-iap",
-      "@react-native-firebase/app",
-      "@react-native-firebase/analytics",
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "useFrameworks": "static",
-            "forceStaticLinking": [
-              "RNFBApp",
-              "RNFBAnalytics"
-            ]
-          }
-        }
-      ],
       [
         "expo-alternate-app-icons",
         [
@@ -108,8 +92,7 @@
           }
         ]
       ],
-      "@bacons/apple-targets",
-      "./plugins/with-firebase-no-spm"
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

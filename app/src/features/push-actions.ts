@@ -6,16 +6,14 @@ import { Platform } from 'react-native';
 import { replyToEmail } from '@/api/inboxes';
 import { addSuppression, getEmail } from '@/api/resend';
 import { teamId } from '@/auth/tokens';
-import { proNow } from '@/features/pro';
 import i18n from '@/i18n';
 import { prefs as kv } from '@/lib/storage';
 import { queryClient } from '@/lib/query';
 
-// Actions on alert pushes (re: Pro): "Suprimir endereço" on bounces and spam complaints, inline
+// Actions on alert pushes: "Suprimir endereço" on bounces and spam complaints, inline
 // "Responder" on inbox pushes. They run with the user's own token for the team the push
 // is about, without opening the app: on iOS the system launches the app in the background and delivers
-// the response to the listener below; on Android the background task does. The relay only adds a
-// category to Pro devices' pushes, and the app checks again before acting.
+// the response to the listener below; on Android the background task does.
 //
 // This module is imported by index.ts, before expo-router, so it is loaded in a background launch too.
 
@@ -108,10 +106,6 @@ export async function handleAction(r: Notifications.NotificationResponse) {
   const d = (r.notification.request.content.data ?? {}) as PushData;
   const team = d.teamRef ?? (await teamId());
   if (!team) return;
-  if (!(await proNow())) {
-    await report(i18n.t('push.proOnly'), i18n.t('push.proOnlyBody'));
-    return;
-  }
 
   try {
     if (action === ACTION.suppress) {

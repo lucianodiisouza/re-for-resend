@@ -85,7 +85,7 @@ struct LockWidget: Widget {
 extension ReSummary {
   static let sample = ReSummary(
     v: 1, updatedAt: Date().timeIntervalSince1970 * 1000, lang: Locale.current.language.languageCode?.identifier ?? "en",
-    theme: "system", pro: true, activeTeam: "sample",
+    theme: "system", activeTeam: "sample",
     teams: [
       ReTeam(
         id: "sample", name: "PRIMODEV", updatedAt: Date().timeIntervalSince1970 * 1000,

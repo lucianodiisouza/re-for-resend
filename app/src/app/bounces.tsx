@@ -182,11 +182,6 @@ export default function Bounces() {
                     : tr('bounces.suppress', { count: n })}
               </Text>
             </View>
-            {!done && !suppress.isPending && (
-              <Text variant="caption" color={t.priFg} style={styles.free} numberOfLines={1}>
-                {tr('bounces.free')}
-              </Text>
-            )}
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -288,7 +283,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   primaryText: { fontFamily: fonts.semibold, fontSize: 16, flexShrink: 1 },
-  free: { fontFamily: fonts.medium, opacity: 0.75 },
   secondary: {
     minHeight: 48,
     borderRadius: radius.button,

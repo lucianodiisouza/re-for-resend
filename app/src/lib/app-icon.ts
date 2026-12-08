@@ -1,8 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useSyncExternalStore } from 'react';
 
-// Home screen icon (reference: lt-AppIcon). A · Wordmark is the default and always available; B · Lima and
-// C · Sinal are re: Pro. The native names match the expo-alternate-app-icons entries in app.json.
+// Home screen icon (reference: lt-AppIcon). A · Wordmark is the default; B · Lima and C · Sinal
+// are alternatives. The native names match the expo-alternate-app-icons entries in app.json.
 // The module is optional so Expo Go, which does not ship it, keeps working with the default icon only.
 
 type Native = {

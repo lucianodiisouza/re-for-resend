@@ -7,8 +7,6 @@
   <string name="re_widget_inbox_name">Inbox</string>
   <string name="re_widget_inbox_description">Unread threads in your inbox</string>
   <string name="re_widget_open_app">Open re: to load your account</string>
-  <string name="re_widget_locked">Widgets are part of re: Pro</string>
-  <string name="re_widget_locked_cta">Tap to see Pro</string>
   <string name="re_widget_sent24h">Sent · 24h</string>
   <string name="re_widget_delivered">Delivered</string>
   <string name="re_widget_bounce24h">Bounce 24h</string>

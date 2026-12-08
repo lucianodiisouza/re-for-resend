@@ -10,7 +10,6 @@ import { useAuth } from '@/auth/auth';
 import i18n, { useLang } from '@/i18n';
 import { parseAddress, savedInbox, useInboxes, useThreads } from '@/features/inbox';
 import { useAttention, useOverview } from '@/features/overview';
-import { hasPro, usePro } from '@/features/pro';
 import { teamName } from '@/features/team';
 import { parseApiDate } from '@/features/emails';
 import { prefs } from '@/lib/storage';
@@ -22,7 +21,7 @@ import { useTheme } from '@/theme/theme';
 // refresh OAuth: refreshing there could rotate the refresh token under the app and revoke the grant.
 // Nothing here fetches either: the bridge watches the query cache and writes after the overview and
 // inbox queries refresh. What it adds (the 24h overview, since the Visão geral opens on 7d, and the
-// inbox's first page) uses the screens' own query keys and cache times, and only while re: Pro is on.
+// inbox's first page) uses the screens' own query keys and cache times.
 
 const GROUP = 'group.dev.oprimo.re';
 const KEY = 'summary';
@@ -80,7 +79,6 @@ type Summary = {
   updatedAt: number;
   lang: string;
   theme: string;
-  pro: boolean;
   activeTeam: string | null;
   teams: TeamSummary[];
 };
@@ -142,7 +140,7 @@ function inboxSummary(qc: Cache): TeamSummary['inbox'] {
   };
 }
 
-function write(qc: Cache, team: string, teams: string[], pro: boolean) {
+function write(qc: Cache, team: string, teams: string[]) {
   if (!storage) return;
   const prev = read();
   const old = prev?.teams.find((t) => t.id === team);
@@ -168,7 +166,6 @@ function write(qc: Cache, team: string, teams: string[], pro: boolean) {
     updatedAt: Date.now(),
     lang: i18n.language,
     theme: prefs.get('theme') ?? 'dark',
-    pro,
     activeTeam: team,
     // Teams signed out on this device drop out of the widget's team picker.
     teams: [next, ...(prev?.teams ?? []).filter((t) => t.id !== team && teams.includes(t.id))],
@@ -183,7 +180,6 @@ const WATCHED = new Set(['overview', 'bounces-1h', 'domains', 'inboxes', 'thread
 export function WidgetBridge() {
   const qc = useQueryClient();
   const { team, teams } = useAuth();
-  const pro = hasPro(usePro());
   // Language and theme changes rewrite the summary so the widgets follow them.
   const lang = useLang();
   const { pref } = useTheme();
@@ -193,7 +189,7 @@ export function WidgetBridge() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => write(qc, team, teams, pro), 800);
+      timer = setTimeout(() => write(qc, team, teams), 800);
     };
     schedule();
     const unsubscribe = qc.getQueryCache().subscribe((e) => {
@@ -204,9 +200,9 @@ export function WidgetBridge() {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [qc, team, teams, pro, lang, pref]);
+  }, [qc, team, teams, lang, pref]);
 
-  return pro && storage ? <WidgetFeed /> : null;
+  return storage ? <WidgetFeed /> : null;
 }
 
 // Keeps the queries the widgets lead with (24h metrics, bounces in the last hour, the inbox's first

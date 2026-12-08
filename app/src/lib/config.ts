@@ -5,7 +5,7 @@ export const API_BASE = 'https://api.resend.com';
 // Client ID Metadata Document served by re-web: the URL is the client id, and Resend's consent screen
 // shows tryre.dev and its logo. Grants from the old hand-registered client (f5ef884d-…) stop refreshing,
 // so those devices sign in again once.
-export const OAUTH_CLIENT_ID = 'https://tryre.dev/oauth/client.json';
+export const OAUTH_CLIENT_ID = process.env.EXPO_PUBLIC_OAUTH_CLIENT_ID ?? 'https://tryre.dev/oauth/client.json';
 export const OAUTH_SCOPE = 'full_access';
 
 // Resend rejects requests without a User-Agent (403, error 1010).
@@ -26,6 +26,6 @@ export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://tryre.dev';
 // Public feedback board (fdbk.online): suggestions and bug reports, also embedded on tryre.dev.
 export const FEEDBACK_URL = 'https://fdbk.online/oprimo/re-for-resend';
 
-// Product analytics (src/lib/analytics.ts). The project token is write-only and meant for client apps.
+// Product analytics (src/lib/analytics.ts). Without a key nothing is sent; the official builds set it.
 export const POSTHOG_KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '';
 export const POSTHOG_HOST = 'https://us.i.posthog.com';

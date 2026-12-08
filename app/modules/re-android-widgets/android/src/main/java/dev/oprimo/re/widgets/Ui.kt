@@ -45,7 +45,6 @@ const val GAP = 12
 object Links {
   const val HOME = "re://"
   const val INBOX = "re://inbox"
-  const val PAYWALL = "re://paywall"
   const val PROBLEMS = "re://emails?filter=problems"
   fun domain(id: String) = "re://domain/${Uri.encode(id)}"
   fun thread(id: String, inbox: String) = "re://thread/${Uri.encode(id)}?inbox=${Uri.encode(inbox)}"
@@ -169,24 +168,19 @@ fun Header(t: Tokens, f: Format, team: Team) {
   }
 }
 
-// What every widget shows before it has data: nothing written yet (or signed out) and no Pro.
+// What every widget shows before it has data: nothing written yet, or signed out.
 // Returns the active team when the widget can draw its content.
 @Composable
 fun Gate(t: Tokens, s: Summary?): Team? {
   val ctx = LocalContext.current
   val team = s?.team
-  if (s != null && s.pro && team != null) return team
+  if (team != null) return team
   val f = Format(ctx, s?.lang ?: ctx.resources.configuration.locales[0].language)
-  val locked = s != null && !s.pro
-  WidgetCard(t, if (locked) Links.PAYWALL else Links.HOME) {
+  WidgetCard(t, Links.HOME) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Badge(24f)
       Spacer(GlanceModifier.defaultWeight())
-      Body(f.s(if (locked) R.string.re_widget_locked else R.string.re_widget_open_app), t.text, 14f, FontWeight.Medium, 3)
-      if (locked) {
-        Spacer(GlanceModifier.height(4.dp))
-        Label(f.s(R.string.re_widget_locked_cta), t.muted)
-      }
+      Body(f.s(R.string.re_widget_open_app), t.text, 14f, FontWeight.Medium, 3)
     }
   }
   return null

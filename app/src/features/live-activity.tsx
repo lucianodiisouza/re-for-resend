@@ -5,10 +5,9 @@ import { Platform } from 'react-native';
 import i18n from '@/i18n';
 import { broadcastGroup, useBroadcast, useSegmentCounts } from '@/features/audience';
 import { parseApiDate } from '@/features/emails';
-import { hasPro, usePro } from '@/features/pro';
 import type { Broadcast } from '@/api/resend';
 
-// Broadcast Live Activity (re: Pro): lock screen and Dynamic Island while a broadcast sends.
+// Broadcast Live Activity: lock screen and Dynamic Island while a broadcast sends.
 // Native side: native/ReLiveActivity.swift; views: targets/widget/LiveActivity.swift.
 // The app is the only writer for now, so the activity is kept current while the app runs and is
 // marked stale after 30 min otherwise. Push updates from the relay would keep it live in background.
@@ -41,13 +40,12 @@ function stateOf(b: Broadcast, total: number | undefined): State {
 // Called from the broadcast screen: a broadcast in flight gets an activity (once), and the running
 // bridge below keeps it current.
 export function useBroadcastActivity(b: Broadcast | undefined, total: number | undefined) {
-  const pro = hasPro(usePro());
   const sending = !!b && broadcastGroup(b.status) === 'sending';
   useEffect(() => {
-    if (!native || !b || !sending || !pro || !native.isSupported()) return;
+    if (!native || !b || !sending || !native.isSupported()) return;
     const startedAt = b.sent_at ? parseApiDate(b.sent_at) : Date.now();
     native.start(b.id, b.name || b.subject || 'Broadcast', i18n.language, startedAt, stateOf(b, total)).catch(() => {});
-  }, [b, sending, pro, total]);
+  }, [b, sending, total]);
 }
 
 // One per running activity: polls the broadcast (useBroadcast refetches every 15 s while it sends)

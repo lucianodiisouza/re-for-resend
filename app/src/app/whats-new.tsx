@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { AppWindow, Bell, Globe, Inbox, Languages, Layers, type LucideIcon } from 'lucide-react-native';
+import { Bell, Code, Globe, Inbox, Languages, Layers, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ const RELEASES: { version: string; points: { key: string; icon: LucideIcon }[] }
       { key: 'alerts', icon: Bell },
       { key: 'domains', icon: Globe },
       { key: 'account', icon: Layers },
-      { key: 'pro', icon: AppWindow },
+      { key: 'openSource', icon: Code },
       { key: 'languages', icon: Languages },
     ],
   },

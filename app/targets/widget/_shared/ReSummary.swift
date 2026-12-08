@@ -12,7 +12,6 @@ struct ReSummary: Codable {
   var updatedAt: Double
   var lang: String
   var theme: String // "dark" | "light" | "system"
-  var pro: Bool
   var activeTeam: String?
   var teams: [ReTeam]
 

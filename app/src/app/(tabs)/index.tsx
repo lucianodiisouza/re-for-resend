@@ -6,7 +6,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { usageStore } from '@/api/client';
 import type { EmailSummary, Usage } from '@/api/resend';
-import { TrialEndingCard, TrialTag } from '@/components/pro';
 import { ErrorScreen } from '@/components/error-screen';
 import { Meter } from '@/components/meter';
 import { Bone, Pulse } from '@/components/skeleton';
@@ -120,7 +119,6 @@ export default function Overview() {
             <Text variant="header" numberOfLines={1} sensitive>
               {team.name}
             </Text>
-            <TrialTag />
           </View>
           <ChevronDown size={16} color={t.muted} strokeWidth={2} />
         </Pressable>
@@ -317,7 +315,6 @@ export default function Overview() {
         )}
       </View>
 
-      <TrialEndingCard />
 
       <Quota usage={usage.data} pending={usage.isPending} />
 

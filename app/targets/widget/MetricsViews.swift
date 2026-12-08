@@ -14,9 +14,7 @@ struct MetricsWidgetView: View {
     let f = ReFormat(entry.summary?.isPT ?? (Locale.current.language.languageCode?.identifier == "pt"))
     let metric = entry.metric ?? (family == .systemSmall ? .bounce : .sent)
     Group {
-      if let s = entry.summary, !s.pro {
-        LockedView(p: p, f: f)
-      } else if let team = entry.team {
+      if let team = entry.team {
         content(team, metric, p, f)
       } else {
         EmptyStateView(p: p, f: f)
@@ -24,7 +22,7 @@ struct MetricsWidgetView: View {
     }
     .reTextSizeLimit()
     .containerBackground(p.surface, for: .widget)
-    .widgetURL(URL(string: entry.summary?.pro == false ? "re://paywall" : metric == .inbox ? "re://inbox" : "re://"))
+    .widgetURL(URL(string: metric == .inbox ? "re://inbox" : "re://"))
   }
 
   @ViewBuilder
@@ -361,22 +359,6 @@ struct ThreadRow: View {
       Text(thread.subject.isEmpty ? f.t("(sem assunto)", "(no subject)") : thread.subject)
         .font(ReFont.ui(13)).foregroundColor(p.muted).lineLimit(1)
     }
-  }
-}
-
-struct LockedView: View {
-  let p: RePalette
-  let f: ReFormat
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ReBadge(size: 28, edge: p.isDark)
-      Spacer(minLength: 0)
-      Text("re: Pro").font(ReFont.ui(15, .semibold)).foregroundColor(p.text)
-      Text(f.t("Widgets fazem parte do re: Pro. Toque para ver.", "Widgets are part of re: Pro. Tap to see."))
-        .font(ReFont.ui(12)).foregroundColor(p.muted).lineLimit(3)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

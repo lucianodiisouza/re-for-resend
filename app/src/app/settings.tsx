@@ -12,11 +12,9 @@ import { Group, Row, TopBar } from '@/components/list';
 import { Text } from '@/components/text';
 import { toast } from '@/components/toast';
 import { Button, Segmented } from '@/components/ui';
-import { devSetTrialStart, usePro } from '@/features/pro';
 import { languages, useLang, useLangPref } from '@/i18n';
 import { APP_ICONS, useAppIcon } from '@/lib/app-icon';
 import { FEEDBACK_URL } from '@/lib/config';
-import { restorePro, StoreError } from '@/lib/store';
 import { authenticate, canUseBiometrics, setLockPref, useLockPref, type LockPref } from '@/lib/biometric';
 import { setPrivacy, usePrivacy } from '@/lib/privacy';
 import { useTheme, type ThemePref } from '@/theme/theme';
@@ -98,7 +96,7 @@ export default function Settings() {
           <Row label={tr('settings.access')} onPress={() => router.push('/access')} last />
         </Group>
 
-        <ProGroup />
+        {__DEV__ && <DevGroup />}
 
         <Group title={tr('settings.about')}>
           <Row label={tr('settings.version')} meta={Constants.expoConfig?.version ?? '—'} mono />
@@ -204,53 +202,19 @@ function AnalyticsRow() {
   );
 }
 
-function ProGroup() {
+// Development only: quick toasts to check their look.
+function DevGroup() {
   const { t: tr } = useTranslation();
-  const pro = usePro();
-  const status =
-    pro.kind === 'pro'
-      ? tr('settings.proOwned')
-      : pro.kind === 'trial'
-        ? tr('pro.trialTag', { count: pro.daysLeft })
-        : pro.kind === 'free'
-          ? tr('settings.proFree')
-          : '—';
-
-  const restore = async () => {
-    try {
-      if (await restorePro()) toast(tr('settings.restored'));
-      else Alert.alert(tr('paywall.nothingToRestore'));
-    } catch (e) {
-      Alert.alert(
-        e instanceof StoreError && e.code === 'unavailable'
-          ? tr('paywall.unavailable')
-          : e instanceof StoreError && e.code === 'rejected'
-            ? tr('paywall.rejected')
-            : tr('paywall.error'),
-      );
-    }
-  };
-
   return (
-    <Group title={tr('settings.plan')}>
-      <Row label="re: Pro" meta={status} onPress={() => router.push('/paywall')} />
-      <Row label={tr('paywall.restore')} onPress={restore} last={!__DEV__} />
-      {__DEV__ && (
-        <>
-          <Row label="Dev: teste no 1º dia" onPress={() => devSetTrialStart(0)} />
-          <Row label="Dev: último dia do teste" onPress={() => devSetTrialStart(6.5)} />
-          <Row label="Dev: teste acabou" onPress={() => devSetTrialStart(8)} />
-          <Row label="Dev: plano do relay" onPress={() => devSetTrialStart(null)} />
-          <Row label="Dev: toast" onPress={() => toast(tr('common.copied'))} />
-          <Row
-            label="Dev: toast de erro"
-            onPress={() =>
-              toast(tr('email.resendError'), { kind: 'warn', mono: '422', action: { label: 'OK', onPress: () => {} } })
-            }
-            last
-          />
-        </>
-      )}
+    <Group title="Dev">
+      <Row label="Dev: toast" onPress={() => toast(tr('common.copied'))} />
+      <Row
+        label="Dev: toast de erro"
+        onPress={() =>
+          toast(tr('email.resendError'), { kind: 'warn', mono: '422', action: { label: 'OK', onPress: () => {} } })
+        }
+        last
+      />
     </Group>
   );
 }
