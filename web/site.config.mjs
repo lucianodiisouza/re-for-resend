@@ -35,6 +35,8 @@ export default {
   feedbackWidget:
     '<script src="https://fdbk.online/widget.js" data-board="oprimo/re-for-resend" data-color="#E8FF59" defer></script>',
   twitter: 'https://x.com/oprimodev',
+  // Vercel Web Analytics (cookieless page views). Needs Analytics turned on in the Vercel project; forks on other hosts: false.
+  vercelAnalytics: true,
 
   oauth: {
     clientName: 're:',

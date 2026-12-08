@@ -184,7 +184,7 @@ ${header}
 ${footer}
 <script src="/site.js?v=${jsVersion}" defer></script>
 ${cfg.feedbackWidget}
-</body>
+${cfg.vercelAnalytics ? '<script defer src="/_vercel/insights/script.js"></script>\n' : ''}</body>
 </html>
 `;
 }
