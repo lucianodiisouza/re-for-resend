@@ -115,9 +115,14 @@ export function useDomainSettings() {
 
 // ---- Claim: take over a domain verified on another team
 
-// Create Domain answers 403 "The example.com domain has been registered already" in that case.
+// Create Domain answers 403 validation_error "The example.com domain has been registered already" in
+// that case (https://resend.com/docs/api-reference/errors). The error name is shared with other 403s,
+// so the message is the only signal; the match also takes rewordings ("already registered", "already
+// in use"). A wrong guess costs little: the claim endpoint itself refuses a domain it can't claim.
 export const isRegisteredElsewhere = (e: unknown) =>
-  e instanceof ApiError && e.status === 403 && /registered already/i.test(e.message);
+  e instanceof ApiError &&
+  e.status === 403 &&
+  /registered already|already (been )?(registered|in use|taken|verified)/i.test(e.message);
 
 export const claimOpen = (s?: DomainClaimStatus) => s === 'pending' || s === 'verified' || s === 'blocked';
 export const claimDone = (s?: DomainClaimStatus) => s === 'completed';

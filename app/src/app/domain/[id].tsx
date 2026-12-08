@@ -14,7 +14,7 @@ import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { useDeleteDomain, useUpdateDomain } from '@/features/actions';
-import { claimDone, useDomain, useDomainClaim, useVerifyDomain } from '@/features/domains';
+import { claimDone, forgeRecord, useDomain, useDomainClaim, useVerifyDomain } from '@/features/domains';
 import { guard } from '@/lib/biometric';
 import { parseApiDate } from '@/features/emails';
 import { formatDateTime } from '@/lib/format';
@@ -37,6 +37,10 @@ export default function DomainScreen() {
   const claim = claimQ.data;
   const claiming = !!claim && !claimDone(claim.status);
   const claimed = !!claim && claimDone(claim.status) && d?.status !== 'verified';
+  // The Forge record has its own section below (with its status and verify button), so the DNS list
+  // leaves it out instead of showing it twice.
+  const forge = d ? forgeRecord(d) : undefined;
+  const dns = d ? d.records.filter((r) => r !== forge) : [];
 
   // Once the transfer completes the domain comes back with new DKIM records.
   useEffect(() => {
@@ -140,8 +144,8 @@ export default function DomainScreen() {
               <View style={{ gap: 10 }}>
                 <Text variant="section">{tr('domains.records')}</Text>
                 <Card style={{ paddingHorizontal: 14 }}>
-                  {d.records.map((r, i) => (
-                    <RecordCard key={`${r.record}-${r.type}-${r.name}`} r={r} last={i === d.records.length - 1} />
+                  {dns.map((r, i) => (
+                    <RecordCard key={`${r.record}-${r.type}-${r.name}`} r={r} last={i === dns.length - 1} />
                   ))}
                 </Card>
               </View>
