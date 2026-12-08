@@ -309,9 +309,7 @@ h2.sub { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
 .mail-head { display: flex; flex-direction: column; gap: 12px; max-width: 560px; padding-bottom: 20px; border-bottom: 1px solid var(--divider); font-size: 14px; }
 .mh-from { display: flex; align-items: center; gap: 12px; }
 .mh-from .app-ico { width: 34px; height: 34px; font-size: 12px; border: 1px solid #26262A; }
-.mh-from b { font-weight: 600; }
-.mh-addr { color: var(--muted); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
-@media (max-width: 420px) { .mh-addr { display: none; } }
+.mh-addr { font-family: var(--mono); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mh-orig { margin-left: auto; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); font: 12px var(--mono); cursor: pointer; white-space: nowrap; }
 .mh-orig:hover { color: var(--text); border-color: var(--text); }
 .mail-head dl { margin: 0; display: grid; gap: 4px; }

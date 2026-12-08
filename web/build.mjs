@@ -301,7 +301,7 @@ function landing(L) {
     <div class="hero-grid" id="download">
       <div class="hero-copy">
         <div class="mail-head">
-          <div class="mh-from"><span class="app-ico">re<i>:</i></span><span><b>re:</b> <span class="mh-addr no-re">&lt;no-reply@tryre.dev&gt;</span></span><button type="button" class="mh-orig" data-original aria-haspopup="dialog">${x.mail.original}</button></div>
+          <div class="mh-from"><span class="app-ico">re<i>:</i></span><span class="mh-addr no-re">no-reply@tryre.dev</span><button type="button" class="mh-orig" data-original aria-haspopup="dialog">${x.mail.original}</button></div>
           <dl>
             <div><dt>${x.mail.to}</dt><dd>${x.mail.you}</dd></div>
             <div><dt>${x.mail.subject}</dt><dd class="mh-subj">${x.mail.subj}</dd></div>
