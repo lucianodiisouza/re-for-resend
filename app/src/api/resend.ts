@@ -530,7 +530,9 @@ export function createApiKey(body: { name: string; permission: Permission; domai
   return api<{ id: string; token: string }>('/api-keys', { method: 'POST', body });
 }
 
-export function createDomain(body: { name: string; region?: string }) {
+// custom_return_path is the only creation option that cannot change later (tracking, TLS and capabilities
+// go through PATCH); Resend uses `send` when it is left out.
+export function createDomain(body: { name: string; region?: string; custom_return_path?: string }) {
   return api<DomainDetail>('/domains', { method: 'POST', body });
 }
 

@@ -12,6 +12,8 @@ const REGIONS = ['us-east-1', 'eu-west-1', 'sa-east-1', 'ap-northeast-1'] as con
 type Region = (typeof REGIONS)[number];
 
 const DOMAIN = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+// One DNS label: the Return-Path becomes <label>.<domain>.
+const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export default function NewDomain() {
   const { t: tr } = useTranslation();
@@ -19,6 +21,9 @@ export default function NewDomain() {
   const claim = useClaimDomain();
   const [name, setName] = useState('');
   const [region, setRegion] = useState<Region>('sa-east-1');
+  const [returnPath, setReturnPath] = useState('');
+  const rp = returnPath.trim().toLowerCase();
+  const rpValid = !rp || LABEL.test(rp);
   // People paste URLs and addresses: keep only the host.
   const host = name
     .trim()
@@ -26,7 +31,7 @@ export default function NewDomain() {
     .replace(/^https?:\/\//, '')
     .replace(/^.*@/, '')
     .replace(/\/.*$/, '');
-  const valid = DOMAIN.test(host);
+  const valid = DOMAIN.test(host) && rpValid;
 
   // Starting (or resuming, within 7 days) a claim leaves a placeholder domain on this team; its screen
   // shows the TXT record to add.
@@ -41,7 +46,7 @@ export default function NewDomain() {
 
   const submit = () =>
     create.mutate(
-      { name: host, region },
+      { name: host, region, ...(rp && rp !== 'send' ? { custom_return_path: rp } : {}) },
       {
         onSuccess: (d) => router.replace({ pathname: '/domain/[id]', params: { id: d.id } }),
         onError: (e) =>
@@ -80,6 +85,17 @@ export default function NewDomain() {
         value={region}
         onChange={setRegion}
         options={REGIONS.map((r) => ({ value: r, label: tr(`newDomain.regions.${r}`), meta: r }))}
+      />
+      <Field
+        label={tr('newDomain.returnPath')}
+        hint={tr('newDomain.returnPathHint', { host: `${rp || 'send'}.${DOMAIN.test(host) ? host : tr('common.ph.domain')}` })}
+        error={rpValid ? null : tr('newDomain.returnPathInvalid')}
+        value={returnPath}
+        onChangeText={setReturnPath}
+        placeholder="send"
+        autoCapitalize="none"
+        autoCorrect={false}
+        mono
       />
       <Text variant="secondary" muted>
         {tr('newDomain.next')}

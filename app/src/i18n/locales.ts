@@ -18,6 +18,7 @@ export const ptBR = {
     lastHour: 'Últimos 60 minutos',
     allClear: 'Tudo certo',
     allClearSub: 'Sem bounces na última hora e domínios verificados.',
+    allClearNoDomains: 'Sem bounces na última hora. Adicione um domínio para enviar do seu endereço.',
     limitTitle: '{{name}} perto do limite',
     limitSub: '{{used}} de {{limit}} · {{share}}',
     domainStatus: {
@@ -247,6 +248,7 @@ export const ptBR = {
     b3: 'Domínios e DNS',
     b3sub: 'Copie registros e verifique na hora',
     expired: 'Sua sessão expirou. Entre de novo para continuar.',
+    teamExpired: 'O acesso a {{name}} acabou e o time saiu deste aparelho. Entre de novo para voltar a ele.',
     error: {
       denied: 'Acesso não autorizado na Resend.',
       state: 'A resposta da Resend não confere. Tente de novo.',
@@ -542,6 +544,9 @@ export const ptBR = {
       'sa-east-1': 'São Paulo',
       'ap-northeast-1': 'Tóquio',
     },
+    returnPath: 'Return-Path (opcional)',
+    returnPathHint: 'Subdomínio usado no SPF e pra receber bounces: {{host}}. Não muda depois de criado.',
+    returnPathInvalid: 'Use só letras, números e hífen, ex.: bounces',
     next: 'Depois vêm os registros pra colar no seu DNS (SPF, DKIM e MX), com botão de copiar.',
     error: 'Não foi possível adicionar o domínio',
   },
@@ -2025,6 +2030,7 @@ export const en: Shape<typeof ptBR> = {
     lastHour: 'Last 60 minutes',
     allClear: 'All clear',
     allClearSub: 'No bounces in the last hour and every domain verified.',
+    allClearNoDomains: 'No bounces in the last hour. Add a domain to send from your own address.',
     limitTitle: '{{name}} close to the limit',
     limitSub: '{{used}} of {{limit}} · {{share}}',
     domainStatus: {
@@ -2246,6 +2252,7 @@ export const en: Shape<typeof ptBR> = {
     b3: 'Domains and DNS',
     b3sub: 'Copy records and verify on the spot',
     expired: 'Your session expired. Sign in again to continue.',
+    teamExpired: 'Access to {{name}} ended and the team was removed from this device. Sign in again to get it back.',
     error: {
       denied: 'Access was not authorized on Resend.',
       state: "Resend's response did not match. Try again.",
@@ -2540,6 +2547,9 @@ export const en: Shape<typeof ptBR> = {
       'sa-east-1': 'São Paulo',
       'ap-northeast-1': 'Tokyo',
     },
+    returnPath: 'Return-Path (optional)',
+    returnPathHint: 'Subdomain used for SPF and to receive bounces: {{host}}. It cannot change after creation.',
+    returnPathInvalid: 'Use only letters, numbers and hyphens, e.g. bounces',
     next: 'Next come the records to paste into your DNS (SPF, DKIM and MX), with copy buttons.',
     error: 'Could not add the domain',
   },

@@ -18,6 +18,7 @@ import {
   forwardEmail,
   getDraft,
   getInbox,
+  getThreadEmail,
   listDrafts,
   listInboxes,
   listLabels,
@@ -34,6 +35,7 @@ import {
   type Folder,
   type Inbox,
   type Thread,
+  type ThreadEmail,
   // Labels and agent settings
   deleteLabel,
   getInboxAgent,
@@ -132,6 +134,18 @@ const threadEmails = (inboxId: string, threadId: string) => ({
 
 export function useThreadEmails(inboxId: string, threadId: string) {
   return useQuery(threadEmails(inboxId, threadId));
+}
+
+// The message a push is about, when the thread's first 100 messages (all the screen lists) do not
+// include it. Asked only then, so opening a push costs no extra request in the usual case.
+export function useThreadEmailIfMissing(inboxId: string, threadId: string, emailId: string | undefined, listed?: ThreadEmail[]) {
+  const missing = !!emailId && !!listed && !listed.some((m) => m.id === emailId);
+  return useQuery({
+    queryKey: ['thread-email', inboxId, threadId, emailId],
+    enabled: missing,
+    staleTime: Infinity,
+    queryFn: ({ signal }) => withReq({ signal }, () => getThreadEmail(inboxId, threadId, emailId!)),
+  });
 }
 
 // Starts loading a thread's messages when the finger lands on the row, so the screen usually opens

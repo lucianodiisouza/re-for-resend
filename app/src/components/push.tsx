@@ -48,7 +48,10 @@ async function open(r: Notifications.NotificationResponse, switchTeam: (team: st
   // Activity goes under the target, so back from a push lands on the feed (lt-PushLanding).
   router.push('/activity');
   if (thread && data.inboxId && data.threadId)
-    return router.push({ pathname: '/thread/[id]', params: { id: data.threadId, inbox: data.inboxId } });
+    return router.push({
+      pathname: '/thread/[id]',
+      params: { id: data.threadId, inbox: data.inboxId, ...(data.messageId ? { email: data.messageId } : {}) },
+    });
   if (group) return router.push({ pathname: '/bounces', params: { ids: group.join(',') } });
   if (data.emailId) return router.push({ pathname: '/email/[id]', params: { id: data.emailId } });
   if (data.domainId) return router.push({ pathname: '/domain/[id]', params: { id: data.domainId } });

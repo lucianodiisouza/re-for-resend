@@ -45,6 +45,7 @@ import {
   useLabels,
   useReply,
   useThreadEmails,
+  useThreadEmailIfMissing,
   useSetThreadLabels,
   useThreadSummary,
   cachedThread,
@@ -63,7 +64,8 @@ function useCachedThread(inboxId: string, threadId: string) {
 const kb = (n: number) => `${formatNumber(Math.max(1, Math.round(n / 1024)))} KB`;
 
 export default function ThreadScreen() {
-  const { id, inbox: inboxId } = useLocalSearchParams<{ id: string; inbox: string }>();
+  // `email`: the message a push is about (features/push.tsx).
+  const { id, inbox: inboxId, email } = useLocalSearchParams<{ id: string; inbox: string; email?: string }>();
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -72,6 +74,7 @@ export default function ThreadScreen() {
   const labelsNow = thread?.labels ?? summary.data?.labels;
   const inbox = useInboxes().data?.find((i) => i.id === inboxId);
   const emails = useThreadEmails(inboxId, id);
+  const pushed = useThreadEmailIfMissing(inboxId, id, email, emails.data);
   const update = useUpdateThread(inboxId);
   const reply = useReply(inboxId, id);
   // An unsent reply stays on the device per thread until it is sent.
@@ -100,7 +103,11 @@ export default function ThreadScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const msgs = emails.data ?? [];
+  const msgs = useMemo(() => {
+    const list = emails.data ?? [];
+    const extra = pushed.data && !list.some((m) => m.id === pushed.data.id) ? pushed.data : null;
+    return extra ? [...list, extra].sort((a, b) => a.received_at.localeCompare(b.received_at)) : list;
+  }, [emails.data, pushed.data]);
   // Reply to the latest message from someone else; fall back to the latest one.
   const target = [...msgs].reverse().find((m) => m.direction === 'inbound') ?? msgs.at(-1);
   const replyName = target ? parseAddress(target.reply_to[0] ?? target.from).name : '';

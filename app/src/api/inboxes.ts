@@ -84,6 +84,12 @@ export function listThreadEmails(inboxId: string, threadId: string) {
   return api<List<ThreadEmail>>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/emails`, { query: { limit: 100 } });
 }
 
+// One message of a thread. The thread screen lists up to 100; this fetches the one a push points at
+// when the thread is longer than that.
+export function getThreadEmail(inboxId: string, threadId: string, emailId: string) {
+  return api<ThreadEmail>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}/emails/${enc(emailId)}`);
+}
+
 export function updateThread(inboxId: string, threadId: string, body: { read?: boolean; folder?: Folder }) {
   return api<{ id: string; read: boolean; folder: Folder }>(`/inboxes/${enc(inboxId)}/threads/${enc(threadId)}`, {
     method: 'PATCH',
