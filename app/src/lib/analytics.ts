@@ -40,8 +40,10 @@ function clean(props?: Props) {
 // The screen an event happened on, by route template; set by screen().
 let current: string | null = null;
 
-// Values chosen from a list are enums ("delivered", "7d") or record ids; ids are masked.
-export const safeValue = (v: string) => (/^[0-9a-f-]{16,}$/i.test(v) || v.includes('@') ? ':id' : v.slice(0, 40));
+// Values chosen from a list are enums ("delivered", "7d"), record ids or the user's own names (a sending
+// domain, an address). Only enums go out as they are: ids, addresses and anything with a dot are masked.
+export const safeValue = (v: string) =>
+  /^[0-9a-f-]{16,}$/i.test(v) || v.includes('@') || v.includes('.') ? ':id' : v.slice(0, 40);
 
 export function track(event: string, props?: Props) {
   if (!enabled) return;

@@ -192,7 +192,7 @@ function Form({ draft: b }: { draft?: Broadcast }) {
           <Chips
             value={domain ?? ''}
             onChange={setDomain}
-            options={domains.list.map((d) => ({ value: d.name, label: `@${d.name}` }))}
+            options={domains.list.map((d) => ({ value: d.name, label: `@${d.name}`, sensitive: true }))}
           />
         )}
       </View>
