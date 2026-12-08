@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { sql } from '../db.ts';
 import { env } from '../env.ts';
 import { OverflowTally, RateLimiter } from '../limits.ts';
+import { slimPayload } from '../payload.ts';
 import { verify } from '../svix.ts';
 import { enqueueEvent } from '../worker.ts';
 
@@ -38,9 +39,10 @@ hook.post('/:hookId', async (c) => {
     return c.json({ ok: true, dropped: true }, 202);
   }
 
+  // Only the fields a push needs are stored, and only until the event is handled.
   const [row] = await sql<{ id: string }[]>`
     insert into events (subscription_id, svix_id, type, payload)
-    values (${sub.id}, ${h.id!}, ${type}, ${sql.json(payload as never)})
+    values (${sub.id}, ${h.id!}, ${type}, ${sql.json(slimPayload(type, payload as { data?: unknown }) as never)})
     on conflict (subscription_id, svix_id) do nothing returning id`;
   await sql`update subscriptions set last_event_at = now() where id = ${sub.id}`;
   // A retried delivery is acknowledged without being processed twice.

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import { slimPayload, toTeamRef } from './payload.ts';
+
+test('toTeamRef hashes a raw team id and keeps a hash', () => {
+  const raw = '0b6a1c1e-1111-4222-8333-944445555666';
+  assert.equal(toTeamRef(raw), createHash('sha256').update(raw).digest('hex'));
+  const ref = 'a'.repeat(64);
+  assert.equal(toTeamRef(ref), ref);
+});
+
+test('slimPayload keeps only what a push uses', () => {
+  const p = slimPayload('email.bounced', {
+    data: { to: ['a@x.com'], subject: 'Hi', email_id: 'e1', headers: [{ name: 'X', value: '1' }], tags: { a: 'b' }, bounce: { message: 'm' } },
+  });
+  assert.deepEqual(p, { type: 'email.bounced', data: { to: ['a@x.com'], subject: 'Hi', email_id: 'e1' } });
+});
+
+test('slimPayload keeps nothing of email.sent', () => {
+  assert.deepEqual(slimPayload('email.sent', { data: { to: ['a@x.com'], subject: 'Hi' } }), { type: 'email.sent', data: {} });
+});
+
+test('slimPayload copes with a payload without data', () => {
+  assert.deepEqual(slimPayload('domain.updated', {}), { type: 'domain.updated', data: {} });
+});

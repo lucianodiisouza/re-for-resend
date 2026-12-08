@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import type { TFunction } from 'i18next';
 
@@ -20,14 +21,44 @@ import {
 } from '@/api/relay';
 import { ApiError, withReq } from '@/api/client';
 import { createWebhook, deleteWebhook, getWebhook } from '@/api/resend';
-import { teamId } from '@/auth/tokens';
+import { listTeams, teamId } from '@/auth/tokens';
 import { setupChannels } from '@/features/channels';
 import i18n from '@/i18n';
 import { track } from '@/lib/analytics';
 import { prefs as kv } from '@/lib/storage';
 
 // Alerts = push through the relay. The app does the parts that need the user's Resend token (creating
-// and deleting the webhook) and hands the relay only the hook's id and signing secret.
+// and deleting the webhook) and hands the relay the hook's id and signing secret, the team's ref (a
+// hash, below), a label and the alert prefs.
+
+// The relay never sees a team id: it gets SHA-256(team_id) in hex, which it echoes back in every push
+// so the app can tell which team a push is for. Older builds sent the raw id; the relay hashes those.
+export async function teamRef(team: string) {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, team);
+}
+
+const isRef = (s: string) => /^[0-9a-f]{64}$/.test(s);
+
+// The local team a ref from the relay (or a push) points at, or null if it isn't signed in here.
+export async function teamForRef(ref: string): Promise<string | null> {
+  const { teams } = await listTeams();
+  if (!isRef(ref)) return teams.includes(ref) ? ref : null;
+  for (const t of teams) if ((await teamRef(t)) === ref) return t;
+  return null;
+}
+
+// Removes a team's webhook from Resend and its subscription from the relay, so a team that is signed
+// out stops sending pushes. Needs the team's token, so it runs before the grant is revoked.
+export async function teardownTeamAlerts(team: string) {
+  if (!(await hasDevice())) return;
+  const ref = await teamRef(team);
+  const subs = await listSubscriptions().catch(() => [] as Subscription[]);
+  for (const s of subs) {
+    if (s.teamRef !== ref && s.teamRef !== team) continue;
+    if (s.webhookId) await deleteWebhook(s.webhookId, team).catch(() => {});
+    await removeSubscription(s.id).catch(() => {});
+  }
+}
 
 export const ALERT_EVENTS = [
   'email.bounced',
@@ -140,7 +171,8 @@ export function useAlerts() {
     queryFn: ({ signal }): Promise<AlertsState> => withReq({ signal }, async () => {
       if (!(await hasDevice())) return { kind: 'off' };
       const team = await teamId();
-      const sub = (await listSubscriptions()).find((s) => s.teamRef === team) ?? null;
+      const ref = team ? await teamRef(team) : null;
+      const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
       if ((await permission()) === 'denied') return { kind: 'denied', sub };
       if (!sub) return { kind: 'off' };
       if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId))) return { kind: 'repair', sub };
@@ -167,7 +199,7 @@ export function useEnableAlerts() {
 
       const team = await teamId();
       if (!team) throw new AlertsError('no_team');
-      const sub = await reserveSubscription({ teamRef: team, label, prefs: prefs ?? defaultPrefs() });
+      const sub = await reserveSubscription({ teamRef: await teamRef(team), label, prefs: prefs ?? defaultPrefs() });
       // Reconnecting replaces the old webhook rather than leaving a dead one behind.
       if (sub.webhookId) await deleteWebhook(sub.webhookId).catch(() => {});
       const wh = await createWebhook({ endpoint: sub.hookUrl, events: sub.events });
@@ -217,16 +249,19 @@ export function useDisableAlerts() {
   });
 }
 
-// "Apagar meus dados do relay": removes this device's webhooks from the current team, then everything on the relay.
+// "Apagar meus dados do relay": removes this device's webhooks from every team signed in here, then
+// everything on the relay.
 export function useEraseRelayData() {
   const qc = useQueryClient();
   return useMutation({
     meta: { event: 'relay_data_erased' },
     mutationFn: async () => {
       if (await hasDevice()) {
-        const team = await teamId();
         const subs = await listSubscriptions().catch(() => [] as Subscription[]);
-        for (const s of subs) if (s.teamRef === team && s.webhookId) await deleteWebhook(s.webhookId).catch(() => {});
+        for (const s of subs) {
+          const team = await teamForRef(s.teamRef);
+          if (team && s.webhookId) await deleteWebhook(s.webhookId, team).catch(() => {});
+        }
       }
       await forgetDevice();
     },

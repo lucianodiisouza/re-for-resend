@@ -577,8 +577,8 @@ export function getWebhook(id: string) {
   return api<Webhook & { signing_secret?: string }>(`/webhooks/${enc(id)}`);
 }
 
-export function deleteWebhook(id: string) {
-  return api<unknown>(`/webhooks/${enc(id)}`, { method: 'DELETE' });
+export function deleteWebhook(id: string, team?: string) {
+  return api<unknown>(`/webhooks/${enc(id)}`, { method: 'DELETE', team });
 }
 
 // ---- Edits and deletes

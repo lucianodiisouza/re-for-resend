@@ -34,6 +34,7 @@ export type AlertPrefs = {
 
 export type Subscription = {
   id: string;
+  // SHA-256(team_id) in hex: see teamRef() in features/alerts.ts.
   teamRef: string;
   label: string | null;
   hookUrl: string;
