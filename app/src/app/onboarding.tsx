@@ -6,7 +6,6 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AlertPrefs } from '@/api/relay';
-import { Pill } from '@/components/controls';
 import { Group } from '@/components/list';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
@@ -271,7 +270,6 @@ function Events({ onNext }: { onNext: () => void }) {
               {tr('onboarding.thresholdSub')}
             </Text>
           </View>
-          <Pill label="PRO" fg={t.priFg} bg={t.priBg} />
           <Switch
             accessibilityLabel={tr('alerts.threshold')}
             {...sw(p.bounceThreshold != null)}
@@ -285,7 +283,6 @@ function Events({ onNext }: { onNext: () => void }) {
               {p.dnd.start}–{p.dnd.end}
             </Text>
           </View>
-          <Pill label="PRO" fg={t.priFg} bg={t.priBg} />
           <Switch
             accessibilityLabel={tr('alerts.dnd')}
             {...sw(p.dnd.enabled)}
