@@ -29,9 +29,7 @@ export default function Inboxes() {
       </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => inboxes.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => inboxes.refetch()} />}>
         <View style={{ gap: 6 }}>
           <Text variant="screenTitle" accessibilityRole="header">
             {tr('inboxes.title')}
@@ -46,7 +44,7 @@ export default function Inboxes() {
         ) : inboxes.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('inbox.loadError')}</Text>
-            <Pressable accessibilityRole="button" onPress={() => inboxes.refetch()} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => inboxes.refetch()} hitSlop={12}>
               <Text variant="bodyMedium">{tr('inbox.retry')}</Text>
             </Pressable>
           </View>

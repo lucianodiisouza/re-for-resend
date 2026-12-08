@@ -67,7 +67,7 @@ export default function NewDomain() {
         error={name && !valid ? tr('newDomain.invalid') : null}
         value={name}
         onChangeText={setName}
-        placeholder="mail.empresa.com"
+        placeholder={tr('common.ph.domain')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"

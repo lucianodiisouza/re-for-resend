@@ -47,7 +47,7 @@ export function RecordRow({ r }: { r: DnsRecord }) {
   const c = domainColors(t, r.status);
   return (
     <View style={[styles.row, { borderColor: t.divider }]}>
-      <Text variant="caption" muted style={{ fontFamily: fonts.mono, fontSize: 11, width: 44 }}>
+      <Text variant="caption" muted style={{ fontFamily: fonts.mono, fontSize: 11, minWidth: 44 }}>
         {r.type}
       </Text>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1 },
   copy: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   full: { paddingVertical: 12, gap: 10 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   pill: { marginLeft: 'auto', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

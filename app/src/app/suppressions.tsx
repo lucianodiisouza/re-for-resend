@@ -282,7 +282,7 @@ function Row({
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push({ pathname: '/email/[id]', params: { id: item.source_id! } })}
-                hitSlop={6}>
+                style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
                 <Text variant="secondary" style={{ textDecorationLine: 'underline' }}>
                   {tr('suppressions.viewEmail')}
                 </Text>

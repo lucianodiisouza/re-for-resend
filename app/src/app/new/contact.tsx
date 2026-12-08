@@ -45,7 +45,7 @@ export default function NewContact() {
         label={tr('newContact.email')}
         value={email}
         onChangeText={setEmail}
-        placeholder="ana@empresa.com"
+        placeholder={tr('common.ph.email')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"

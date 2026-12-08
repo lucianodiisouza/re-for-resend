@@ -51,7 +51,7 @@ export function ReceivedList({ query }: { query: string }) {
       return (
         <View style={styles.empty}>
           <Text muted>{tr('received.loadError')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => received.refetch()} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => received.refetch()} hitSlop={12}>
             <Text variant="bodyMedium">{tr('emails.retry')}</Text>
           </Pressable>
         </View>
@@ -94,7 +94,7 @@ export function ReceivedList({ query }: { query: string }) {
               {tr('emails.searchedPages', { count: loaded.length })}
             </Text>
             {received.hasNextPage && (
-              <Pressable accessibilityRole="button" onPress={loadMore} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={loadMore} hitSlop={12}>
                 <Text variant="bodyMedium">{tr('emails.loadMore')}</Text>
               </Pressable>
             )}

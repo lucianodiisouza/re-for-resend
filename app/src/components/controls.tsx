@@ -34,6 +34,7 @@ export function Chips<T extends string>({
               if (!on) track('filter_changed', { value: safeValue(o.value) });
               onChange(o.value);
             }}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={[styles.chip, { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border }]}>
             <Text variant="secondary" color={on ? t.selFg : t.text} numberOfLines={1} sensitive={o.sensitive}>
               {o.label}
@@ -102,7 +103,7 @@ export function SearchField({
           accessibilityRole="button"
           accessibilityLabel={tr('emails.clear')}
           onPress={() => onChange('')}
-          hitSlop={10}>
+          hitSlop={14}>
           <X size={16} color={t.muted} strokeWidth={2} />
         </Pressable>
       )}
@@ -145,7 +146,7 @@ export function ListState({
         {error || empty}
       </Text>
       {!!error && onRetry && (
-        <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={12}>
           <Text variant="bodyMedium">{tr('emails.retry')}</Text>
         </Pressable>
       )}
@@ -179,7 +180,11 @@ export function ListFooter({
       <Text variant="caption" muted style={{ textAlign: 'center' }}>
         {tr('common.searched', { count: searched })}
       </Text>
-      <Pressable accessibilityRole="button" onPress={onLoadMore} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onLoadMore}
+        hitSlop={8}
+        style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text variant="bodyMedium">{tr('common.loadMore')}</Text>
       </Pressable>
     </View>

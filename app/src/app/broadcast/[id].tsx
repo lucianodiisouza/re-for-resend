@@ -171,7 +171,11 @@ export default function BroadcastScreen() {
               <Text variant="detailTitle" sensitive accessibilityRole="header">
                 {b.name || tr('broadcasts.untitled')}
               </Text>
-              {!!b.subject && <Text sensitive muted>{b.subject}</Text>}
+              {!!b.subject && (
+                <Text sensitive muted>
+                  {b.subject}
+                </Text>
+              )}
               {!!b.preview_text && (
                 <Text variant="secondary" sensitive muted numberOfLines={2}>
                   {b.preview_text}
@@ -286,17 +290,7 @@ function RecipientsHeader({
   );
 }
 
-function RecipientRow({
-  r,
-  type,
-  first,
-  last,
-}: {
-  r: Recipient;
-  type: RecipientType;
-  first: boolean;
-  last: boolean;
-}) {
+function RecipientRow({ r, type, first, last }: { r: Recipient; type: RecipientType; first: boolean; last: boolean }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   return (
@@ -304,7 +298,11 @@ function RecipientRow({
       accessibilityRole={r.contact_id ? 'button' : undefined}
       disabled={!r.contact_id}
       onPress={() => r.contact_id && router.push({ pathname: '/contact/[id]', params: { id: r.contact_id } })}
-      style={({ pressed }) => [...cardRow(t, first, last), { marginHorizontal: 0 }, pressed && { backgroundColor: t.fill }]}>
+      style={({ pressed }) => [
+        ...cardRow(t, first, last),
+        { marginHorizontal: 0 },
+        pressed && { backgroundColor: t.fill },
+      ]}>
       <View style={[styles.recRow, divider(t, last)]}>
         <Text sensitive style={{ flex: 1 }} numberOfLines={1}>
           {r.email}
@@ -375,7 +373,7 @@ function LinkRow({ l, last }: { l: ClickedLink; last: boolean }) {
           {formatNumber(l.clicks)}
         </Text>
         <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-          {tr('broadcasts.uniqueClicks', { n: formatNumber(l.unique_clicks) })}
+          {tr('broadcasts.uniqueClicks', { count: l.unique_clicks, n: formatNumber(l.unique_clicks) })}
         </Text>
       </View>
     </Pressable>

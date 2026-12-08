@@ -107,7 +107,7 @@ export default function Labels() {
         ) : labels.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('inbox.loadError')}</Text>
-            <Pressable accessibilityRole="button" onPress={() => labels.refetch()} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => labels.refetch()} hitSlop={12}>
               <Text variant="bodyMedium">{tr('inbox.retry')}</Text>
             </Pressable>
           </View>

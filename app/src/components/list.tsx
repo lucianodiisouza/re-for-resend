@@ -74,7 +74,8 @@ export function Row({
           color={metaColor ?? t.muted}
           numberOfLines={1}
           sensitive={sensitive === true || sensitive === 'meta'}
-          style={mono && { fontFamily: fonts.mono }}>
+          // Capped so a long value at large text sizes leaves room for the label.
+          style={[{ flexShrink: 1, maxWidth: '60%' }, mono && { fontFamily: fonts.mono }]}>
           {meta}
         </Text>
       )}
@@ -112,6 +113,7 @@ export function AddButton({ label, onPress }: { label: string; onPress: () => vo
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      hitSlop={4}
       style={({ pressed }) => [styles.add, { backgroundColor: t.priBg }, pressed && { opacity: 0.8 }]}>
       <Plus size={20} color={t.priFg} strokeWidth={2.2} />
     </Pressable>

@@ -101,7 +101,7 @@ export function HtmlField({
             autoCapitalize="none"
             autoCorrect={false}
             spellCheck={false}
-            placeholder="<p>Olá</p>"
+            placeholder={tr('common.ph.html')}
             error={error}
             hint={hint}
             style={{ minHeight: 220, fontSize: 13, lineHeight: 19 }}

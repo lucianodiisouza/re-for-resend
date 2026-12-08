@@ -336,7 +336,7 @@ export default function Compose() {
           label={tr('compose.from')}
           value={typed}
           onChangeText={setTyped}
-          placeholder="oi@seudominio.com"
+          placeholder={tr('common.ph.from')}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
@@ -350,7 +350,7 @@ export default function Compose() {
             label={tr('compose.from')}
             value={local}
             onChangeText={(s) => setLocal(s.replace(/@.*$/, ''))}
-            placeholder="oi"
+            placeholder={tr('common.ph.local')}
             autoCapitalize="none"
             autoCorrect={false}
             hint={address ? address : undefined}
@@ -383,7 +383,7 @@ export default function Compose() {
             separate: !!x?.separate && new Set(splitEmails(to).map((r) => r.toLowerCase())).size >= 2,
           }))
         }
-        placeholder="ana@empresa.com, joao@empresa.com"
+        placeholder={tr('common.ph.emails')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -469,7 +469,7 @@ export default function Compose() {
             label={tr('compose.tags')}
             value={d.tags}
             onChangeText={field('tags')}
-            placeholder="plano=pro, origem=app"
+            placeholder={tr('common.ph.tags')}
             autoCapitalize="none"
             autoCorrect={false}
             mono

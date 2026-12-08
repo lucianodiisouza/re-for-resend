@@ -3,15 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Search, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { EmailSummary } from '@/api/resend';
@@ -110,7 +102,7 @@ export default function Emails() {
       return (
         <View style={styles.empty}>
           <Text muted>{tr('emails.loadError')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => emails.refetch()} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => emails.refetch()} hitSlop={12}>
             <Text variant="bodyMedium">{tr('emails.retry')}</Text>
           </Pressable>
         </View>
@@ -161,7 +153,7 @@ export default function Emails() {
               accessibilityRole="button"
               accessibilityLabel={tr('emails.clear')}
               onPress={() => setQuery('')}
-              hitSlop={10}>
+              hitSlop={14}>
               <X size={16} color={t.muted} strokeWidth={2} />
             </Pressable>
           )}
@@ -176,6 +168,7 @@ export default function Emails() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   onPress={() => setFilter(f)}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   style={[
                     styles.chip,
                     { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
@@ -226,7 +219,7 @@ export default function Emails() {
                   {tr('emails.searchedPages', { count: loaded.length })}
                 </Text>
                 {emails.hasNextPage && (
-                  <Pressable accessibilityRole="button" onPress={loadMore} hitSlop={8}>
+                  <Pressable accessibilityRole="button" onPress={loadMore} hitSlop={12}>
                     <Text variant="bodyMedium">{tr('emails.loadMore')}</Text>
                   </Pressable>
                 )}

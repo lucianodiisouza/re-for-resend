@@ -162,7 +162,7 @@ function ComposeForm({
         label={tr('compose.to')}
         value={to}
         onChangeText={setTo}
-        placeholder="ana@empresa.com"
+        placeholder={tr('common.ph.email')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"

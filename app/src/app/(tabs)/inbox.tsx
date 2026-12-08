@@ -163,6 +163,7 @@ function InboxView() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   onPress={() => setView(f)}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   style={[
                     styles.chip,
                     { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
@@ -393,9 +394,22 @@ function ThreadRow({
   const who = from.address.toLowerCase() === self.toLowerCase() ? parseAddress(item.to[0]) : from;
   const unread = !item.read;
   const weight = unread ? fonts.semibold : fonts.regular;
+  const time = when(Date.parse(item.received_at), tr('inbox.yesterday'));
+  // The unread dot is color only: VoiceOver hears it as a word.
+  const a11y = [
+    unread && tr('inbox.unreadThread'),
+    who.name || who.address,
+    item.subject || '—',
+    item.email_count > 1 && tr('inbox.messages', { count: item.email_count }),
+    ...item.labels.map((l) => l.name),
+    time,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={a11y}
       onPressIn={onPressIn}
       onPress={onPress}
       style={({ pressed }) => [
@@ -413,7 +427,7 @@ function ThreadRow({
               {item.email_count > 1 ? <Text muted>{`  ${item.email_count}`}</Text> : null}
             </Text>
             <Text variant="caption" muted style={{ fontFamily: fonts.mono }}>
-              {when(Date.parse(item.received_at), tr('inbox.yesterday'))}
+              {time}
             </Text>
           </View>
           <View style={styles.line}>

@@ -35,9 +35,7 @@ export default function Webhooks() {
       </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => hooks.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => hooks.refetch()} />}>
         <Text variant="screenTitle" accessibilityRole="header">
           {tr('webhooks.title')}
         </Text>
@@ -47,7 +45,7 @@ export default function Webhooks() {
         ) : hooks.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('webhooks.loadError')}</Text>
-            <Pressable accessibilityRole="button" onPress={() => hooks.refetch()} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => hooks.refetch()} hitSlop={12}>
               <Text variant="bodyMedium">{tr('webhooks.retry')}</Text>
             </Pressable>
           </View>
@@ -235,9 +233,9 @@ function HookCard({ item }: { item: Webhook }) {
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  action: { minHeight: 36, justifyContent: 'center' },
-  deliveries: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },
+  action: { minHeight: 44, justifyContent: 'center' },
+  deliveries: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   body: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

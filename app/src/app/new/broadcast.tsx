@@ -183,7 +183,7 @@ function Form({ draft: b }: { draft?: Broadcast }) {
           label={tr('compose.from')}
           value={local}
           onChangeText={(s) => setLocal(s.replace(/@.*$/, ''))}
-          placeholder="oi"
+          placeholder={tr('common.ph.local')}
           autoCapitalize="none"
           autoCorrect={false}
           hint={address || undefined}

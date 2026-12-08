@@ -207,7 +207,7 @@ function Editor({ template: x }: { template?: Template }) {
         label={tr('tplEdit.from')}
         value={from}
         onChangeText={setFrom}
-        placeholder="Acme <oi@acme.com>"
+        placeholder={tr('common.ph.fromNamed')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"

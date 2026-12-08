@@ -63,9 +63,7 @@ export default function Broadcasts() {
         data={rows}
         keyExtractor={(b) => b.id}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
-        refreshControl={
-          <PullRefresh onRefresh={() => list.refetch()} />
-        }
+        refreshControl={<PullRefresh onRefresh={() => list.refetch()} />}
         onEndReached={narrowed ? undefined : list.loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
@@ -122,7 +120,9 @@ function Row({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name ?? ''}, ${status}`}
+      accessibilityLabel={[item.name || tr('broadcasts.untitled'), status, broadcastWhen(item), segment]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => router.push({ pathname: '/broadcast/[id]', params: { id: item.id } })}
       style={({ pressed }) => [...cardRow(t, first, last), pressed && { backgroundColor: t.fill }]}>
       <View style={[styles.row, divider(t, last)]}>
@@ -148,5 +148,5 @@ function Row({
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, gap: 14 },
   row: { paddingVertical: 14, gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
 });

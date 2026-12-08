@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AlertPrefs, Subscription } from '@/api/relay';
@@ -74,9 +65,7 @@ export default function Alerts() {
       <TopBar />
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => q.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => q.refetch()} />}>
         <Title title={tr('alerts.title')} subtitle={tr('alerts.via', { host: relayHost })} />
 
         {q.isPending ? (
@@ -361,7 +350,7 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
                       .filter((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
                   })
                 }
-                placeholder="ana@empresa.com"
+                placeholder={tr('common.ph.email')}
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
@@ -425,8 +414,7 @@ function Settings({ sub, muted }: { sub: Subscription; muted?: boolean }) {
                     onCall.until
                       ? (SHIFTS.find(
                           (h) =>
-                            h !== 'off' &&
-                            Math.abs(shiftEnd(Number(h), now) - Date.parse(onCall.until!)) < 5 * 60_000,
+                            h !== 'off' && Math.abs(shiftEnd(Number(h), now) - Date.parse(onCall.until!)) < 5 * 60_000,
                         ) ?? 'custom')
                       : 'off'
                   }

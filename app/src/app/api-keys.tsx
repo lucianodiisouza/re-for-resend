@@ -67,9 +67,7 @@ export default function ApiKeys() {
       </TopBar>
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={
-          <PullRefresh onRefresh={() => keys.refetch()} />
-        }>
+        refreshControl={<PullRefresh onRefresh={() => keys.refetch()} />}>
         <View style={{ gap: 4 }}>
           <Text variant="screenTitle" accessibilityRole="header">
             {tr('keys.title')}
@@ -93,7 +91,7 @@ export default function ApiKeys() {
         ) : keys.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <Text muted>{tr('keys.loadError')}</Text>
-            <Pressable accessibilityRole="button" onPress={() => keys.refetch()} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => keys.refetch()} hitSlop={12}>
               <Text variant="bodyMedium">{tr('keys.retry')}</Text>
             </Pressable>
           </View>
@@ -152,6 +150,8 @@ function KeyRow({
   const { t: tr } = useTranslation();
   const idle = idleDays(item);
   const used = usedLabel(tr, item);
+  const status =
+    idle == null ? used : item.last_used_at ? tr('keys.idle', { count: idle }) : tr('keys.idleNever', { count: idle });
 
   return (
     <ReanimatedSwipeable
@@ -174,7 +174,7 @@ function KeyRow({
         onPress={onRename}
         accessibilityRole="button"
         accessibilityHint={tr('keys.renameHint')}
-        accessibilityLabel={`${item.name}, ${used}`}
+        accessibilityLabel={`${item.name}, ${status}`}
         accessibilityActions={[{ name: 'revoke', label: tr('keys.revoke') }]}
         onAccessibilityAction={onRevoke}
         style={[
@@ -198,7 +198,7 @@ function KeyRow({
           <View style={styles.idle}>
             <Clock size={13} color={t.warn} strokeWidth={2} />
             <Text variant="caption" color={t.warn} style={{ fontFamily: fonts.medium }}>
-              {item.last_used_at ? tr('keys.idle', { count: idle }) : tr('keys.idleNever', { count: idle })}
+              {status}
             </Text>
           </View>
         )}
@@ -223,5 +223,5 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   idle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  action: { width: 112, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  action: { minWidth: 112, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

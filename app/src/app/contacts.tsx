@@ -135,6 +135,9 @@ function Row({ item, first, last }: { item: Contact; first: boolean; last: boole
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={[name, item.email, tr(item.unsubscribed ? 'contacts.unsubscribed' : 'contacts.subscribed')]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => router.push({ pathname: '/contact/[id]', params: { id: item.id } })}
       style={({ pressed }) => [...cardRow(t, first, last), pressed && { backgroundColor: t.fill }]}>
       <View style={[styles.row, divider(t, last)]}>

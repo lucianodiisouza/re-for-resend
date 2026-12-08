@@ -1,5 +1,16 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, ChevronRight, CircleCheck, Clock, Eye, EyeOff, Gauge, TriangleAlert, type LucideIcon } from 'lucide-react-native';
+import {
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  Clock,
+  Eye,
+  EyeOff,
+  Gauge,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -123,29 +134,33 @@ export default function Overview() {
           <ChevronDown size={16} color={t.muted} strokeWidth={2} />
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel={tr('privacy.toggle')}
-          accessibilityState={{ checked: privacy }}
-          onPress={() => setPrivacy(!privacy)}
-          style={[
-            styles.iconButton,
-            { backgroundColor: privacy ? t.priBg : t.surface, borderColor: privacy ? t.priBg : t.border },
-          ]}>
-          {privacy ? (
-            <EyeOff size={20} color={t.priFg} strokeWidth={1.8} />
-          ) : (
-            <Eye size={20} color={t.text} strokeWidth={1.8} />
-          )}
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tr('home.notifications')}
-          onPress={() => router.push('/activity')}
-          style={[styles.iconButton, { backgroundColor: t.surface, borderColor: t.border }]}>
-          <Bell size={20} color={t.text} strokeWidth={1.8} />
-          {activity.unread > 0 && <View style={[styles.dot, { backgroundColor: t.warn }]} />}
-        </Pressable>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={tr('privacy.toggle')}
+            accessibilityState={{ checked: privacy }}
+            onPress={() => setPrivacy(!privacy)}
+            style={[
+              styles.iconButton,
+              { backgroundColor: privacy ? t.priBg : t.surface, borderColor: privacy ? t.priBg : t.border },
+            ]}>
+            {privacy ? (
+              <EyeOff size={20} color={t.priFg} strokeWidth={1.8} />
+            ) : (
+              <Eye size={20} color={t.text} strokeWidth={1.8} />
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              activity.unread > 0
+                ? tr('home.notificationsUnread', { count: activity.unread })
+                : tr('home.notifications')
+            }
+            onPress={() => router.push('/activity')}
+            style={[styles.iconButton, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <Bell size={20} color={t.text} strokeWidth={1.8} />
+            {activity.unread > 0 && <View style={[styles.dot, { backgroundColor: t.warn }]} />}
+          </Pressable>
         </View>
       </View>
 
@@ -183,14 +198,10 @@ export default function Overview() {
               <Text variant="secondary" muted numberOfLines={1}>
                 {headline.label}
               </Text>
-              {headline.sent != null ? (
-                <Text variant="metric">{formatNumber(headline.sent)}</Text>
-              ) : (
-                <MetricSkeleton />
-              )}
+              {headline.sent != null ? <Text variant="metric">{formatNumber(headline.sent)}</Text> : <MetricSkeleton />}
             </View>
             {bucket ? (
-              <Pressable accessibilityRole="button" onPress={() => setSelected(null)} hitSlop={10}>
+              <Pressable accessibilityRole="button" onPress={() => setSelected(null)} hitSlop={14}>
                 <Text variant="secondary" muted style={{ fontFamily: fonts.medium }}>
                   {tr('home.showTotal')}
                 </Text>
@@ -217,11 +228,7 @@ export default function Overview() {
           <View style={[styles.stats, { borderTopColor: t.divider }]}>
             <Stat label={tr('home.delivered')} value={pct(headline.delivery)} />
             <Stat label={tr('home.opens')} value={pct(headline.opens)} />
-            <Stat
-              label={tr('home.bounce')}
-              value={pct(headline.bounce)}
-              color={headline.bounce ? t.warn : undefined}
-            />
+            <Stat label={tr('home.bounce')} value={pct(headline.bounce)} color={headline.bounce ? t.warn : undefined} />
           </View>
         </Card>
       )}
@@ -270,12 +277,7 @@ export default function Overview() {
           </Pulse>
         )}
         {attention.data?.length === 0 && limits.length === 0 && (
-          <Attention
-            icon={CircleCheck}
-            tone="ok"
-            title={tr('home.allClear')}
-            subtitle={tr('home.allClearSub')}
-          />
+          <Attention icon={CircleCheck} tone="ok" title={tr('home.allClear')} subtitle={tr('home.allClearSub')} />
         )}
         {limits.map((l) => (
           <Attention
@@ -314,7 +316,6 @@ export default function Overview() {
           ),
         )}
       </View>
-
 
       <Quota usage={usage.data} pending={usage.isPending} />
 
@@ -464,7 +465,7 @@ function Quota({ usage, pending }: { usage: Usage | undefined; pending: boolean 
     <View style={{ gap: 10 }}>
       <View style={styles.between}>
         <Text variant="section">{tr('home.quota.title')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/usage')} hitSlop={10}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/usage')} hitSlop={14}>
           <Text variant="caption" muted style={{ fontFamily: fonts.medium }}>
             {tr('home.seeAll')}
           </Text>
@@ -501,7 +502,7 @@ function Recent({ emails }: { emails: EmailSummary[] | null }) {
     <View style={{ gap: 10 }}>
       <View style={styles.between}>
         <Text variant="section">{tr('home.recent')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/emails')} hitSlop={10}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/emails')} hitSlop={14}>
           <Text variant="caption" muted style={{ fontFamily: fonts.medium }}>
             {tr('home.seeAll')}
           </Text>
@@ -572,7 +573,13 @@ function ChartSkeleton({ bars }: { bars: number }) {
       <View style={styles.chart}>
         <View style={[styles.bars, { gap: bars > 14 ? 3 : 6 }]}>
           {Array.from({ length: bars }, (_, i) => (
-            <Bone key={i} w={0} h={Math.round(BARS[i % BARS.length] * 0.64)} r={bars > 14 ? 2 : 3} style={{ flex: 1 }} />
+            <Bone
+              key={i}
+              w={0}
+              h={Math.round(BARS[i % BARS.length] * 0.64)}
+              r={bars > 14 ? 2 : 3}
+              style={{ flex: 1 }}
+            />
           ))}
         </View>
       </View>
@@ -685,7 +692,7 @@ function Cell({
       <Text variant="caption" muted numberOfLines={1}>
         {label}
       </Text>
-{value == null ? (
+      {value == null ? (
         // dataLarge is 17pt on a ~22pt line.
         <View style={{ height: 22, justifyContent: 'center' }}>
           <Bone w={40} h={14} />

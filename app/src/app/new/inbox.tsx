@@ -106,7 +106,7 @@ function Create() {
         error={error}
         value={address}
         onChangeText={setAddress}
-        placeholder={`suporte@${verified[0] ?? 'empresa.com'}`}
+        placeholder={`${tr('common.ph.inboxLocal')}@${verified[0] ?? tr('common.ph.domainFallback')}`}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"

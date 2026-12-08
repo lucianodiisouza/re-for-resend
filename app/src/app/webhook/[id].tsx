@@ -74,6 +74,7 @@ export default function WebhookDeliveries() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 onPress={() => setFilter(f)}
+                hitSlop={{ top: 4, bottom: 4 }}
                 style={[
                   styles.chip,
                   { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
@@ -126,7 +127,17 @@ export default function WebhookDeliveries() {
   );
 }
 
-function EventRow({ item, hookId, first, last }: { item: WebhookEvent; hookId: string; first: boolean; last: boolean }) {
+function EventRow({
+  item,
+  hookId,
+  first,
+  last,
+}: {
+  item: WebhookEvent;
+  hookId: string;
+  first: boolean;
+  last: boolean;
+}) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
   const c = eventColor(t, item.status);
@@ -141,7 +152,7 @@ function EventRow({ item, hookId, first, last }: { item: WebhookEvent; hookId: s
       ]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.type}, ${state}`}
+        accessibilityLabel={`${item.type}, ${state}, ${clock(parseApiDate(item.created_at))}`}
         onPress={() =>
           router.push({ pathname: '/webhook/event', params: { id: hookId, eventId: item.id, type: item.type } })
         }

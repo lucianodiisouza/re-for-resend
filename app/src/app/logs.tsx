@@ -61,6 +61,7 @@ export default function Logs() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 onPress={() => setFilter(f)}
+                hitSlop={{ top: 4, bottom: 4 }}
                 style={[
                   styles.chip,
                   { backgroundColor: on ? t.selBg : t.surface, borderColor: on ? t.selBg : t.border },
@@ -78,9 +79,7 @@ export default function Logs() {
         data={rows}
         keyExtractor={(l) => l.id}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
-        refreshControl={
-          <PullRefresh onRefresh={() => logs.refetch()} />
-        }
+        refreshControl={<PullRefresh onRefresh={() => logs.refetch()} />}
         onEndReached={filter === 'all' ? loadMore : undefined}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
@@ -158,7 +157,7 @@ function LogRow({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          accessibilityLabel={`${item.method} ${item.endpoint}, ${item.response_status}`}
+          accessibilityLabel={`${item.method} ${item.endpoint}, ${item.response_status}, ${clock(parseApiDate(item.created_at))}`}
           onPress={onPress}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
           <View style={[styles.method, { backgroundColor: t.fill }]}>
@@ -224,7 +223,11 @@ function LogDetail({ item }: { item: LogEntry }) {
                   {res.name}
                 </Text>
               )}
-              {!!res?.message && <Text sensitive style={styles.mono}>{res.message}</Text>}
+              {!!res?.message && (
+                <Text sensitive style={styles.mono}>
+                  {res.message}
+                </Text>
+              )}
             </View>
           )}
           {!!req && <Block label={tr('logs.request')} text={req} />}
@@ -268,7 +271,7 @@ const styles = StyleSheet.create({
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8 },
-  method: { width: 48, borderRadius: 6, paddingVertical: 3, alignItems: 'center' },
+  method: { minWidth: 48, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 3, alignItems: 'center' },
   methodText: { fontFamily: fonts.monoMedium, fontSize: 10 },
   code: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   detail: { gap: 10, paddingBottom: 12 },

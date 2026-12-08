@@ -65,7 +65,7 @@ export default function AddSuppressions() {
         autoCorrect={false}
         spellCheck={false}
         keyboardType="email-address"
-        placeholder={'ana@empresa.com\nbruno@empresa.com'}
+        placeholder={tr('common.ph.emailLines')}
         hint={
           valid.length
             ? tr('suppressions.found', { count: valid.length, n: formatNumber(valid.length) })
