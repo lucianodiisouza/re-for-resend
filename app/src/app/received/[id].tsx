@@ -17,29 +17,19 @@ import { parseApiDate } from '@/features/emails';
 import { authColors, splitAddress, useReceivedAttachments, useReceivedEmail } from '@/features/received';
 import { track } from '@/lib/analytics';
 import { formatBytes, formatDateTime } from '@/lib/format';
+import { capText, htmlToText, MAX_TEXT } from '@/lib/html-text';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-const MAX_BODY = 20_000;
-
 // The text part when there is one, otherwise the HTML without tags.
 function bodyOf(e: ReceivedEmail) {
-  const raw =
-    e.text ??
-    (e.html ?? '')
-      .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&#39;|&apos;/g, "'")
-      .replace(/&quot;/g, '"')
+  const raw = e.text ? e.text.slice(0, MAX_TEXT * 2) : htmlToText(e.html ?? '');
+  return capText(
+    raw
       .replace(/[ \t]+/g, ' ')
-      .replace(/\n\s*\n\s*\n+/g, '\n\n');
-  const s = raw.trim();
-  return s.length > MAX_BODY ? `${s.slice(0, MAX_BODY)}\n…` : s;
+      .replace(/\n\s*\n\s*\n+/g, '\n\n')
+      .trim(),
+  );
 }
 
 // An email received on one of the team's receiving domains.
@@ -136,9 +126,7 @@ export default function ReceivedDetail() {
             <Field label={tr('email.to')}>{e.to.join(', ')}</Field>
             {!!e.cc.length && <Field label={tr('email.cc')}>{e.cc.join(', ')}</Field>}
             {!!e.reply_to.length && <Field label={tr('email.replyTo')}>{e.reply_to.join(', ')}</Field>}
-            {!!e.received_for?.length && (
-              <Field label={tr('received.receivedFor')}>{e.received_for.join(', ')}</Field>
-            )}
+            {!!e.received_for?.length && <Field label={tr('received.receivedFor')}>{e.received_for.join(', ')}</Field>}
             {!!e.authentication && (
               <Field label={tr('received.auth')}>
                 <View style={styles.auth}>
@@ -190,7 +178,9 @@ export default function ReceivedDetail() {
                   key={a.id}
                   accessibilityRole="link"
                   disabled={attachments.isPending}
-                  onPress={() => open(attachments.data?.find((x) => x.id === a.id)?.download_url, 'received_attachment')}
+                  onPress={() =>
+                    open(attachments.data?.find((x) => x.id === a.id)?.download_url, 'received_attachment')
+                  }
                   style={[
                     styles.attachment,
                     n < files.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },

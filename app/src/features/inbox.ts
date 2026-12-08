@@ -47,6 +47,7 @@ import {
   type ThreadSummary,
 } from '@/api/inboxes';
 import { textToHtml } from '@/features/create';
+import { capText, htmlToText, MAX_TEXT } from '@/lib/html-text';
 import { prefs } from '@/lib/storage';
 
 // Without beta access the Inboxes endpoints answer 403/404: the tab shows the beta screen instead.
@@ -244,27 +245,22 @@ export function toneIndex(key: string, n: number) {
 // Quoted history that clients append below a reply: Gmail, Apple Mail and Outlook markers. Everything
 // from the marker on is dropped, since the earlier messages are already in the thread.
 const QUOTE_HTML =
-  /<(div|blockquote)[^>]*(class="gmail_quote|type="cite"|id="divRplyFwdMsg"|id="appendonsend")[\s\S]*$/i;
+  /<(div|blockquote)[^<>]*(class="gmail_quote|type="cite"|id="divRplyFwdMsg"|id="appendonsend")[\s\S]*$/i;
 const QUOTE_TEXT = /\n(On .+ wrote:|Em .+ escreveu:)\s*\n[\s\S]*$/;
 
 // The HTML part is preferred: Gmail's text part marks bold as *word*, which reads as noise here.
+// Capped (see lib/html-text), since a thread shows every message's body at once.
 export function plainBody(html: string | null, text: string | null): string {
-  if (!html) return tidy((text ?? '').replace(/\r\n/g, '\n').replace(QUOTE_TEXT, ''));
-  const out = html
-    .replace(QUOTE_HTML, '')
-    // Whitespace in HTML source is not content: only tags break lines.
-    .replace(/\s+/g, ' ')
-    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h\d)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"');
-  return tidy(out) || plainBody(null, text);
+  if (!html)
+    return capText(
+      tidy(
+        (text ?? '')
+          .slice(0, MAX_TEXT * 2)
+          .replace(/\r\n/g, '\n')
+          .replace(QUOTE_TEXT, ''),
+      ),
+    );
+  return capText(tidy(htmlToText(html.replace(QUOTE_HTML, '')))) || plainBody(null, text);
 }
 
 const tidy = (s: string) =>

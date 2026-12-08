@@ -14,7 +14,7 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -375,6 +375,7 @@ function Message({ m }: { m: ThreadEmail }) {
   const ms = Date.parse(m.received_at);
   const time = daysAgo(ms) === 0 ? formatTime(ms) : `${formatDay(ms)} · ${formatTime(ms)}`;
   const mine = m.direction === 'outbound';
+  const body = useMemo(() => plainBody(m.html, m.text), [m.html, m.text]);
   return (
     <View style={[styles.msg, { backgroundColor: t.surface, borderColor: t.border }]}>
       <View style={styles.msgHead}>
@@ -392,7 +393,7 @@ function Message({ m }: { m: ThreadEmail }) {
         </Text>
       </View>
       <Text variant="body" sensitive selectable style={{ lineHeight: 22 }}>
-        {plainBody(m.html, m.text)}
+        {body}
       </Text>
       {m.attachments?.map((a) => (
         <View key={a.id} style={[styles.file, { borderColor: t.border, backgroundColor: t.bg }]}>
