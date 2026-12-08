@@ -106,7 +106,7 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
     <a class="wordmark" href="${path(prefix, '')}" aria-label="re:">re<span class="colon">:</span></a>
     <nav class="nav" aria-label="${isPt ? 'Principal' : 'Main'}">
       <a class="nav-wide" href="${path(prefix, '')}#features">${t.nav.features}</a>
-      <a class="nav-wide" href="${path(prefix, '')}#pricing">${t.nav.pricing}</a>
+      <a class="nav-wide" href="${path(prefix, '')}#open-source">${t.nav.openSource}</a>
       <a${hero ? ' class="nav-wide"' : ''} href="${path(prefix, 'docs')}"${docs ? ' aria-current="page"' : ''}>${t.nav.docs}</a>
       <a${hero || docs ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
       <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'English' : 'Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
@@ -125,7 +125,7 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
     </div>
     <nav aria-label="${f.product}"><h2>${f.product}</h2><ul>
       <li><a href="${path(prefix, '')}#features">${f.features}</a></li>
-      <li><a href="${path(prefix, '')}#pricing">${f.pricing}</a></li>
+      <li><a href="${path(prefix, '')}#open-source">${f.openSource}</a></li>
       <li><a href="${path(prefix, 'docs')}">${t.nav.docs}</a></li>
       <li><a href="${path(prefix, 'support')}"${cur('support')}>${f.support}</a></li>
       <li><a href="${cfg.feedbackBoardUrl}" target="_blank" rel="noopener">${f.feedback}</a></li>
@@ -298,17 +298,14 @@ function landing(L) {
   </div>
 </div></div></section>
 
-<section class="block" id="pricing"><div class="wrap">
-  <div class="block-head" data-reveal><div class="kicker">${x.pricingKicker}</div><h2 class="section">${x.pricingH}</h2><p class="lede">${x.pricingP}</p></div>
-  <div class="plans">
-    ${x.plans.map((p, i) => `<article class="plan${i ? ' pro' : ''}" data-reveal style="--d:${i * 90}ms">
-      <div class="plan-head"><h3>${p.name}</h3><span class="tag">${p.tag}</span></div>
-      <div class="price"><b>${p.price}</b>${p.old ? `<s>${p.old}</s>` : ''}${p.unit ? `<span>${p.unit}</span>` : ''}</div>
-      <ul>${p.items.map((it) => `<li>${check}${it}</li>`).join('')}</ul>
-      <a class="btn ${i ? 'btn-primary' : 'btn-secondary'}" href="#download">${p.cta}</a>
-    </article>`).join('')}
-  </div>
-  <p class="note">${x.pricingNote}</p>
+<section class="block" id="open-source"><div class="wrap">
+  <div class="block-head" data-reveal><div class="kicker">${x.oss.kicker}</div><h2 class="section">${x.oss.h}</h2><p class="lede">${x.oss.p}</p></div>
+  <article class="oss-card" data-reveal>
+    <div class="oss-head"><h3>${x.oss.card.t}</h3><span class="tag">${x.oss.card.tag}</span></div>
+    <ul>${x.oss.card.items.map((it) => `<li>${check}${it}</li>`).join('')}</ul>
+    ${cfg.repoUrl ? `<a class="btn btn-primary" href="${cfg.repoUrl}" target="_blank" rel="noopener">${icon('M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4 M9 18c-4.51 2-5-2-7-2', 18)}<span>${x.oss.repo}</span></a>` : '<!-- TODO: repoUrl in site.config.mjs; the GitHub button shows up once it is set -->'}
+  </article>
+  <p class="note">${x.oss.note}</p>
 </div></section>
 
 <section class="block" id="faq" style="padding-top:0"><div class="wrap"><div class="faq-grid">

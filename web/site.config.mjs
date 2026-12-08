@@ -10,11 +10,14 @@ export default {
   ownerName: 'OPrimoDev',
   contactEmail: 'apps@oprimo.dev',
   dpoName: 'OPrimoDev',
-  legalUpdated: '2026-10-17', // date the current privacy policy and terms were published
+  legalUpdated: '2026-12-01', // date the current privacy policy and terms were published
 
   // Store links. Leave null until the listings are public; buttons then point to #download.
   appStoreUrl: null, // TODO: https://apps.apple.com/app/id6823974164
   playStoreUrl: null, // TODO: https://play.google.com/store/apps/details?id=dev.oprimo.re
+
+  // Source code. Leave null until the repo is public; GitHub links are hidden until then.
+  repoUrl: null, // TODO: GitHub repo URL once public
 
   // Host the Resend webhooks point at (shown in privacy and support copy).
   relayHost: 'relay.tryre.dev', // TODO: confirm once re-relay has its domain

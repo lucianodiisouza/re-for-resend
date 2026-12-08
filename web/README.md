@@ -47,7 +47,7 @@ Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. 
 
 Search for `TODO` and `[` placeholders. Values still in brackets show up highlighted in orange on the page.
 
-- `site.config.mjs`: `appStoreUrl`, `playStoreUrl`, `relayHost` (confirm `relay.tryre.dev`), `statusUrl`. When the legal texts change, bump `legalUpdated`.
+- `site.config.mjs`: `appStoreUrl`, `playStoreUrl`, `repoUrl` (GitHub links stay hidden while null), `relayHost` (confirm `relay.tryre.dev`), `statusUrl`. When the legal texts change, bump `legalUpdated`.
 - `src/content.mjs` (HTML comments, not rendered): relay event and log retention; the legal basis for analytics if it becomes opt-in.
 - The legal texts are a good-faith draft, not legal advice. Have them reviewed before launch.
 

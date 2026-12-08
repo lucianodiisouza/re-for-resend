@@ -12,12 +12,12 @@ const ICONS = {
 
 export const pt = (c) => ({
   lang: 'pt-BR',
-  nav: { features: 'Recursos', pricing: 'Preço', support: 'Suporte', docs: 'Docs', download: 'Baixar', theme: 'Tema', skip: 'Pular para o conteúdo' },
+  nav: { features: 'Recursos', openSource: 'Código aberto', support: 'Suporte', docs: 'Docs', download: 'Baixar', theme: 'Tema', skip: 'Pular para o conteúdo' },
   footer: {
     tagline: 'Feito no Brasil, pra quem responde pelo envio. re: não é afiliado à Resend.',
     otherLang: 'In English',
     product: 'Produto', legal: 'Legal', moreApps: 'Mais apps', morePrimo: 'Mais do Primo', social: 'Redes',
-    features: 'Recursos', pricing: 'Preço', support: 'Suporte', feedback: 'Quadro de feedback',
+    features: 'Recursos', openSource: 'Código aberto', support: 'Suporte', feedback: 'Quadro de feedback',
     terms: 'Termos', privacy: 'Privacidade',
     apps: ['Um Dock por mesa', 'Wallpapers vivos', 'Câmera para creators no iPhone', 'Teleprompter no notch', 'Câmera para gravar a tela', 'Foco e tarefas no notch', 'Finanças pessoais', 'Feedback boards para times de produto'],
     primo: ['Media kit e brand book', 'Roadmaps de programação em português', 'Uso de IA no Brasil', 'Planning poker open source', 'Catálogo completo, open source', 'O Primo Dev'],
@@ -33,7 +33,7 @@ export const pt = (c) => ({
     lede: 'Bounce em tempo real, inbox, domínios e DNS. Entre com a sua conta Resend, sem colar API key.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
     soon: 'Em breve',
-    disclaimer: 'Grátis, com re: Pro opcional. re: não é um app oficial da Resend.',
+    disclaimer: 'Grátis e open source. re: não é um app oficial da Resend.',
     island: [
       { t: 'Bounce em empresa-x.com.br', b: '3 na última hora' },
       { t: 'Nova mensagem em suporte@', b: 'Re: proposta de parceria' },
@@ -52,18 +52,18 @@ export const pt = (c) => ({
     pushP: 'Push com ação direta: suprima os endereços sem abrir o app. Widget e tela de bloqueio mostram a taxa do dia.',
     notif: { t: 'Bounce em empresa-x.com.br', when: 'agora', b: '<b>3</b> bounces na última hora · Confirme seu email' },
     widget: { sent: 'Enviados hoje' },
-    pricingKicker: 'Preço',
-    pricingH: 'Sem assinatura.',
-    pricingP: 'Grátis pra sempre com 1 time. 7 dias de Pro completo ao instalar. Depois, você escolhe.',
-    plans: [
-      { name: 'Grátis', tag: 'pra sempre', price: 'R$ 0', old: '', unit: '', items: ['Todas as telas e ações', '1 time', 'Push por evento, liga e desliga', 'Revogar key e suprimir endereço'], cta: 'Baixar grátis' },
-      { name: 're: Pro', tag: 'compra única · lançamento', price: 'R$ 39,90', old: 'R$ 49,90', unit: 'vitalício', items: ['Vários times', 'Widgets, Live Activity e tela de bloqueio', 'Limite de bounce, não perturbe e modo plantão', 'Suprimir e responder pela notificação', 'Siri, Atalhos e ícones alternativos'], cta: 'Testar 7 dias ao instalar' },
-    ],
-    pricingNote: 'Revogar key e suprimir endereço são sempre grátis. Preço de lançamento R$ 39,90, depois R$ 49,90.',
+    oss: {
+      kicker: 'Grátis e aberto',
+      h: 'Grátis. Código aberto.',
+      p: 'Tudo liberado pra todo mundo. Sem conta, sem assinatura, sem compra. O código está no GitHub e você pode rodar o seu próprio relay.',
+      card: { t: 'Tudo incluído', tag: 'pra todo mundo', items: ['Todas as telas e ações', 'Vários times', 'Limite de bounce, não perturbe e modo plantão', 'Suprimir e responder pela notificação', 'Widgets, Live Activity e tela de bloqueio', 'Siri, Atalhos e ícones alternativos'] },
+      repo: 'Ver o código no GitHub',
+      note: 'Quer usar o seu próprio relay ou compilar o app? Veja <a href="/docs/self-host">Rodar o seu próprio</a>.',
+    },
     faqKicker: 'Perguntas',
     faqH: 'Antes de instalar',
     faqMore: 'Mais respostas no suporte',
-    midCta: { t: 'Pronto pra largar o dashboard no celular?', b: 'Grátis pra sempre com 1 time. Pro completo nos 7 primeiros dias.', a: 'Quero o re:', docs: 'Ver a documentação' },
+    midCta: { t: 'Pronto pra largar o dashboard no celular?', b: 'Grátis, sem conta e sem limite de times. Código aberto.', a: 'Quero o re:', docs: 'Ver a documentação' },
     final: {
       kicker: 'Em breve',
       h: 'Pare de abrir o dashboard pra saber se deu bounce.',
@@ -74,7 +74,7 @@ export const pt = (c) => ({
     faq: [
       { q: 'É oficial da Resend?', a: 'Não. O re: é independente. Usa a API pública e o login OAuth da Resend, sem relação comercial com a empresa.' },
       { q: 'O que o re: guarda?', a: 'No celular, o token OAuth, no armazenamento seguro do sistema. No relay de push, só o token de push do aparelho, suas preferências de alerta e o signing secret do webhook. Conteúdo de email não é armazenado.' },
-      { q: 'Funciona com vários times?', a: 'Sim, no re: Pro. No grátis você usa 1 time. Cada time tem os próprios alertas e você troca em um toque.' },
+      { q: 'Funciona com vários times?', a: 'Sim, e é grátis. Cada time tem os próprios alertas e você troca em um toque.' },
     ],
   },
 
@@ -91,8 +91,7 @@ export const pt = (c) => ({
         ['Token de acesso da Resend', 'Gerado no login OAuth. Fica só no seu aparelho, no Keychain (iOS) ou Keystore (Android). Nunca é enviado ao relay nem a qualquer servidor nosso.'],
         ['Cache local', 'Listas de emails, domínios e métricas, guardadas no aparelho pra reduzir chamadas à API. Apagado ao sair da conta.'],
         ['Dados do relay', 'Token de push do aparelho, idioma, ID do time e do webhook, preferências de alerta (eventos, limite de bounce, não perturbe, fuso) e o signing secret do webhook.'],
-        ['Status do re: Pro', 'ID da transação e do produto da compra, e a data de início do teste, pra liberar o Pro.'],
-        ['Analytics de produto', 'Eventos de uso do app (por exemplo, tela aberta, filtro trocado ou alerta ligado), com um identificador aleatório do aparelho e um código do time derivado por hash (não dá para voltar ao id do time). As telas são registradas pelo modelo da rota, sem ids. Os eventos vão para o PostHog e para o Google Analytics for Firebase, sem identificador de publicidade (IDFA/AAID) e sem sinais de anúncio. Nunca incluem conteúdo de email, endereços, assuntos, domínios ou tokens. Dá para desligar em Ajustes > Privacidade > Compartilhar dados de uso.'],
+        ['Analytics de produto', 'Eventos de uso do app (por exemplo, tela aberta, filtro trocado ou alerta ligado), com um identificador aleatório do aparelho e um código do time derivado por hash (não dá para voltar ao id do time). As telas são registradas pelo modelo da rota, sem ids. Os eventos vão para o PostHog, sem identificador de publicidade (IDFA/AAID) e sem sinais de anúncio. Nunca incluem conteúdo de email, endereços, assuntos, domínios ou tokens. Dá para desligar em Ajustes > Privacidade > Compartilhar dados de uso.'],
       ] },
       { id: 'nao-coletamos', t: 'O que não coletamos', p: ['O conteúdo dos seus emails, threads e contatos é lido direto da API da Resend pelo app e exibido no aparelho. Ele não passa por servidores nossos.'], list: [
         ['Conteúdo de email', 'Assunto, corpo, anexos e endereços de destinatário não são armazenados por nós.'],
@@ -105,14 +104,12 @@ export const pt = (c) => ({
       ] },
       { id: 'terceiros', t: 'Serviços de terceiros', p: ['Usamos poucos fornecedores, cada um só pro que está descrito:'], list: [
         ['Resend', 'Login OAuth e toda a API. Os dados da sua conta seguem a política da própria Resend.'],
-        ['Apple, Google e Expo', 'Entrega de push (APNs, FCM, Expo Push) e processamento das compras na App Store e no Google Play.'],
+        ['Apple, Google e Expo', 'Entrega de push (APNs, FCM, Expo Push).'],
         ['PostHog', 'Analytics de produto descrito acima, sem dados de email.'],
-        ['Google (Firebase Analytics)', 'O mesmo analytics de produto, sem dados de email e sem identificador de publicidade.'],
-        ['Vercel e Railway', 'Hospedagem deste site (Vercel) e do relay (Railway).'],
+        ['Vercel e Hetzner', 'Hospedagem deste site (Vercel) e do relay (servidor na Hetzner).'],
         ['fdbk.online', 'Widget de sugestões e bugs neste site e no app. O que você escreve nele, e o email se você informar, fica no fdbk.online.'],
         ['Google Fonts', 'Fontes deste site. O navegador baixa os arquivos do Google, que recebe o seu IP.'],
       ] },
-      { id: 'compras', t: 'Compras', p: ['O re: Pro é vendido pela App Store e pelo Google Play. O pagamento é processado pela Apple ou pelo Google. Recebemos só a confirmação da compra (ID da transação e produto), validada pelo relay junto à loja, pra liberar o Pro. Não temos acesso a dados de cartão.'] },
       { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se o analytics virar opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
         ['Acesso e portabilidade', 'Peça uma cópia dos dados do relay ligados ao seu aparelho.'],
         ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay. A exclusão é imediata. Desinstalar o app apaga o token e o cache local.'],
@@ -124,16 +121,16 @@ export const pt = (c) => ({
 
   terms: {
     title: 'Termos de Uso · re:',
-    description: 'Termos de uso do app re: e do re: Pro.',
+    description: 'Termos de uso do app re:, grátis e open source.',
     kicker: 'Legal',
     h1: 'Termos de Uso',
     meta: `Última atualização: ${v(c.legalUpdated)} · Fornecedor: ${v(c.ownerName)} (pessoa física) · Contato: ${mail(c)}`,
     toc: 'Nesta página',
-    intro: 'Estes termos valem pro uso do app re: e do re: Pro. Ao usar o app, você concorda com eles. O re: é independente e não é afiliado à Resend.',
+    intro: 'Estes termos valem pro uso do app re:. Ao usar o app, você concorda com eles. O re: é independente e não é afiliado à Resend.',
     sections: [
       { id: 'servico', t: 'O serviço', p: ['O re: é um cliente da API da Resend. Ele mostra e altera dados da sua conta Resend usando o acesso que você autoriza no login OAuth, e envia notificações pelo relay descrito na <a href="privacy">Política de Privacidade</a>.', 'O uso da sua conta Resend continua sujeito aos termos da Resend. Limites, cobrança e disponibilidade da API são da Resend.'] },
       { id: 'conta', t: 'Sua conta e suas ações', p: ['Você é responsável pelo que faz na sua conta Resend pelo app, como enviar emails, apagar domínios, revogar API keys ou suprimir endereços. Ações destrutivas pedem confirmação, mas são executadas na Resend e podem não ter volta.', 'Você pode revogar o acesso do re: a qualquer momento no painel da Resend ou saindo da conta no app.'] },
-      { id: 'pro', t: 're: Pro', p: ['O re: Pro é uma compra única, vitalícia, vendida pela App Store ou pelo Google Play. Ao instalar, você tem 7 dias de Pro completo sem cobrança. Depois, o app volta ao plano grátis até a compra.', '"Vitalício" significa enquanto o app for mantido e distribuído nas lojas. Reembolsos seguem as regras da Apple ou do Google, que processam o pagamento. A compra é restaurada com a mesma conta Apple ou Google.'] },
+      { id: 'codigo', t: 'Grátis e código aberto', p: [`O re: é grátis. Não tem compra, assinatura nem recurso pago. O código-fonte do app e do relay é aberto, sob a licença open source publicada no repositório${c.repoUrl ? ` (<a href="${c.repoUrl}">GitHub</a>)` : ''}, e copiar, modificar ou redistribuir o código segue essa licença.`, 'Estes termos valem pro app que publicamos na App Store e no Google Play e pro relay que operamos. Um build ou relay que você compila e roda por conta própria fica sob a sua responsabilidade.'] },
       { id: 'disponibilidade', t: 'Disponibilidade', p: ['O app depende da API da Resend, das lojas e dos serviços de push. Notificações podem atrasar ou falhar. Não use o re: como único meio de monitorar algo crítico.', 'Recursos em beta da Resend, como Inboxes, podem mudar ou sair do ar sem aviso, por decisão da Resend.'] },
       { id: 'uso', t: 'Uso aceitável', p: ['Não use o re: pra enviar spam, burlar limites da Resend, atacar o relay ou fazer engenharia reversa pra prejudicar o serviço ou outros usuários.'] },
       { id: 'garantias', t: 'Garantias e responsabilidade', p: ['O app é fornecido "no estado em que se encontra". Na extensão permitida pela lei, não respondemos por perdas indiretas, como emails não entregues ou dados apagados por ações feitas na sua conta. Nada aqui limita direitos do consumidor garantidos pelo Código de Defesa do Consumidor.'] },
@@ -144,7 +141,7 @@ export const pt = (c) => ({
 
   support: {
     title: 'Suporte · re:',
-    description: 'Ajuda com notificações, login, Inbox e re: Pro.',
+    description: 'Ajuda com notificações, login, Inbox e como rodar o seu próprio relay.',
     h1: 'Como podemos ajudar?',
     searchLabel: 'Buscar na ajuda',
     searchPh: 'Ex.: notificação, sessão expirada, Inbox',
@@ -155,7 +152,7 @@ export const pt = (c) => ({
       { q: 'Não recebo notificações de bounce', a: 'Abra Mais, Alertas e confira se o evento está ligado. Se aparecer Alertas desconectados, toque em Reconectar: o app recria o webhook na sua conta Resend. Confira também se as notificações do re: estão permitidas nos ajustes do sistema.' },
       { q: 'Minha sessão expirou', a: 'O acesso renova sozinho. Se a Resend recusar a renovação, por exemplo porque o acesso do re: foi revogado no painel, a sessão expira e é preciso entrar de novo com a Resend. Seus alertas e preferências continuam salvos.' },
       { q: 'Por que não aparece a Inbox?', a: 'Inboxes está em beta privado na Resend. Peça acesso pelo app em Inbox, Pedir acesso. Assim que a Resend liberar pro seu time, a Inbox aparece sem atualizar o app.' },
-      { q: 'Como restauro o re: Pro em outro aparelho?', a: 'Em Ajustes, re: Pro, toque em Restaurar compra usando a mesma conta Apple ou Google da compra original.' },
+      { q: 'O re: é pago?', a: 'Não. O re: é grátis e open source, com todos os recursos liberados pra todo mundo. Pra rodar o seu próprio relay ou compilar o app, veja <a href="/docs/self-host">Rodar o seu próprio</a>.' },
       { q: 'O app diz que meu acesso é só de envio', a: 'No login você autorizou apenas emails:send. Listas, domínios e alertas precisam de full_access. Saia e entre de novo marcando acesso completo.' },
       { q: 'Como removo o webhook do re: da minha conta?', a: `Sair do time no app remove o webhook e apaga os dados do relay. Você também pode apagar na Resend o webhook que aponta pra <span class="mono">${c.relayHost}</span>.` },
       { q: 'O re: vê o conteúdo dos meus emails?', a: 'Só o app no seu aparelho, direto da API da Resend. O relay recebe eventos de webhook pra montar a notificação, não guarda conteúdo de email e nunca recebe o seu token.' },
@@ -173,18 +170,18 @@ export const pt = (c) => ({
     menu: 'Menu da documentação', onPage: 'Nesta página', prev: 'Anterior', next: 'Próximo',
     search: 'Buscar na documentação', searchPh: 'Buscar…', searchEmpty: 'Nada encontrado.', copy: 'Copiar', copied: 'Copiado',
     helpful: 'Faltou algo nesta página?', helpfulLink: 'Conte no quadro de feedback',
-    cta: { t: 're: chega em breve', b: 'iOS e Android, grátis com Pro opcional.', a: 'Ver o app' },
+    cta: { t: 're: chega em breve', b: 'iOS e Android, grátis e open source.', a: 'Ver o app' },
   },
 });
 
 export const en = (c) => ({
   lang: 'en',
-  nav: { features: 'Features', pricing: 'Pricing', support: 'Support', docs: 'Docs', download: 'Download', theme: 'Theme', skip: 'Skip to content' },
+  nav: { features: 'Features', openSource: 'Open source', support: 'Support', docs: 'Docs', download: 'Download', theme: 'Theme', skip: 'Skip to content' },
   footer: {
     tagline: 'Made in Brazil, for whoever answers for deliverability. re: is not affiliated with Resend.',
     otherLang: 'Em português',
     product: 'Product', legal: 'Legal', moreApps: 'More apps', morePrimo: 'More from Primo', social: 'Social',
-    features: 'Features', pricing: 'Pricing', support: 'Support', feedback: 'Feedback board',
+    features: 'Features', openSource: 'Open source', support: 'Support', feedback: 'Feedback board',
     terms: 'Terms', privacy: 'Privacy',
     apps: ['A Dock per workspace', 'Living wallpapers', 'A camera for creators on iPhone', 'Teleprompter in the notch', 'Camera overlay for creators', 'Focus and tasks in the notch', 'Personal finance', 'Feedback boards for product teams'],
     primo: ['Media kit and brand book', 'Coding roadmaps in Portuguese', 'How Brazil uses AI', 'Open-source planning poker', 'Full catalog, open source', 'O Primo Dev'],
@@ -200,7 +197,7 @@ export const en = (c) => ({
     lede: 'Real-time bounces, inbox, domains and DNS. Sign in with your Resend account. No API key to paste.',
     stores: [{ k: 'iPhone', n: 'App Store' }, { k: 'Android', n: 'Google Play' }],
     soon: 'Soon',
-    disclaimer: 'Free, with optional re: Pro. re: is not an official Resend app.',
+    disclaimer: 'Free and open source. re: is not an official Resend app.',
     island: [
       { t: 'Bounces on empresa-x.com.br', b: '3 in the last hour' },
       { t: 'New message in support@', b: 'Re: partnership proposal' },
@@ -219,18 +216,18 @@ export const en = (c) => ({
     pushP: 'Actionable push: suppress addresses without opening the app. Widgets and the lock screen show today’s rate.',
     notif: { t: 'Bounces on empresa-x.com.br', when: 'now', b: '<b>3</b> bounces in the last hour · Confirm your email' },
     widget: { sent: 'Sent today' },
-    pricingKicker: 'Pricing',
-    pricingH: 'No subscription.',
-    pricingP: 'Free forever with 1 team. 7 days of full Pro when you install. Then it’s your call.',
-    plans: [
-      { name: 'Free', tag: 'forever', price: '$0', old: '', unit: '', items: ['Every screen and action', '1 team', 'Push per event, on or off', 'Revoke keys and suppress addresses'], cta: 'Download free' },
-      { name: 're: Pro', tag: 'one-time · launch price', price: '$9.99', old: '$14.99', unit: 'lifetime', items: ['Multiple teams', 'Widgets, Live Activity and lock screen', 'Bounce threshold, do not disturb and on-call mode', 'Suppress and reply from the notification', 'Siri, Shortcuts and alternate icons'], cta: 'Try it free for 7 days' },
-    ],
-    pricingNote: 'Revoking keys and suppressing addresses are always free. Launch price $9.99, then $14.99. Local prices are set by the store.',
+    oss: {
+      kicker: 'Free and open',
+      h: 'Free. Open source.',
+      p: 'Everything unlocked for everyone. No account, no subscription, no purchase. The code is on GitHub and you can run your own relay.',
+      card: { t: 'Everything included', tag: 'for everyone', items: ['Every screen and action', 'Multiple teams', 'Bounce threshold, do not disturb and on-call mode', 'Suppress and reply from the notification', 'Widgets, Live Activity and lock screen', 'Siri, Shortcuts and alternate icons'] },
+      repo: 'View the code on GitHub',
+      note: 'Want to use your own relay or build the app yourself? See <a href="/en/docs/self-host">Self-hosting</a>.',
+    },
     faqKicker: 'Questions',
     faqH: 'Before you install',
     faqMore: 'More answers in support',
-    midCta: { t: 'Ready to stop opening the dashboard on your phone?', b: 'Free forever with 1 team. Full Pro for your first 7 days.', a: 'Get re:', docs: 'Read the docs' },
+    midCta: { t: 'Ready to stop opening the dashboard on your phone?', b: 'Free, no account and no team limit. Open source.', a: 'Get re:', docs: 'Read the docs' },
     final: {
       kicker: 'Coming soon',
       h: 'Stop opening the dashboard to find out if something bounced.',
@@ -241,7 +238,7 @@ export const en = (c) => ({
     faq: [
       { q: 'Is it official?', a: 'No. re: is independent. It uses Resend’s public API and OAuth sign-in, with no commercial relationship with the company.' },
       { q: 'What does re: store?', a: 'On your phone, the OAuth token, in the system’s secure storage. On the push relay, only the device push token, your alert preferences and the webhook signing secret. Email content is never stored.' },
-      { q: 'Does it work with multiple teams?', a: 'Yes, with re: Pro. Free covers 1 team. Each team has its own alerts and you switch with one tap.' },
+      { q: 'Does it work with multiple teams?', a: 'Yes, for free. Each team has its own alerts and you switch with one tap.' },
     ],
   },
 
@@ -258,8 +255,7 @@ export const en = (c) => ({
         ['Resend access token', 'Created at OAuth sign-in. It stays on your device only, in the Keychain (iOS) or Keystore (Android). It is never sent to the relay or any server of ours.'],
         ['Local cache', 'Email, domain and metric lists kept on the device to reduce API calls. Deleted when you sign out.'],
         ['Relay data', 'Device push token, language, team and webhook IDs, alert preferences (events, bounce threshold, do not disturb, time zone) and the webhook signing secret.'],
-        ['re: Pro status', 'Purchase transaction and product IDs, and the trial start date, to unlock Pro.'],
-        ['Product analytics', 'App usage events (for example, screen opened, filter changed or alert enabled), with a random device identifier and a hashed team code (it cannot be turned back into the team id). Screens are recorded by route template, without ids. Events go to PostHog and Google Analytics for Firebase, with no advertising identifier (IDFA/AAID) and no ad signals. They never include email content, addresses, subjects, domains or tokens. You can turn this off in Settings > Privacy > Share usage data.'],
+        ['Product analytics', 'App usage events (for example, screen opened, filter changed or alert enabled), with a random device identifier and a hashed team code (it cannot be turned back into the team id). Screens are recorded by route template, without ids. Events go to PostHog, with no advertising identifier (IDFA/AAID) and no ad signals. They never include email content, addresses, subjects, domains or tokens. You can turn this off in Settings > Privacy > Share usage data.'],
       ] },
       { id: 'not-collect', t: 'What we don’t collect', p: ['Your emails, threads and contacts are read by the app straight from the Resend API and shown on your device. They do not pass through our servers.'], list: [
         ['Email content', 'Subjects, bodies, attachments and recipient addresses are not stored by us.'],
@@ -272,14 +268,12 @@ export const en = (c) => ({
       ] },
       { id: 'third-parties', t: 'Third-party services', p: ['We use few vendors, each only for what is described:'], list: [
         ['Resend', 'OAuth sign-in and the whole API. Your account data follows Resend’s own policy.'],
-        ['Apple, Google and Expo', 'Push delivery (APNs, FCM, Expo Push) and purchase processing on the App Store and Google Play.'],
+        ['Apple, Google and Expo', 'Push delivery (APNs, FCM, Expo Push).'],
         ['PostHog', 'The product analytics described above, with no email data.'],
-        ['Google (Firebase Analytics)', 'The same product analytics, with no email data and no advertising identifier.'],
-        ['Vercel and Railway', 'Hosting for this website (Vercel) and the relay (Railway).'],
+        ['Vercel and Hetzner', 'Hosting for this website (Vercel) and the relay (a server at Hetzner).'],
         ['fdbk.online', 'Feedback and bug widget on this site and in the app. What you write there, and your email if you provide it, is stored by fdbk.online.'],
         ['Google Fonts', 'This site’s fonts. Your browser downloads them from Google, which receives your IP address.'],
       ] },
-      { id: 'purchases', t: 'Purchases', p: ['re: Pro is sold through the App Store and Google Play. Apple or Google processes the payment. We only receive the purchase confirmation (transaction and product IDs), validated by the relay with the store, to unlock Pro. We have no access to card data.'] },
       { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics becomes opt-in, switch the basis to consent -->'], list: [
         ['Access and portability', 'Ask for a copy of the relay data tied to your device.'],
         ['Correction and deletion', 'In More, Alerts, tap Erase my relay data. Deletion is immediate. Uninstalling the app removes the token and local cache.'],
@@ -291,16 +285,16 @@ export const en = (c) => ({
 
   terms: {
     title: 'Terms of Use · re:',
-    description: 'Terms of use for the re: app and re: Pro.',
+    description: 'Terms of use for the re: app, free and open source.',
     kicker: 'Legal',
     h1: 'Terms of Use',
     meta: `Last updated: ${v(c.legalUpdated)} · Provider: ${v(c.ownerName)} (individual) · Contact: ${mail(c)}`,
     toc: 'On this page',
-    intro: 'These terms cover your use of the re: app and re: Pro. By using the app, you agree to them. re: is independent and not affiliated with Resend.',
+    intro: 'These terms cover your use of the re: app. By using the app, you agree to them. re: is independent and not affiliated with Resend.',
     sections: [
       { id: 'service', t: 'The service', p: ['re: is a client for the Resend API. It shows and changes data in your Resend account using the access you grant at OAuth sign-in, and sends notifications through the relay described in the <a href="privacy">Privacy Policy</a>.', 'Your use of your Resend account remains subject to Resend’s terms. API limits, billing and availability are Resend’s.'] },
       { id: 'account', t: 'Your account and your actions', p: ['You are responsible for what you do in your Resend account through the app, such as sending email, deleting domains, revoking API keys or suppressing addresses. Destructive actions ask for confirmation, but they run on Resend and may not be reversible.', 'You can revoke re:’s access at any time in the Resend dashboard or by signing out in the app.'] },
-      { id: 'pro', t: 're: Pro', p: ['re: Pro is a one-time, lifetime purchase sold through the App Store or Google Play. When you install, you get 7 days of full Pro at no charge. After that, the app returns to the free plan until you buy.', '“Lifetime” means for as long as the app is maintained and distributed in the stores. Refunds follow Apple’s or Google’s rules, as they process the payment. Purchases are restored with the same Apple or Google account.'] },
+      { id: 'source', t: 'Free and open source', p: [`re: is free. There are no purchases, subscriptions or paid features. The source code of the app and the relay is open, under the open-source license published in the repository${c.repoUrl ? ` (<a href="${c.repoUrl}">GitHub</a>)` : ''}, and copying, modifying or redistributing the code follows that license.`, 'These terms cover the app we publish on the App Store and Google Play and the relay we operate. A build or relay you compile and run yourself is your own responsibility.'] },
       { id: 'availability', t: 'Availability', p: ['The app depends on the Resend API, the app stores and push services. Notifications may be delayed or fail. Don’t use re: as your only way to monitor something critical.', 'Resend beta features, such as Inboxes, may change or go away without notice, at Resend’s discretion.'] },
       { id: 'use', t: 'Acceptable use', p: ['Don’t use re: to send spam, get around Resend’s limits, attack the relay, or reverse engineer it to harm the service or other users.'] },
       { id: 'warranty', t: 'Warranty and liability', p: ['The app is provided “as is”. To the extent the law allows, we are not liable for indirect losses, such as undelivered email or data deleted by actions taken in your account. Nothing here limits consumer rights you have under applicable law.'] },
@@ -311,7 +305,7 @@ export const en = (c) => ({
 
   support: {
     title: 'Support · re:',
-    description: 'Help with notifications, sign-in, Inbox and re: Pro.',
+    description: 'Help with notifications, sign-in, Inbox and running your own relay.',
     h1: 'How can we help?',
     searchLabel: 'Search help',
     searchPh: 'e.g. notification, session expired, Inbox',
@@ -322,7 +316,7 @@ export const en = (c) => ({
       { q: 'I don’t get bounce notifications', a: 'Open More, Alerts and check that the event is on. If you see Alerts disconnected, tap Reconnect: the app recreates the webhook in your Resend account. Also check that notifications for re: are allowed in system settings.' },
       { q: 'My session expired', a: 'Access renews on its own. If Resend refuses the renewal, for example because re:’s access was revoked in the dashboard, the session expires and you need to sign in with Resend again. Your alerts and preferences stay saved.' },
       { q: 'Why don’t I see the Inbox?', a: 'Inboxes is in private beta at Resend. Request access in the app under Inbox, Request access. As soon as Resend enables it for your team, the Inbox shows up without an app update.' },
-      { q: 'How do I restore re: Pro on another device?', a: 'In Settings, re: Pro, tap Restore purchase using the same Apple or Google account as the original purchase.' },
+      { q: 'Does re: cost anything?', a: 'No. re: is free and open source, with every feature unlocked for everyone. To run your own relay or build the app yourself, see <a href="/en/docs/self-host">Self-hosting</a>.' },
       { q: 'The app says my access is send-only', a: 'At sign-in you granted only emails:send. Lists, domains and alerts need full_access. Sign out and sign in again choosing full access.' },
       { q: 'How do I remove re:’s webhook from my account?', a: `Leaving the team in the app removes the webhook and deletes the relay data. You can also delete, in Resend, the webhook pointing to <span class="mono">${c.relayHost}</span>.` },
       { q: 'Can re: see my email content?', a: 'Only the app on your device, straight from the Resend API. The relay receives webhook events to build the notification, stores no email content and never receives your token.' },
@@ -340,6 +334,6 @@ export const en = (c) => ({
     menu: 'Docs menu', onPage: 'On this page', prev: 'Previous', next: 'Next',
     search: 'Search the docs', searchPh: 'Search…', searchEmpty: 'No results.', copy: 'Copy', copied: 'Copied',
     helpful: 'Missing something on this page?', helpfulLink: 'Tell us on the feedback board',
-    cta: { t: 're: is coming soon', b: 'iOS and Android, free with optional Pro.', a: 'See the app' },
+    cta: { t: 're: is coming soon', b: 'iOS and Android, free and open source.', a: 'See the app' },
   },
 });

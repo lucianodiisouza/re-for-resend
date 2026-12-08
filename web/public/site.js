@@ -39,7 +39,7 @@
   document.querySelectorAll('[data-reveal]').forEach(function (el) { io ? io.observe(el) : el.classList.add('in'); });
 
   // Cursor spotlight on cards.
-  if (fine) document.querySelectorAll('.feature, .plan').forEach(function (el) {
+  if (fine) document.querySelectorAll('.feature, .oss-card').forEach(function (el) {
     el.addEventListener('pointermove', function (e) {
       var r = el.getBoundingClientRect();
       el.style.setProperty('--mx', e.clientX - r.left + 'px');

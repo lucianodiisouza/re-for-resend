@@ -6,8 +6,8 @@ export default (c) => ({
     label: 'Documentação',
     groups: [
       { t: 'Começo', pages: ['index', 'getting-started', 'sign-in'] },
-      { t: 'Recursos', pages: ['alerts', 'inbox', 'domains', 'widgets', 'pro'] },
-      { t: 'Referência', pages: ['rate-limits', 'security', 'troubleshooting'] },
+      { t: 'Recursos', pages: ['alerts', 'inbox', 'domains', 'widgets'] },
+      { t: 'Referência', pages: ['rate-limits', 'security', 'self-host', 'troubleshooting'] },
     ],
     pages: {
       index: {
@@ -35,8 +35,8 @@ export default (c) => ({
 <h2 id="platforms">Plataformas</h2>
 <p>iPhone (App Store) e Android (Google Play), com o mesmo layout nas duas. O app está em português e inglês, troca de idioma na hora em <strong>Ajustes › Idioma</strong> e tem tema escuro (padrão), claro ou do sistema. As lojas ainda não estão no ar.</p>
 
-<h2 id="free-and-pro">Grátis e re: Pro</h2>
-<p>O plano grátis tem todas as telas e ações com 1 time, e push por evento. O re: Pro é uma compra única, vitalícia, que libera vários times, widgets e Live Activity, regras avançadas de alerta, ações na notificação, Siri e Atalhos e ícones alternativos. Todo mundo começa com 7 dias de Pro completo ao instalar. Detalhes em <a href="/docs/pro">re: Pro</a>.</p>
+<h2 id="free-and-open">Grátis e open source</h2>
+<p>O re: é grátis, com tudo liberado pra todo mundo: vários times, widgets e Live Activity, regras avançadas de alerta, ações na notificação, Siri e Atalhos e ícones alternativos. Sem conta, sem assinatura e sem compra. O código é aberto, e dá pra rodar o seu próprio relay. Veja <a href="/docs/self-host">Rodar o seu próprio</a>.</p>
 
 <h2 id="next-steps">Próximos passos</h2>
 <div class="cards">
@@ -46,9 +46,9 @@ export default (c) => ({
   <a class="card" href="/docs/inbox"><b>Inbox</b><span>Inboxes da Resend, em beta privado</span></a>
   <a class="card" href="/docs/domains"><b>Domínios e DNS</b><span>Status, registros e verificação</span></a>
   <a class="card" href="/docs/widgets"><b>Widgets e Live Activity</b><span>Métricas na tela inicial e de bloqueio</span></a>
-  <a class="card" href="/docs/pro"><b>re: Pro</b><span>O que o Pro libera, teste e restauração</span></a>
   <a class="card" href="/docs/rate-limits"><b>Rate limits</b><span>Como o re: divide o limite com a sua produção</span></a>
   <a class="card" href="/docs/security"><b>Segurança e privacidade</b><span>Pra onde vai cada dado</span></a>
+  <a class="card" href="/docs/self-host"><b>Rodar o seu próprio</b><span>Build próprio do app e relay seu</span></a>
   <a class="card" href="/docs/troubleshooting"><b>Solução de problemas</b><span>Sintoma, causa e o que fazer</span></a>
 </div>
 `,
@@ -76,10 +76,10 @@ export default (c) => ({
 <h2 id="onboarding">Onboarding</h2>
 <p>São quatro telas, todas puláveis:</p>
 <ol>
-  <li><strong>O que encontramos.</strong> Domínios verificados e pendentes, envios dos últimos 7 dias e se a conta tem inbox. Aqui começa o teste de 7 dias do re: Pro, sem cartão e sem cadastro.</li>
+  <li><strong>O que encontramos.</strong> Domínios verificados e pendentes, envios dos últimos 7 dias e se a conta tem inbox.</li>
   <li><strong>Notificações.</strong> O app pede permissão de notificação e cria na sua conta um webhook que aponta pro relay (<code>${c.relayHost}</code>).</li>
-  <li><strong>Eventos.</strong> Os eventos recomendados já vêm marcados. As regras (limite de bounce, não perturbe) ficam liberadas durante o teste.</li>
-  <li><strong>Tudo pronto.</strong> Mostra até quando vai o teste do Pro. Sem cobrança automática: no 8º dia você escolhe.</li>
+  <li><strong>Eventos.</strong> Os eventos recomendados já vêm marcados. As regras (limite de bounce, não perturbe) ficam em <strong>Mais › Alertas</strong>.</li>
+  <li><strong>Tudo pronto.</strong> Um tour rápido por regras de alerta, widgets e vários times, e o botão <strong>Abrir o re:</strong>.</li>
 </ol>
 
 <h2 id="notification-permission">Permissão de notificação</h2>
@@ -136,7 +136,7 @@ export default (c) => ({
 
       alerts: {
         title: 'Alertas e push',
-        description: 'Como o re: transforma webhooks da Resend em push: os cinco eventos, o relay, verificação svix, regras do Pro e como remover tudo.',
+        description: 'Como o re: transforma webhooks da Resend em push: os cinco eventos, o relay, verificação svix, regras avançadas e como remover tudo.',
         lead: 'A Resend não manda push. O re: cria um webhook na sua conta e um relay transforma cada evento em notificação.',
         body: `
 <h2 id="events">Eventos</h2>
@@ -150,7 +150,7 @@ export default (c) => ({
     <tr><td><code>domain.updated</code></td><td>Domínio alterado</td><td>O status de um domínio mudou, por exemplo de pendente pra verificado.</td></tr>
   </tbody>
 </table>
-<p>Ligue e desligue cada um em <strong>Mais › Alertas</strong>. Isso é grátis.</p>
+<p>Ligue e desligue cada um em <strong>Mais › Alertas</strong>.</p>
 
 <h2 id="how-it-works">Como funciona</h2>
 <ol class="steps">
@@ -169,14 +169,13 @@ export default (c) => ({
 <p><strong>Nunca guarda</strong> o seu token da Resend nem conteúdo de email. O evento fica só até a notificação sair. O push leva o mínimo pra ser útil.</p>
 <!-- TODO: privacidade diz que o push leva domínio, contagem e assunto; a tela Alertas e relay do app diz “só o tipo do evento e o ID”. Alinhar. -->
 
-<h2 id="rules">Regras avançadas (Pro)</h2>
+<h2 id="rules">Regras avançadas</h2>
 <ul>
   <li><strong>Limite de bounce.</strong> Alerta quando a taxa de bounce da última hora passa do valor escolhido, com pelo menos 20 envios na janela.</li>
   <li><strong>Não perturbe.</strong> Silencia por horário e dias da semana. Os eventos do período viram um resumo num horário fixo. Bounce acima do limite pode furar o silêncio, e email recebido de endereços VIP avisa na hora.</li>
   <li><strong>Agrupamento.</strong> Vários eventos parecidos viram uma notificação só.</li>
+  <li><strong>Modo plantão.</strong> Ignora o não perturbe e manda na hora, sem esperar o agrupamento, com prioridade alta: Time Sensitive no iOS e canal “oncall” no Android.</li>
 </ul>
-<!-- TODO: modo plantão está na lista do Pro mas não tem comportamento definido; documentar quando existir -->
-<p>No plano grátis, as regras ficam salvas e pausadas. Os alertas por evento continuam.</p>
 
 <h2 id="disconnected">Alertas desconectados</h2>
 <p>Se o webhook do re: for apagado na sua conta (pelo dashboard ou pela API), nenhum push chega. O app detecta e mostra <strong>Alertas desconectados</strong>. Toque em <strong>Reconectar</strong>: o app cria um webhook novo, com signing secret novo, e manda pro relay.</p>
@@ -217,7 +216,7 @@ export default (c) => ({
 <p>Labels são suas, criadas por inbox, e não se confundem com as cores de status do app.</p>
 
 <h2 id="notifications">Push e resposta pela notificação</h2>
-<p>Ligue o evento <code>inbox.email.received</code> em <strong>Mais › Alertas</strong> pra receber push quando chegar email. No re: Pro, dá pra responder direto da notificação, sem abrir o app.</p>
+<p>Ligue o evento <code>inbox.email.received</code> em <strong>Mais › Alertas</strong> pra receber push quando chegar email. Dá pra responder direto da notificação, sem abrir o app.</p>
 <p>Durante o não perturbe, email de endereços VIP continua avisando na hora.</p>
 
 <h2 id="without-access">Sem acesso</h2>
@@ -279,8 +278,8 @@ export default (c) => ({
 
       widgets: {
         title: 'Widgets e Live Activity',
-        description: 'Widgets, Live Activity e tela de bloqueio do re: Pro: o que mostram, como recebem dados sem renovar o token e como adicionar no iOS e Android.',
-        lead: 'Métricas da conta na tela inicial e na tela de bloqueio. Recurso do re: Pro.',
+        description: 'Widgets, Live Activity e tela de bloqueio do re:: o que mostram, como recebem dados sem renovar o token e como adicionar no iOS e Android.',
+        lead: 'Métricas da conta na tela inicial e na tela de bloqueio.',
         body: `
 <h2 id="what-they-show">O que mostram</h2>
 <p>Os widgets mostram as métricas do dia do time ativo, como enviados hoje e a taxa de bounce, com o horário da última atualização. A Live Activity e a Dynamic Island acompanham um evento em andamento na tela de bloqueio.</p>
@@ -309,53 +308,6 @@ export default (c) => ({
   <li><h3>Abra a lista de widgets</h3><p>Toque e segure num espaço vazio da tela inicial e toque em <strong>Widgets</strong>. O nome exato varia por fabricante.</p></li>
   <li><h3>Escolha o re:</h3><p>Arraste o widget pra tela inicial e ajuste o tamanho.</p></li>
 </ol>
-
-<h2 id="pro">Sem o Pro</h2>
-<p>Widgets, Live Activity e tela de bloqueio são re: Pro e funcionam durante o teste de 7 dias.</p>
-<!-- TODO: definir o que o widget mostra quando o teste acaba sem compra -->
-`,
-      },
-
-      pro: {
-        title: 're: Pro',
-        description: 'O que o re: Pro libera, o teste de 7 dias ao instalar, a compra única vitalícia, o preço de lançamento, restauração e reembolso.',
-        lead: 'Compra única, vitalícia. Sem assinatura.',
-        body: `
-<h2 id="plans">Grátis e Pro</h2>
-<table>
-  <thead><tr><th>Grátis</th><th>re: Pro</th></tr></thead>
-  <tbody>
-    <tr><td>Todas as telas e ações</td><td>Tudo do grátis</td></tr>
-    <tr><td>1 time</td><td>Vários times</td></tr>
-    <tr><td>Push por evento, liga e desliga</td><td>Limite de bounce, não perturbe e modo plantão</td></tr>
-    <tr><td>Revogar key e suprimir endereço</td><td>Suprimir e responder pela notificação</td></tr>
-    <tr><td></td><td>Widgets, Live Activity e tela de bloqueio</td></tr>
-    <tr><td></td><td>Siri, Atalhos e ícones alternativos</td></tr>
-  </tbody>
-</table>
-<p>Ações de segurança, como revogar uma API key ou suprimir um endereço, são sempre grátis.</p>
-
-<h2 id="trial">Teste de 7 dias</h2>
-<p>Ao instalar, você tem 7 dias de Pro completo. Sem cartão e sem cadastro. O app mostra quantos dias faltam e avisa no último dia.</p>
-<p>No 8º dia o app volta pro grátis. Nada é cobrado. As regras de alerta ficam salvas e pausadas, e voltam como estavam se você comprar.</p>
-<p>O teste é controlado pelo relay, por time da Resend e aparelho. Apagar e reinstalar o app, no iPhone ou no Android, não reinicia o teste.</p>
-
-<h2 id="purchase">Compra única</h2>
-<p>O re: Pro é vendido pela App Store e pelo Google Play como compra única. Sem renovação. Vale em todos os seus aparelhos com a mesma conta da loja.</p>
-<p>Preço de lançamento: <strong>R$ 39,90</strong> (depois R$ 49,90) ou <strong>US$ 9,99</strong> (depois US$ 14,99). Em outros países, o preço local é definido pela loja. O valor exibido no app vem da loja.</p>
-<!-- TODO: data de fim do preço de lançamento (~15 dias depois que as lojas aprovarem; sem data fixa) -->
-<p>“Vitalício” significa enquanto o app for mantido e distribuído nas lojas. Veja os <a href="/terms">Termos</a>.</p>
-
-<h2 id="restore">Restaurar a compra</h2>
-<p>Em outro aparelho ou depois de reinstalar, abra <strong>Mais › Ajustes › Restaurar compra</strong>, usando a mesma conta Apple ou Google da compra original. Se nada for encontrado, o app mostra <strong>Nenhuma compra do re: Pro encontrada nesta conta da loja</strong>.</p>
-
-<h2 id="refunds">Reembolso</h2>
-<p>O pagamento é processado pela Apple ou pelo Google, então o reembolso segue as regras da loja:</p>
-<ul>
-  <li>App Store: <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</li>
-  <li>Google Play: pelo histórico de pedidos da sua conta Google.</li>
-</ul>
-<p>Não temos acesso a dados de cartão nem como estornar diretamente.</p>
 `,
       },
 
@@ -385,7 +337,7 @@ x-resend-monthly-quota</code></pre>
 
 <h2 id="usage-screen">Uso da API</h2>
 <p>Em <strong>Mais › Uso da API</strong> você vê o que as últimas respostas disseram: requisições restantes na janela, quando ela renova, quantas requisições o re: fez no último minuto e as cotas de envio do dia e do mês. A cota diária só existe no plano grátis da Resend.</p>
-<p>Com vários times (Pro), cada time tem o próprio limite e a própria cota.</p>
+<p>Com vários times, cada time tem o próprio limite e a própria cota.</p>
 
 <h2 id="cost">Quem paga pelas chamadas</h2>
 <p>As chamadas saem do seu celular, com o seu token, direto pra Resend. Não passam por servidor nosso, então o volume de API não tem custo pra gente e não existe limite artificial do re: em cima do da Resend.</p>
@@ -409,10 +361,10 @@ x-resend-monthly-quota</code></pre>
 <table>
   <thead><tr><th>Onde</th><th>O que fica lá</th><th>O que nunca fica</th></tr></thead>
   <tbody>
-    <tr><td>Seu aparelho</td><td>Tokens OAuth (Keychain/Keystore), cache de listas e métricas, preferências do app, data de início do teste do Pro.</td><td>API keys. O re: não pede nenhuma.</td></tr>
+    <tr><td>Seu aparelho</td><td>Tokens OAuth (Keychain/Keystore), cache de listas e métricas e preferências do app.</td><td>API keys. O re: não pede nenhuma.</td></tr>
     <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Token de push, idioma, ID do time e do webhook, signing secret, preferências de alerta e contadores. Eventos só até o push sair.</td><td>Token da Resend e conteúdo de email.</td></tr>
     <tr><td>Resend</td><td>Sua conta, como sempre: emails, domínios, inboxes e o webhook que o re: cria.</td><td>Nada do re: além do que a API recebe.</td></tr>
-    <tr><td>Analytics (PostHog e Firebase Analytics)</td><td>Eventos de uso (tela aberta, filtro trocado, alerta ligado) com ID aleatório do aparelho e hash do time.</td><td>Conteúdo de email, endereços, assuntos, domínios, tokens e identificador de publicidade.</td></tr>
+    <tr><td>Analytics (PostHog)</td><td>Eventos de uso (tela aberta, filtro trocado, alerta ligado) com ID aleatório do aparelho e hash do time.</td><td>Conteúdo de email, endereços, assuntos, domínios, tokens e identificador de publicidade.</td></tr>
     <tr><td>fdbk.online</td><td>O que você escreve no widget de sugestões e bugs, e o email se você informar.</td><td>Qualquer dado da sua conta Resend.</td></tr>
   </tbody>
 </table>
@@ -422,7 +374,7 @@ x-resend-monthly-quota</code></pre>
 <p>O app fala direto com <code>api.resend.com</code>, com o token do aparelho. Nenhum servidor nosso fica no meio, então emails, threads e contatos nunca passam por nós.</p>
 
 <h2 id="relay-security">Relay</h2>
-<p>O relay só aceita eventos com assinatura <code>svix-*</code> válida pro signing secret daquele webhook. Ele roda no Railway, não faz proxy da API e só guarda o necessário pra mandar o push. Detalhes em <a href="/docs/alerts#how-it-works">Alertas</a>.</p>
+<p>O relay só aceita eventos com assinatura <code>svix-*</code> válida pro signing secret daquele webhook. Ele roda num servidor próprio na Hetzner, não faz proxy da API e só guarda o necessário pra mandar o push. Detalhes em <a href="/docs/alerts#how-it-works">Alertas</a>.</p>
 
 <h2 id="app-lock">Bloqueio do app</h2>
 <p>Em <strong>Ajustes › Segurança</strong>:</p>
@@ -441,6 +393,74 @@ x-resend-monthly-quota</code></pre>
   <li><strong>Cache local</strong>: sair da conta ou desinstalar o app apaga.</li>
   <li><strong>Pedidos pela LGPD</strong>: escreva pra ${v(c.contactEmail)}. Respondemos em até 15 dias.</li>
 </ul>
+`,
+      },
+
+      'self-host': {
+        title: 'Rodar o seu próprio',
+        description: 'O re: é open source. Como compilar o seu próprio build do app, registrar o seu cliente OAuth com um CIMD e rodar o seu relay com Node e Postgres.',
+        lead: 'O código é aberto. Dá pra compilar o app com a sua conta de desenvolvedor e apontar pra um relay seu.',
+        body: `
+<h2 id="source">O código</h2>
+<p>O app e o relay são open source, sob a licença publicada no repositório. ${c.repoUrl ? `O código está em <a href="${c.repoUrl}">${c.repoUrl.replace(/^https?:\/\//, '')}</a>.` : 'O link do repositório aparece aqui quando ele for publicado.'}</p>
+${c.repoUrl ? '' : '<!-- TODO: repoUrl em site.config.mjs -->'}
+<p>Você não precisa de nada disso pra usar o re:. O app das lojas já é grátis e completo. Esta página é pra quem quer o próprio build ou o próprio relay.</p>
+
+<h2 id="app-build">Build do app</h2>
+<p>O app é Expo (React Native). O build publicado usa o identificador e o time da Apple do OPrimoDev, que você não consegue assinar. Pra compilar o seu:</p>
+<ul>
+  <li>Em <code>app.json</code>, troque o <code>bundleIdentifier</code> (iOS), o <code>package</code> (Android) e o <code>appleTeamId</code>.</li>
+  <li>Em <code>eas.json</code>, troque o <code>appleTeamId</code> do envio e os dados da sua conta da Play.</li>
+</ul>
+
+<h2 id="env">Variáveis de ambiente</h2>
+<table>
+  <thead><tr><th>Variável</th><th>O que é</th></tr></thead>
+  <tbody>
+    <tr><td><code>EXPO_PUBLIC_RELAY_URL</code></td><td>URL do relay que recebe os webhooks e manda o push.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_WEB_URL</code></td><td>Site com termos, privacidade e suporte, aberto pelos links do app.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_OAUTH_CLIENT_ID</code></td><td>URL do seu documento de cliente OAuth (CIMD). Veja abaixo.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_POSTHOG_KEY</code></td><td>Chave do PostHog. Vazia, o app não manda analytics.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="oauth-client">Cliente OAuth próprio</h2>
+<p>O <code>client_id</code> do re: é a URL de um documento de metadados (CIMD), como o deste site em <code>/oauth/client.json</code>. Com outro bundle id ou outro scheme, você precisa do seu:</p>
+<ol>
+  <li>Hospede um JSON em HTTPS, com até 5 KB, cujo <code>client_id</code> seja exatamente a URL onde ele está.</li>
+  <li>Liste em <code>redirect_uris</code> os redirects do seu app.</li>
+  <li>Use essa URL em <code>EXPO_PUBLIC_OAUTH_CLIENT_ID</code>.</li>
+</ol>
+<pre data-title="client.json"><code>{
+  "client_id": "https://example.com/oauth/client.json",
+  "client_name": "meu re:",
+  "client_uri": "https://example.com",
+  "redirect_uris": ["meuapp://oauth/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "full_access emails:send"
+}</code></pre>
+<p>A tela de consentimento da Resend passa a mostrar o seu host no lugar de <code>tryre.dev</code>.</p>
+
+<h2 id="relay">Relay próprio</h2>
+<p>O relay é Node com Postgres. O <code>docker-compose.yml</code> do repositório sobe o Postgres. Depois, rode o relay com Node:</p>
+<pre data-title="Terminal"><code>cp .env.example .env
+npm install
+npm run db:up
+npm run build
+npm start</code></pre>
+<table>
+  <thead><tr><th>Variável</th><th>O que é</th></tr></thead>
+  <tbody>
+    <tr><td><code>DATABASE_URL</code></td><td>Conexão com o Postgres.</td></tr>
+    <tr><td><code>PUBLIC_URL</code></td><td>URL pública do relay. A Resend manda os webhooks pra <code>/hook/…</code> nela, então precisa ser HTTPS e acessível da internet.</td></tr>
+    <tr><td><code>PORT</code></td><td>Porta HTTP.</td></tr>
+    <tr><td><code>EXPO_ACCESS_TOKEN</code></td><td>Opcional. Token de acesso do Expo, se o seu projeto exige push autenticado.</td></tr>
+  </tbody>
+</table>
+<p>Aponte <code>EXPO_PUBLIC_RELAY_URL</code> do app pra <code>PUBLIC_URL</code>. O healthcheck fica em <code>/health</code>.</p>
+<div class="callout"><p>O relay nunca guarda token OAuth nem conteúdo de email. Ele recebe do app só o ID do webhook e o signing secret. Veja <a href="/docs/alerts#how-it-works">Alertas</a>.</p></div>
 `,
       },
 
@@ -489,8 +509,8 @@ x-resend-monthly-quota</code></pre>
     label: 'Documentation',
     groups: [
       { t: 'Start', pages: ['index', 'getting-started', 'sign-in'] },
-      { t: 'Features', pages: ['alerts', 'inbox', 'domains', 'widgets', 'pro'] },
-      { t: 'Reference', pages: ['rate-limits', 'security', 'troubleshooting'] },
+      { t: 'Features', pages: ['alerts', 'inbox', 'domains', 'widgets'] },
+      { t: 'Reference', pages: ['rate-limits', 'security', 'self-host', 'troubleshooting'] },
     ],
     pages: {
       index: {
@@ -518,8 +538,8 @@ x-resend-monthly-quota</code></pre>
 <h2 id="platforms">Platforms</h2>
 <p>iPhone (App Store) and Android (Google Play), with the same layout on both. The app is in English and Portuguese, switches language instantly in <strong>Settings › Language</strong>, and has a dark (default), light or system theme. The store listings are not live yet.</p>
 
-<h2 id="free-and-pro">Free and re: Pro</h2>
-<p>The free plan has every screen and action for 1 team, plus push per event. re: Pro is a one-time, lifetime purchase that unlocks multiple teams, widgets and Live Activity, advanced alert rules, notification actions, Siri and Shortcuts, and alternate icons. Everyone starts with 7 days of full Pro at install. Details in <a href="/en/docs/pro">re: Pro</a>.</p>
+<h2 id="free-and-open">Free and open source</h2>
+<p>re: is free, with everything unlocked for everyone: multiple teams, widgets and Live Activity, advanced alert rules, notification actions, Siri and Shortcuts, and alternate icons. No account, no subscription and no purchase. The code is open, and you can run your own relay. See <a href="/en/docs/self-host">Self-hosting</a>.</p>
 
 <h2 id="next-steps">Next steps</h2>
 <div class="cards">
@@ -529,9 +549,9 @@ x-resend-monthly-quota</code></pre>
   <a class="card" href="/en/docs/inbox"><b>Inbox</b><span>Resend Inboxes, in private beta</span></a>
   <a class="card" href="/en/docs/domains"><b>Domains and DNS</b><span>Statuses, records and verification</span></a>
   <a class="card" href="/en/docs/widgets"><b>Widgets and Live Activity</b><span>Metrics on the home and lock screens</span></a>
-  <a class="card" href="/en/docs/pro"><b>re: Pro</b><span>What Pro unlocks, the trial and restoring</span></a>
   <a class="card" href="/en/docs/rate-limits"><b>Rate limits</b><span>How re: shares the limit with your production</span></a>
   <a class="card" href="/en/docs/security"><b>Security and privacy</b><span>Where each piece of data goes</span></a>
+  <a class="card" href="/en/docs/self-host"><b>Self-hosting</b><span>Your own app build and your own relay</span></a>
   <a class="card" href="/en/docs/troubleshooting"><b>Troubleshooting</b><span>Symptom, cause and what to do</span></a>
 </div>
 `,
@@ -559,10 +579,10 @@ x-resend-monthly-quota</code></pre>
 <h2 id="onboarding">Onboarding</h2>
 <p>Four screens, all skippable:</p>
 <ol>
-  <li><strong>What we found.</strong> Verified and pending domains, sends over the last 7 days and whether the account has an inbox. Your 7-day re: Pro trial starts here, with no card and no account.</li>
+  <li><strong>What we found.</strong> Verified and pending domains, sends over the last 7 days and whether the account has an inbox.</li>
   <li><strong>Notifications.</strong> The app asks for notification permission and creates a webhook on your account pointing to the relay (<code>${c.relayHost}</code>).</li>
-  <li><strong>Events.</strong> The recommended events come checked. Rules (bounce limit, do not disturb) are unlocked during the trial.</li>
-  <li><strong>All set.</strong> Shows when the Pro trial ends. No automatic charge: on day 8 you choose.</li>
+  <li><strong>Events.</strong> The recommended events come checked. Rules (bounce limit, do not disturb) live in <strong>More › Alerts</strong>.</li>
+  <li><strong>All set.</strong> A quick tour of alert rules, widgets and multiple teams, and the <strong>Open re:</strong> button.</li>
 </ol>
 
 <h2 id="notification-permission">Notification permission</h2>
@@ -619,7 +639,7 @@ x-resend-monthly-quota</code></pre>
 
       alerts: {
         title: 'Alerts and push',
-        description: 'How re: turns Resend webhooks into push notifications: the five events, the relay, svix verification, Pro rules and how to remove everything.',
+        description: 'How re: turns Resend webhooks into push notifications: the five events, the relay, svix verification, advanced rules and how to remove everything.',
         lead: 'Resend doesn’t send push. re: creates a webhook on your account and a relay turns each event into a notification.',
         body: `
 <h2 id="events">Events</h2>
@@ -633,7 +653,7 @@ x-resend-monthly-quota</code></pre>
     <tr><td><code>domain.updated</code></td><td>Domain changed</td><td>A domain’s status changed, for example from pending to verified.</td></tr>
   </tbody>
 </table>
-<p>Turn each one on or off in <strong>More › Alerts</strong>. This is free.</p>
+<p>Turn each one on or off in <strong>More › Alerts</strong>.</p>
 
 <h2 id="how-it-works">How it works</h2>
 <ol class="steps">
@@ -652,14 +672,13 @@ x-resend-monthly-quota</code></pre>
 <p>It <strong>never stores</strong> your Resend token or email content. An event is kept only until its push goes out. The push carries the minimum needed to be useful.</p>
 <!-- TODO: privacy says the push carries domain, count and subject; the app’s Alerts and relay screen says “only the event type and ID”. Align. -->
 
-<h2 id="rules">Advanced rules (Pro)</h2>
+<h2 id="rules">Advanced rules</h2>
 <ul>
   <li><strong>Bounce limit.</strong> Alerts when the last hour’s bounce rate goes over the value you pick, with at least 20 sends in the window.</li>
   <li><strong>Do not disturb.</strong> Silences by time and weekday. Events from that period become a summary at a set time. Bounces over the limit can break through, and email from VIP addresses alerts right away.</li>
   <li><strong>Grouping.</strong> Several similar events become one notification.</li>
+  <li><strong>On-call mode.</strong> Ignores do not disturb and sends right away, without waiting for grouping, at high priority: Time Sensitive on iOS and the “oncall” channel on Android.</li>
 </ul>
-<!-- TODO: on-call mode is in the Pro list but has no defined behavior; document it once it exists -->
-<p>On the free plan, rules stay saved and paused. Event alerts keep working.</p>
 
 <h2 id="disconnected">Alerts disconnected</h2>
 <p>If re:’s webhook is deleted from your account (in the dashboard or through the API), no push arrives. The app detects it and shows <strong>Alerts disconnected</strong>. Tap <strong>Reconnect</strong>: the app creates a new webhook, with a new signing secret, and sends it to the relay.</p>
@@ -700,7 +719,7 @@ x-resend-monthly-quota</code></pre>
 <p>Labels are yours, created per inbox, and don’t reuse the app’s status colors.</p>
 
 <h2 id="notifications">Push and replying from the notification</h2>
-<p>Turn on <code>inbox.email.received</code> in <strong>More › Alerts</strong> to get a push when email arrives. With re: Pro, you can reply straight from the notification without opening the app.</p>
+<p>Turn on <code>inbox.email.received</code> in <strong>More › Alerts</strong> to get a push when email arrives. You can reply straight from the notification without opening the app.</p>
 <p>During do not disturb, email from VIP addresses still alerts right away.</p>
 
 <h2 id="without-access">Without access</h2>
@@ -762,8 +781,8 @@ x-resend-monthly-quota</code></pre>
 
       widgets: {
         title: 'Widgets and Live Activity',
-        description: 're: Pro widgets, Live Activity and lock screen: what they show, how they get data without refreshing the token, and how to add them on iOS and Android.',
-        lead: 'Account metrics on your home and lock screens. A re: Pro feature.',
+        description: 're: widgets, Live Activity and lock screen: what they show, how they get data without refreshing the token, and how to add them on iOS and Android.',
+        lead: 'Account metrics on your home and lock screens.',
         body: `
 <h2 id="what-they-show">What they show</h2>
 <p>Widgets show the active team’s metrics for the day, such as sent today and bounce rate, with the time of the last update. The Live Activity and Dynamic Island follow an ongoing event on the lock screen.</p>
@@ -792,53 +811,6 @@ x-resend-monthly-quota</code></pre>
   <li><h3>Open the widget list</h3><p>Touch and hold an empty area of the home screen and tap <strong>Widgets</strong>. The exact name varies by manufacturer.</p></li>
   <li><h3>Pick re:</h3><p>Drag the widget to the home screen and resize it.</p></li>
 </ol>
-
-<h2 id="pro">Without Pro</h2>
-<p>Widgets, Live Activity and the lock screen are re: Pro and work during the 7-day trial.</p>
-<!-- TODO: define what the widget shows when the trial ends without a purchase -->
-`,
-      },
-
-      pro: {
-        title: 're: Pro',
-        description: 'What re: Pro unlocks, the 7-day trial at install, the one-time lifetime purchase, launch pricing, restoring purchases and refunds.',
-        lead: 'One-time purchase, lifetime. No subscription.',
-        body: `
-<h2 id="plans">Free and Pro</h2>
-<table>
-  <thead><tr><th>Free</th><th>re: Pro</th></tr></thead>
-  <tbody>
-    <tr><td>Every screen and action</td><td>Everything in Free</td></tr>
-    <tr><td>1 team</td><td>Multiple teams</td></tr>
-    <tr><td>Push per event, on or off</td><td>Bounce threshold, do not disturb and on-call mode</td></tr>
-    <tr><td>Revoke keys and suppress addresses</td><td>Suppress and reply from the notification</td></tr>
-    <tr><td></td><td>Widgets, Live Activity and lock screen</td></tr>
-    <tr><td></td><td>Siri, Shortcuts and alternate icons</td></tr>
-  </tbody>
-</table>
-<p>Safety actions, such as revoking an API key or suppressing an address, are always free.</p>
-
-<h2 id="trial">7-day trial</h2>
-<p>When you install, you get 7 days of full Pro. No card, no account. The app shows how many days are left and reminds you on the last day.</p>
-<p>On day 8 the app returns to the free plan. Nothing is charged. Alert rules stay saved and paused, and come back as they were if you buy.</p>
-<p>The trial is tracked by the relay, per Resend team and device. Deleting and reinstalling the app, on iPhone or Android, doesn’t restart it.</p>
-
-<h2 id="purchase">One-time purchase</h2>
-<p>re: Pro is sold on the App Store and Google Play as a one-time purchase. No renewal. It works on all your devices with the same store account.</p>
-<p>Launch price: <strong>US$ 9.99</strong> (then US$ 14.99) or <strong>R$ 39,90</strong> in Brazil (then R$ 49,90). Other local prices are set by the store. The price shown in the app comes from the store.</p>
-<!-- TODO: end date of the launch price (~15 days after store approval; no fixed date) -->
-<p>“Lifetime” means for as long as the app is maintained and distributed in the stores. See the <a href="/en/terms">Terms</a>.</p>
-
-<h2 id="restore">Restore a purchase</h2>
-<p>On another device or after reinstalling, open <strong>More › Settings › Restore purchase</strong>, using the same Apple or Google account as the original purchase. If nothing is found, the app shows <strong>No re: Pro purchase found on this store account</strong>.</p>
-
-<h2 id="refunds">Refunds</h2>
-<p>Apple or Google processes the payment, so refunds follow the store’s rules:</p>
-<ul>
-  <li>App Store: <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</li>
-  <li>Google Play: from your Google account’s order history.</li>
-</ul>
-<p>We have no access to card data and can’t issue refunds directly.</p>
 `,
       },
 
@@ -868,7 +840,7 @@ x-resend-monthly-quota</code></pre>
 
 <h2 id="usage-screen">API usage</h2>
 <p>In <strong>More › API usage</strong> you see what the latest responses reported: requests left in the window, when it resets, how many requests re: made in the last minute, and the daily and monthly sending quotas. The daily quota only exists on Resend’s free plan.</p>
-<p>With multiple teams (Pro), each team has its own limit and quota.</p>
+<p>With multiple teams, each team has its own limit and quota.</p>
 
 <h2 id="cost">Who pays for the calls</h2>
 <p>Calls leave your phone, with your token, straight to Resend. They don’t go through any server of ours, so API volume costs us nothing and re: adds no artificial limit on top of Resend’s.</p>
@@ -892,10 +864,10 @@ x-resend-monthly-quota</code></pre>
 <table>
   <thead><tr><th>Where</th><th>What’s there</th><th>What’s never there</th></tr></thead>
   <tbody>
-    <tr><td>Your device</td><td>OAuth tokens (Keychain/Keystore), cached lists and metrics, app preferences, Pro trial start date.</td><td>API keys. re: never asks for one.</td></tr>
+    <tr><td>Your device</td><td>OAuth tokens (Keychain/Keystore), cached lists and metrics, and app preferences.</td><td>API keys. re: never asks for one.</td></tr>
     <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Push token, language, team and webhook IDs, signing secret, alert preferences and counters. Events only until the push goes out.</td><td>Your Resend token and email content.</td></tr>
     <tr><td>Resend</td><td>Your account, as always: emails, domains, inboxes and the webhook re: creates.</td><td>Nothing from re: beyond what the API receives.</td></tr>
-    <tr><td>Analytics (PostHog and Firebase Analytics)</td><td>Usage events (screen opened, filter changed, alert enabled) with a random device ID and a hashed team code.</td><td>Email content, addresses, subjects, domains, tokens and advertising identifiers.</td></tr>
+    <tr><td>Analytics (PostHog)</td><td>Usage events (screen opened, filter changed, alert enabled) with a random device ID and a hashed team code.</td><td>Email content, addresses, subjects, domains, tokens and advertising identifiers.</td></tr>
     <tr><td>fdbk.online</td><td>What you write in the feedback and bug widget, and your email if you provide it.</td><td>Any data from your Resend account.</td></tr>
   </tbody>
 </table>
@@ -905,7 +877,7 @@ x-resend-monthly-quota</code></pre>
 <p>The app talks straight to <code>api.resend.com</code> with the device’s token. No server of ours sits in between, so emails, threads and contacts never pass through us.</p>
 
 <h2 id="relay-security">Relay</h2>
-<p>The relay only accepts events with a valid <code>svix-*</code> signature for that webhook’s signing secret. It runs on Railway, doesn’t proxy the API and keeps only what it needs to send the push. Details in <a href="/en/docs/alerts#how-it-works">Alerts</a>.</p>
+<p>The relay only accepts events with a valid <code>svix-*</code> signature for that webhook’s signing secret. It runs on our own server at Hetzner, doesn’t proxy the API and keeps only what it needs to send the push. Details in <a href="/en/docs/alerts#how-it-works">Alerts</a>.</p>
 
 <h2 id="app-lock">App lock</h2>
 <p>In <strong>Settings › Security</strong>:</p>
@@ -924,6 +896,74 @@ x-resend-monthly-quota</code></pre>
   <li><strong>Local cache</strong>: signing out or uninstalling the app deletes it.</li>
   <li><strong>LGPD and GDPR requests</strong>: write to ${v(c.contactEmail)}. We answer within 15 days.</li>
 </ul>
+`,
+      },
+
+      'self-host': {
+        title: 'Self-hosting',
+        description: 're: is open source. How to compile your own build of the app, register your own OAuth client with a CIMD and run your own relay with Node and Postgres.',
+        lead: 'The code is open. You can build the app with your own developer account and point it at a relay of your own.',
+        body: `
+<h2 id="source">The code</h2>
+<p>The app and the relay are open source, under the license published in the repository. ${c.repoUrl ? `The code is at <a href="${c.repoUrl}">${c.repoUrl.replace(/^https?:\/\//, '')}</a>.` : 'The repository link shows up here once it’s published.'}</p>
+${c.repoUrl ? '' : '<!-- TODO: repoUrl in site.config.mjs -->'}
+<p>You don’t need any of this to use re:. The store app is already free and complete. This page is for whoever wants their own build or their own relay.</p>
+
+<h2 id="app-build">App build</h2>
+<p>The app is Expo (React Native). The published build uses OPrimoDev’s identifier and Apple team, which you can’t sign with. To build your own:</p>
+<ul>
+  <li>In <code>app.json</code>, change the <code>bundleIdentifier</code> (iOS), the <code>package</code> (Android) and the <code>appleTeamId</code>.</li>
+  <li>In <code>eas.json</code>, change the submit <code>appleTeamId</code> and your Play account details.</li>
+</ul>
+
+<h2 id="env">Environment variables</h2>
+<table>
+  <thead><tr><th>Variable</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td><code>EXPO_PUBLIC_RELAY_URL</code></td><td>URL of the relay that receives the webhooks and sends the push.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_WEB_URL</code></td><td>Site with the terms, privacy policy and support, opened by the app’s links.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_OAUTH_CLIENT_ID</code></td><td>URL of your OAuth client document (CIMD). See below.</td></tr>
+    <tr><td><code>EXPO_PUBLIC_POSTHOG_KEY</code></td><td>PostHog key. Left empty, the app sends no analytics.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="oauth-client">Your own OAuth client</h2>
+<p>re:’s <code>client_id</code> is the URL of a metadata document (CIMD), like this site’s at <code>/oauth/client.json</code>. With a different bundle id or scheme, you need your own:</p>
+<ol>
+  <li>Host a JSON file over HTTPS, up to 5 KB, whose <code>client_id</code> is exactly the URL it’s served from.</li>
+  <li>List your app’s redirects in <code>redirect_uris</code>.</li>
+  <li>Use that URL as <code>EXPO_PUBLIC_OAUTH_CLIENT_ID</code>.</li>
+</ol>
+<pre data-title="client.json"><code>{
+  "client_id": "https://example.com/oauth/client.json",
+  "client_name": "my re:",
+  "client_uri": "https://example.com",
+  "redirect_uris": ["myapp://oauth/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "full_access emails:send"
+}</code></pre>
+<p>Resend’s consent screen then shows your host instead of <code>tryre.dev</code>.</p>
+
+<h2 id="relay">Your own relay</h2>
+<p>The relay is Node with Postgres. The repository’s <code>docker-compose.yml</code> starts Postgres. Then run the relay with Node:</p>
+<pre data-title="Terminal"><code>cp .env.example .env
+npm install
+npm run db:up
+npm run build
+npm start</code></pre>
+<table>
+  <thead><tr><th>Variable</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td><code>DATABASE_URL</code></td><td>Postgres connection string.</td></tr>
+    <tr><td><code>PUBLIC_URL</code></td><td>The relay’s public URL. Resend posts webhooks to <code>/hook/…</code> on it, so it must be HTTPS and reachable from the internet.</td></tr>
+    <tr><td><code>PORT</code></td><td>HTTP port.</td></tr>
+    <tr><td><code>EXPO_ACCESS_TOKEN</code></td><td>Optional. Expo access token, if your project requires authenticated push.</td></tr>
+  </tbody>
+</table>
+<p>Point the app’s <code>EXPO_PUBLIC_RELAY_URL</code> at <code>PUBLIC_URL</code>. The healthcheck is at <code>/health</code>.</p>
+<div class="callout"><p>The relay never stores OAuth tokens or email content. From the app it gets only the webhook ID and signing secret. See <a href="/en/docs/alerts#how-it-works">Alerts</a>.</p></div>
 `,
       },
 

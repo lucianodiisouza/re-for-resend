@@ -201,28 +201,15 @@ section { scroll-margin-top: 16px; }
 .widget .stats small, .widget .metric-label { color: var(--muted); }
 .widget .stats b.warn { color: var(--warn); }
 
-/* Landing: pricing */
-.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
-.plan { border-radius: 18px; padding: 32px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); border: 1px solid var(--border); }
-.plan.pro { background: #0B0B0C; color: #F2F2F0; border-color: #26262A; }
-@property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-.plan { background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--hi) 7%, transparent), transparent 45%), var(--surface); }
-.plan.pro { border: 1px solid transparent; background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(232,255,89,.08), transparent 45%) padding-box, linear-gradient(#0B0B0C, #0B0B0C) padding-box, conic-gradient(from var(--a), #26262A 0 62%, #E8FF59 80%, #26262A 96%) border-box; animation: orbit 6s linear infinite; }
-@keyframes orbit { to { --a: 360deg; } }
-.plan-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.plan h3 { font-size: 22px; font-weight: 600; }
-.plan .tag { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.plan.pro .tag { color: #9A9AA2; }
-.price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.price b { font-family: var(--mono); font-size: 40px; font-weight: 500; letter-spacing: -0.03em; }
-.price s, .price > span { font-family: var(--mono); font-size: 14px; color: var(--muted); }
-.plan.pro .price s, .plan.pro .price > span { color: #9A9AA2; }
-.plan ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.plan li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
-.plan li svg { flex: none; margin-top: 2px; color: var(--ok); }
-.plan.pro li svg { color: #E8FF59; }
-.plan .btn { margin-top: auto; }
-.plan.pro .btn { background: #E8FF59; color: #0B0B0C; }
+/* Landing: open source */
+.oss-card { border-radius: 18px; padding: 32px; display: flex; flex-direction: column; gap: 24px; border: 1px solid var(--border); background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--hi) 7%, transparent), transparent 45%), var(--surface); }
+.oss-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.oss-card h3 { font-size: 22px; font-weight: 600; }
+.oss-card .tag { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.oss-card ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px 24px; }
+.oss-card li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+.oss-card li svg { flex: none; margin-top: 2px; color: var(--ok); }
+.oss-card .btn { align-self: flex-start; gap: 8px; }
 .note { margin-top: 20px; font-size: 14px; color: var(--muted); }
 
 /* Landing: FAQ */
@@ -463,10 +450,9 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius
    --re follows the surface: lime on dark, olive on light or lime fills, white on black buttons with lime text. */
 :root { --re: #E8FF59; }
 :root[data-theme="light"] { --re: #5C6B00; }
-:root[data-theme="light"] :is(.phone, .plan.pro) { --re: #E8FF59; }
+:root[data-theme="light"] .phone { --re: #E8FF59; }
 :is(.btn-primary, .phone .cta, .store em, .contact-links a.btn-primary, .skip) { --re: #5C6B00; }
 :root[data-theme="light"] :is(.btn-primary, .store em, .contact-links a.btn-primary, .skip) { --re: #FFFFFF; }
-.plan.pro .btn, :root[data-theme="light"] .plan.pro .btn { --re: #5C6B00; }
 /* Subtle by default: a faint tint of --re. Typing "re" anywhere lights them all up for a moment (site.js). */
 .re { color: color-mix(in srgb, currentColor 82%, var(--re)); transition: color .6s ease, text-shadow .6s ease; }
 .re-on .re { color: var(--re); transition-duration: .15s; }
