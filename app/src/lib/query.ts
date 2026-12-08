@@ -11,6 +11,7 @@ import Constants from 'expo-constants';
 import { AppState } from 'react-native';
 
 import { ApiError } from '@/api/client';
+import { SessionExpiredError } from '@/auth/tokens';
 import { track, type Props } from '@/lib/analytics';
 import { prefs } from '@/lib/storage';
 
@@ -26,7 +27,9 @@ import { prefs } from '@/lib/storage';
 // - Nothing refetches on focus unless a query opts in (`refetchOnWindowFocus: true`): only the cheap
 //   summaries and the main lists' first page, each once its own staleTime has passed.
 const retry = (count: number, e: unknown) =>
-  count < 1 && (!(e instanceof ApiError) || (e.code !== 'aborted' && (e.status === 0 || e.status >= 500)));
+  count < 1 &&
+  !(e instanceof SessionExpiredError) &&
+  (!(e instanceof ApiError) || (e.code !== 'aborted' && (e.status === 0 || e.status >= 500)));
 
 // Every mutation names its analytics event in `meta`; success logs it, failure logs action_failed.
 // A module of its own so notification actions, which can run without the React tree, share it.
@@ -93,7 +96,14 @@ const key = (team: string) => `rq.${team}`;
 
 type Saved = { at: number; buster: string; state: DehydratedState };
 
-const shouldSave = (q: Query) => q.state.status === 'success' && PERSISTED.has(String(q.queryKey[0]));
+// Lists that carry people and message content (addresses, names, subjects). With Face ID on open they stay in
+// memory only, so the copy on disk can't be read around the lock.
+const PERSONAL = new Set(['emails', 'received', 'threads', 'contacts']);
+
+const shouldSave = (q: Query) =>
+  q.state.status === 'success' &&
+  PERSISTED.has(String(q.queryKey[0])) &&
+  !(prefs.get('lock.open') === '1' && PERSONAL.has(String(q.queryKey[0])));
 
 // Infinite lists are saved with their first page only, the same page a refresh brings back.
 function firstPages(state: DehydratedState): DehydratedState {

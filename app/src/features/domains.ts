@@ -133,7 +133,8 @@ export function useDomainClaim(id: string | undefined, enabled: boolean) {
     queryKey: ['domain-claim', id],
     enabled: !!id && enabled,
     staleTime: 30_000,
-    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+    // Only network errors and 5xx are worth trying again; any 4xx (429 included) answers the same.
+    retry: (n, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2,
     queryFn: async ({ signal }) => {
       try {
         return await withReq({ signal, priority: 'background' }, () => getDomainClaim(id!));
