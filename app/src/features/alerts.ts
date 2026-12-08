@@ -167,10 +167,12 @@ async function pushToken() {
 // A webhook made before the relay pushed more event kinds gets the missing ones added (any others the
 // user subscribed it to stay), so a newly offered toggle works without reconnecting. One that still
 // points at an old relay host (Railway, before the move to relay.tryre.dev) is pointed at the hook URL
-// the relay hands out now, in the same call.
+// the relay hands out now, in the same call. A disabled one (switched off in the dashboard, or by
+// Resend after failed deliveries) sends nothing, so it needs repair too, like a deleted one.
 async function webhookGone(id: string, events: string[], hookUrl: string) {
   try {
     const wh = await getWebhook(id);
+    if (wh.status === 'disabled') return true;
     const missing = events.filter((e) => !wh.events.includes(e));
     const moved = !!hookUrl && wh.endpoint !== hookUrl;
     if (missing.length || moved)
@@ -193,7 +195,13 @@ export function useAlerts() {
         if (!(await hasDevice())) return { kind: 'off' };
         const team = await teamId();
         const ref = team ? await teamRef(team) : null;
-        const sub = (await listSubscriptions()).find((s) => s.teamRef === ref) ?? null;
+        const subs = await listSubscriptions().catch((e) => {
+          // A credential the relay no longer knows was just dropped (see relay.ts): alerts are off.
+          if (e instanceof RelayError && e.status === 401) return null;
+          throw e;
+        });
+        if (!subs) return { kind: 'off' };
+        const sub = subs.find((s) => s.teamRef === ref) ?? null;
         if ((await permission()) === 'denied') return { kind: 'denied', sub };
         if (!sub) return { kind: 'off' };
         if (!sub.connected || !sub.webhookId || (await webhookGone(sub.webhookId, sub.events, sub.hookUrl)))

@@ -363,6 +363,7 @@ export const ptBR = {
       digestDesc: 'O que chegou enquanto o não perturbe estava ligado',
     },
     relayDown: 'Não foi possível falar com o relay.',
+    relayFailed: 'O relay recusou o pedido ({{code}}).',
     pitch: 'Saiba do bounce antes do seu usuário reclamar.',
     how: 'O re: cria um webhook na sua conta apontando pro relay, que manda o push. O relay não recebe seu token da Resend e não guarda conteúdo de email. Dá pra remover quando quiser.',
     enable: 'Ativar notificações',
@@ -388,7 +389,7 @@ export const ptBR = {
     openSettings: 'Abrir Ajustes',
     repairTitle: 'Alertas desconectados.',
     repairBody:
-      'O webhook do re: foi removido da sua conta (pelo painel ou pela API). Sem ele, nenhum push chega. Reconectar cria um webhook novo, com signing secret novo.',
+      'O webhook do re: foi removido ou desativado na sua conta (pelo painel, pela API ou pela Resend depois de falhas de entrega). Sem ele, nenhum push chega. Reconectar cria um webhook novo, com signing secret novo.',
     reconnect: 'Reconectar',
     connected: 'Conectado',
     lastEvent: 'último evento {{when}}',
@@ -2366,6 +2367,7 @@ export const en: Shape<typeof ptBR> = {
       digestDesc: 'What arrived while do not disturb was on',
     },
     relayDown: 'Could not reach the relay.',
+    relayFailed: 'The relay refused the request ({{code}}).',
     pitch: 'Know about bounces before your users complain.',
     how: 're: creates a webhook on your account pointing to the relay, which sends the push. The relay never gets your Resend token and keeps no email content. You can remove it anytime.',
     enable: 'Turn on notifications',
@@ -2391,7 +2393,7 @@ export const en: Shape<typeof ptBR> = {
     openSettings: 'Open Settings',
     repairTitle: 'Alerts disconnected.',
     repairBody:
-      "re:'s webhook was removed from your account (dashboard or API). Without it, no push arrives. Reconnecting creates a new webhook with a new signing secret.",
+      "re:'s webhook was removed or disabled on your account (dashboard, API, or by Resend after failed deliveries). Without it, no push arrives. Reconnecting creates a new webhook with a new signing secret.",
     reconnect: 'Reconnect',
     connected: 'Connected',
     lastEvent: 'last event {{when}}',

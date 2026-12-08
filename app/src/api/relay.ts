@@ -98,6 +98,11 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; au
   });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => null);
+  // The relay no longer knows this device (its data was erased, or the keychain outlived it: on iOS it
+  // survives a reinstall). Keeping the credential would fail every call forever; dropping it puts
+  // alerts back to "off", and turning them on registers the device again. Only the credential this
+  // call used goes: one registered meanwhile stays.
+  if (res.status === 401 && cred && cached === cred) await dropCredential();
   if (!res.ok) {
     const retryAfter = Number(json?.retryAfter ?? res.headers.get('retry-after'));
     const limit = Number(json?.limit);
@@ -130,10 +135,14 @@ export async function ensureDevice(locale: string) {
 export const updateDevice = (body: { locale?: string; pushToken?: string | null; pushDenied?: boolean }) =>
   call<{ ok: true }>('/v1/devices/me', { method: 'PATCH', body });
 
-export async function forgetDevice() {
-  await call<void>('/v1/devices/me', { method: 'DELETE' }).catch(() => {});
+async function dropCredential() {
   cached = null;
   await SecureStore.deleteItemAsync(KEY, opts);
+}
+
+export async function forgetDevice() {
+  await call<void>('/v1/devices/me', { method: 'DELETE' }).catch(() => {});
+  await dropCredential();
 }
 
 export const sendTest = () => call<{ ok: true }>('/v1/devices/me/test', { method: 'POST' });

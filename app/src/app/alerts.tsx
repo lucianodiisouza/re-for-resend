@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AlertPrefs, Subscription } from '@/api/relay';
+import { RelayError, type AlertPrefs, type Subscription } from '@/api/relay';
+import type { TFunction } from 'i18next';
 import { Chips, Title } from '@/components/controls';
 import { Field } from '@/components/form';
 import { Group, Row, TopBar } from '@/components/list';
@@ -40,6 +41,13 @@ const GROUPING = ['0', '1', '5', '15'] as const;
 const SHIFTS = ['off', '8', '12', '24'] as const;
 const groupingMinutes = (p: AlertPrefs) => (p.grouping?.byKind ? Math.round(p.grouping.window / 60) : 0);
 
+// A fetch that never got an answer reads "could not reach"; anything the relay answered shows its code,
+// so a refused credential or a limit can be told apart from the network.
+function loadError(tr: TFunction, e: Error) {
+  if (!(e instanceof RelayError)) return tr('alerts.relayDown');
+  return relayErrorMessage(tr, e) ?? tr('alerts.relayFailed', { code: `${e.status} ${e.message}` });
+}
+
 export default function Alerts() {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
@@ -72,7 +80,7 @@ export default function Alerts() {
           <SettingsSkeleton />
         ) : q.isError ? (
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
-            <Text muted>{tr('alerts.relayDown')}</Text>
+            <Text muted>{loadError(tr, q.error)}</Text>
             <Button label={tr('emails.retry')} kind="secondary" onPress={() => q.refetch()} />
           </View>
         ) : s?.kind === 'off' ? (
