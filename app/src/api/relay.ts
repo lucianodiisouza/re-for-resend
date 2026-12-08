@@ -141,7 +141,8 @@ export const listSubscriptions = () => call<Subscription[]>('/v1/subscriptions')
 export const reserveSubscription = (body: { teamRef: string; label: string | null; prefs?: AlertPrefs }) =>
   call<Subscription>('/v1/subscriptions', { method: 'POST', body });
 export const connectWebhook = (id: string, body: { webhookId: string; signingSecret: string }) =>
-  call<{ ok: true }>(`/v1/subscriptions/${id}/webhook`, { method: 'PUT', body });
+  call<{ ok: true }>(`/v1/subscriptions/${encodeURIComponent(id)}/webhook`, { method: 'PUT', body });
 export const updateSubscription = (id: string, body: { prefs?: AlertPrefs; label?: string | null }) =>
-  call<Subscription>(`/v1/subscriptions/${id}`, { method: 'PATCH', body });
-export const removeSubscription = (id: string) => call<void>(`/v1/subscriptions/${id}`, { method: 'DELETE' });
+  call<Subscription>(`/v1/subscriptions/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+export const removeSubscription = (id: string) =>
+  call<void>(`/v1/subscriptions/${encodeURIComponent(id)}`, { method: 'DELETE' });
