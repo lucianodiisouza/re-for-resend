@@ -109,7 +109,7 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
       <a class="nav-wide" href="${path(prefix, '')}#open-source">${t.nav.openSource}</a>
       <a${hero ? ' class="nav-wide"' : ''} href="${path(prefix, 'docs')}"${docs ? ' aria-current="page"' : ''}>${t.nav.docs}</a>
       <a${hero || docs ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
-      <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'English' : 'Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
+      <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'PT · EN: English' : 'PT · EN: Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
       <button id="theme" type="button" aria-label="${t.nav.theme}"><span class="i-sun">${icon('M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41', 18)}</span><span class="i-moon">${icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 18)}</span></button>
       ${hero ? `<a class="btn btn-primary" href="#download">${t.nav.download}</a>` : ''}
     </nav>`;
@@ -301,15 +301,15 @@ function landing(L) {
     <div class="hero-grid" id="download">
       <div class="hero-copy">
         <div class="mail-head">
-          <div class="mh-from"><span class="app-ico">re<i>:</i></span><span class="mh-addr no-re">no-reply@tryre.dev</span><button type="button" class="mh-orig" data-original aria-haspopup="dialog">${x.mail.original}</button></div>
+          <div class="mh-from"><span class="app-ico">re<i>:</i></span> <span class="mh-addr no-re">no-reply@tryre.dev</span> <button type="button" class="mh-orig" data-original aria-haspopup="dialog">${x.mail.original}</button></div>
           <dl>
-            <div><dt>${x.mail.to}</dt><dd>${x.mail.you}</dd></div>
-            <div><dt>${x.mail.subject}</dt><dd class="mh-subj">${x.mail.subj}</dd></div>
-            <div><dt>${x.mail.date}</dt><dd><span class="mh-date" data-draft="${x.mail.draft}">${x.mail.now}</span><span class="auth no-re"><i></i>spf=pass<i></i>dkim=pass<i></i>dmarc=pass</span></dd></div>
+            <div><dt>${x.mail.to}</dt> <dd>${x.mail.you}</dd></div>
+            <div><dt>${x.mail.subject}</dt> <dd class="mh-subj">${x.mail.subj}</dd></div>
+            <div><dt>${x.mail.date}</dt> <dd><span class="mh-date" data-draft="${x.mail.draft}">${x.mail.now}</span> <span class="auth no-re"><i></i>spf=pass <i></i>dkim=pass <i></i>dmarc=pass</span></dd></div>
           </dl>
           <div class="mh-send done no-re" data-push="${esc(JSON.stringify({ t: x.mail.subj, b: x.h1 }))}">
             <span class="mh-btn" aria-hidden="true" data-send="${x.mail.send}" data-sent="${x.mail.sent}">${x.mail.sent}</span>
-            <ol aria-label="${x.mail.status}">${[['queued', '14:02:07'], ['sent', '14:02:08'], ['delivered', '14:02:08']].map(([st, t]) => `<li class="on" data-s="${st}"><i></i>${st}<time>${t}</time></li>`).join('')}</ol>
+            <ol aria-label="${x.mail.status}">${[['queued', '14:02:07'], ['sent', '14:02:08'], ['delivered', '14:02:08']].map(([st, t]) => `<li class="on" data-s="${st}"><i></i>${st} <time>${t}</time></li>`).join(' ')}</ol>
           </div>
         </div>
         <h1>${x.h1.replace(/\.$/, '')}<span class="caret" aria-hidden="true"></span></h1>
@@ -340,9 +340,10 @@ function landing(L) {
 
 <section class="block" id="features"><div class="wrap">
   <div class="block-head" data-reveal><div class="kicker re-line">${x.api.kicker}</div><h2 class="section">${x.api.h}</h2><p class="lede">${x.api.p}</p></div>
-  <table class="api" data-reveal>
-    <thead><tr>${x.api.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>
-    <tbody>${x.api.rows.map(([r, d, w]) => `<tr><td><code class="no-re">${r}</code></td><td>${d}</td><td>${w}</td></tr>`).join('')}</tbody>
+  <!-- Explicit roles: Safari drops table semantics when the mobile layout sets display: block. -->
+  <table class="api" data-reveal role="table">
+    <thead><tr role="row">${x.api.cols.map((c) => `<th scope="col" role="columnheader">${c}</th>`).join('')}</tr></thead>
+    <tbody>${x.api.rows.map(([r, d, w]) => `<tr role="row"><td role="cell"><code class="no-re">${r}</code></td><td role="cell">${d}</td><td role="cell">${w}</td></tr>`).join('')}</tbody>
   </table>
   <p class="note">${x.api.foot}</p>
 </div></section>
