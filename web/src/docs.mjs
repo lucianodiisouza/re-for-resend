@@ -147,9 +147,13 @@ export default (c) => ({
     <tr><td><code>email.failed</code></td><td>Falha no envio</td><td>A Resend não conseguiu enviar o email.</td></tr>
     <tr><td><code>inbox.email.received</code></td><td>Email recebido</td><td>Chegou mensagem numa inbox (Inboxes, beta).</td></tr>
     <tr><td><code>domain.updated</code></td><td>Domínio alterado</td><td>O status de um domínio mudou, por exemplo de pendente pra verificado.</td></tr>
+    <tr><td><code>email.delivery_delayed</code></td><td>Entrega atrasada</td><td>O servidor do destinatário ainda não aceitou o email e a Resend segue tentando.</td></tr>
+    <tr><td><code>email.suppressed</code></td><td>Envio suprimido</td><td>O destinatário está na lista de supressão da conta, então o email não saiu.</td></tr>
+    <tr><td><code>domain.deleted</code></td><td>Domínio removido</td><td>Um domínio foi apagado da conta.</td></tr>
+    <tr><td><code>inbox.thread.assigned</code></td><td>Conversa atribuída</td><td>Uma conversa de inbox foi atribuída a alguém do time (Inboxes, beta).</td></tr>
   </tbody>
 </table>
-<p>Ligue e desligue cada um em <strong>Mais › Alertas</strong>.</p>
+<p>Ligue e desligue cada um em <strong>Mais › Alertas</strong>. Os quatro últimos vêm desligados.</p>
 
 <h2 id="how-it-works">Como funciona</h2>
 <ol class="steps">
@@ -164,7 +168,7 @@ export default (c) => ({
   <li>Token de push do aparelho e idioma.</li>
   <li>Código do time (SHA-256 do ID do time), nome do time como aparece no app, ID do webhook e signing secret.</li>
   <li>Preferências de alerta (eventos, limite, não perturbe, fuso, endereços VIP, domínios silenciados por até 7 dias) e contadores pras regras.</li>
-  <li>De cada evento de alerta, só destinatário, remetente, assunto, IDs e o nome e status do domínio, até a notificação sair. Do <code>email.sent</code>, só a contagem.</li>
+  <li>De cada evento de alerta, só destinatário, remetente, assunto, IDs, o nome e status do domínio, a classe do bounce (como Permanent/General, sem a mensagem do servidor) e, numa conversa atribuída, o email de quem a recebeu, até a notificação sair. Do <code>email.sent</code>, só a contagem.</li>
 </ul>
 <p><strong>Nunca recebe</strong> o seu token da Resend nem corpo ou anexos de email. A notificação mostra o nome do time, o destinatário ou remetente e o assunto (ou o domínio), e leva o código do time e os IDs do email pras ações. Ela passa pelo Expo, pela Apple e pelo Google. Um aparelho que não abre o app há 180 dias é apagado do relay.</p>
 
@@ -361,7 +365,7 @@ x-resend-monthly-quota</code></pre>
   <thead><tr><th>Onde</th><th>O que fica lá</th><th>O que nunca fica</th></tr></thead>
   <tbody>
     <tr><td>Seu aparelho</td><td>Tokens OAuth (Keychain/Keystore), cache de listas e métricas e preferências do app.</td><td>API keys. O re: não pede nenhuma.</td></tr>
-    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Token de push, idioma, código do time (hash), nome do time, ID do webhook, signing secret, preferências de alerta e contadores. Destinatário, remetente e assunto dos eventos de alerta só até o push sair.</td><td>Token da Resend, corpo e anexos de email.</td></tr>
+    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Token de push, idioma, código do time (hash), nome do time, ID do webhook, signing secret, preferências de alerta e contadores. Destinatário, remetente, assunto, classe do bounce e responsável pela conversa dos eventos de alerta só até o push sair.</td><td>Token da Resend, corpo e anexos de email.</td></tr>
     <tr><td>Resend</td><td>Sua conta, como sempre: emails, domínios, inboxes e o webhook que o re: cria.</td><td>Nada do re: além do que a API recebe.</td></tr>
     <tr><td>Analytics (PostHog)</td><td>Eventos de uso (tela aberta, filtro trocado, alerta ligado) com ID aleatório do aparelho e hash do time.</td><td>Conteúdo de email, endereços, assuntos, domínios, tokens e identificador de publicidade.</td></tr>
     <tr><td>fdbk.online</td><td>O que você escreve no widget de sugestões e bugs, e o email se você informar.</td><td>Qualquer dado da sua conta Resend.</td></tr>
@@ -649,9 +653,13 @@ npm start</code></pre>
     <tr><td><code>email.failed</code></td><td>Send failed</td><td>Resend couldn’t send the email.</td></tr>
     <tr><td><code>inbox.email.received</code></td><td>Email received</td><td>A message arrived in an inbox (Inboxes, beta).</td></tr>
     <tr><td><code>domain.updated</code></td><td>Domain changed</td><td>A domain’s status changed, for example from pending to verified.</td></tr>
+    <tr><td><code>email.delivery_delayed</code></td><td>Delivery delayed</td><td>The recipient’s server hasn’t accepted the email yet and Resend keeps retrying.</td></tr>
+    <tr><td><code>email.suppressed</code></td><td>Send suppressed</td><td>The recipient is on the account’s suppression list, so the email didn’t go out.</td></tr>
+    <tr><td><code>domain.deleted</code></td><td>Domain removed</td><td>A domain was deleted from the account.</td></tr>
+    <tr><td><code>inbox.thread.assigned</code></td><td>Thread assigned</td><td>An inbox thread was assigned to someone on the team (Inboxes, beta).</td></tr>
   </tbody>
 </table>
-<p>Turn each one on or off in <strong>More › Alerts</strong>.</p>
+<p>Turn each one on or off in <strong>More › Alerts</strong>. The last four start off.</p>
 
 <h2 id="how-it-works">How it works</h2>
 <ol class="steps">
@@ -666,7 +674,7 @@ npm start</code></pre>
   <li>The device push token and language.</li>
   <li>A team code (SHA-256 of the team ID), the team name as shown in the app, the webhook ID and the signing secret.</li>
   <li>Alert preferences (events, limit, do not disturb, time zone, VIP addresses, domains muted for up to 7 days) and counters for the rules.</li>
-  <li>From each alert event, only recipient, sender, subject, IDs, and domain name and status, until the notification goes out. Of <code>email.sent</code>, only the count.</li>
+  <li>From each alert event, only recipient, sender, subject, IDs, domain name and status, the bounce class (such as Permanent/General, without the server’s message) and, for an assigned thread, the assignee’s address, until the notification goes out. Of <code>email.sent</code>, only the count.</li>
 </ul>
 <p>It <strong>never receives</strong> your Resend token or email bodies and attachments. The notification shows the team name, the recipient or sender and the subject (or the domain), and carries the team code and email IDs for its actions. It passes through Expo, Apple and Google. A device that hasn’t opened the app in 180 days is deleted from the relay.</p>
 
@@ -863,7 +871,7 @@ x-resend-monthly-quota</code></pre>
   <thead><tr><th>Where</th><th>What’s there</th><th>What’s never there</th></tr></thead>
   <tbody>
     <tr><td>Your device</td><td>OAuth tokens (Keychain/Keystore), cached lists and metrics, and app preferences.</td><td>API keys. re: never asks for one.</td></tr>
-    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Push token, language, team code (hash), team name, webhook ID, signing secret, alert preferences and counters. Recipient, sender and subject of alert events only until the push goes out.</td><td>Your Resend token, email bodies and attachments.</td></tr>
+    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Push token, language, team code (hash), team name, webhook ID, signing secret, alert preferences and counters. Recipient, sender, subject, bounce class and thread assignee of alert events only until the push goes out.</td><td>Your Resend token, email bodies and attachments.</td></tr>
     <tr><td>Resend</td><td>Your account, as always: emails, domains, inboxes and the webhook re: creates.</td><td>Nothing from re: beyond what the API receives.</td></tr>
     <tr><td>Analytics (PostHog)</td><td>Usage events (screen opened, filter changed, alert enabled) with a random device ID and a hashed team code.</td><td>Email content, addresses, subjects, domains, tokens and advertising identifiers.</td></tr>
     <tr><td>fdbk.online</td><td>What you write in the feedback and bug widget, and your email if you provide it.</td><td>Any data from your Resend account.</td></tr>
