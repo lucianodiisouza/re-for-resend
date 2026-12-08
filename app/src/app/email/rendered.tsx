@@ -1,21 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { X } from 'lucide-react-native';
+import { ImageOff, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 
+import { EmailHtml } from '@/components/email-html';
 import { Text } from '@/components/text';
 import { useBroadcast, useTemplate } from '@/features/audience';
 import { useEmail } from '@/features/emails';
 import { useReceivedEmail } from '@/features/received';
 import { getPreview } from '@/lib/preview';
 import { useTheme } from '@/theme/theme';
-import { track } from '@/lib/analytics';
+import { fonts } from '@/theme/tokens';
 
 // Renders the HTML of a sent or received email, a broadcast, a template or the form being written (`kind`).
-// Email HTML is untrusted: no JavaScript, and any link opens outside the app instead of inside the view.
+// Email HTML is untrusted (see EmailHtml). A received email's remote images wait for a tap: they tell the
+// sender it was opened.
 export default function Rendered() {
   const { id, kind } = useLocalSearchParams<{ id: string; kind?: 'broadcast' | 'template' | 'draft' | 'received' }>();
   const { t } = useTheme();
@@ -38,6 +39,8 @@ export default function Rendered() {
             ? template.data
             : email.data;
   const html = data?.html;
+  const [images, setImages] = useState(kind !== 'received');
+  const hasRemote = !!html && /<img\b[^>]*\bsrc\s*=\s*["']?https?:/i.test(html);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
@@ -54,23 +57,23 @@ export default function Rendered() {
         </Pressable>
       </View>
       {html ? (
-        <WebView
-          originWhitelist={['about:blank']}
-          source={{
-            html: `<meta name="viewport" content="width=device-width, initial-scale=1">${html}`,
-            baseUrl: 'about:blank',
-          }}
-          javaScriptEnabled={false}
-          style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-          onShouldStartLoadWithRequest={(req) => {
-            if (req.url === 'about:blank' || req.url.startsWith('about:')) return true;
-            if (/^https?:/i.test(req.url)) {
-              track('link_opened', { target: 'email_link' });
-              WebBrowser.openBrowserAsync(req.url);
-            }
-            return false;
-          }}
-        />
+        <>
+          {!images && hasRemote && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setImages(true)}
+              style={[styles.images, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <ImageOff size={18} color={t.muted} strokeWidth={2} />
+              <Text variant="secondary" muted style={{ flex: 1 }}>
+                {tr('email.imagesBlocked')}
+              </Text>
+              <Text variant="secondary" style={{ fontFamily: fonts.medium }}>
+                {tr('email.loadImages')}
+              </Text>
+            </Pressable>
+          )}
+          <EmailHtml key={images ? 'images' : 'blocked'} html={html} blockRemote={!images} />
+        </>
       ) : (
         <View style={styles.center}>
           <ActivityIndicator color={t.muted} />
@@ -92,4 +95,13 @@ const styles = StyleSheet.create({
   },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  images: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
 });

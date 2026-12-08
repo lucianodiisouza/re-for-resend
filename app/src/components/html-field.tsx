@@ -2,7 +2,6 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { ClipboardPaste, FileCode, Maximize2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,8 +15,8 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
 
+import { EmailHtml } from '@/components/email-html';
 import { Text } from '@/components/text';
 import { Segmented } from '@/components/ui';
 import { track } from '@/lib/analytics';
@@ -137,21 +136,8 @@ export function HtmlField({
       ) : (
         <>
           <View style={[styles.preview, { borderColor: t.border }]}>
-            {/* Email HTML is untrusted: no JavaScript, links open outside. White like a mail client. */}
-            <WebView
-              originWhitelist={['about:blank']}
-              source={{
-                html: `<meta name="viewport" content="width=device-width, initial-scale=1">${value}`,
-                baseUrl: 'about:blank',
-              }}
-              javaScriptEnabled={false}
-              style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-              onShouldStartLoadWithRequest={(req) => {
-                if (req.url.startsWith('about:')) return true;
-                if (/^https?:/i.test(req.url)) WebBrowser.openBrowserAsync(req.url);
-                return false;
-              }}
-            />
+            {/* Untrusted like any email HTML (see EmailHtml). White like a mail client. */}
+            <EmailHtml html={value} />
           </View>
           <Pressable
             accessibilityRole="button"
