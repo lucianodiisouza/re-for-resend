@@ -148,7 +148,7 @@ function Form({ template: x }: { template: Template }) {
         label={tr('compose.to')}
         value={to}
         onChangeText={setTo}
-        placeholder="voce@empresa.com"
+        placeholder={tr('events.emailPlaceholder')}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
