@@ -16,11 +16,11 @@ export default {
   appStoreUrl: null, // TODO: https://apps.apple.com/app/id6823974164
   playStoreUrl: null, // TODO: https://play.google.com/store/apps/details?id=dev.oprimo.re
 
-  // Source code. Leave null until the repo is public; GitHub links are hidden until then.
+  // Source code. GitHub links are hidden while this is null.
   repoUrl: 'https://github.com/lucianodiisouza/re-for-resend',
 
   // Host the Resend webhooks point at (shown in privacy and support copy).
-  relayHost: 'relay.tryre.dev', // TODO: confirm once re-relay has its domain
+  relayHost: 'relay.tryre.dev',
   statusUrl: null, // TODO: public status page for the relay, if any
 
   feedbackBoardUrl: 'https://fdbk.online/oprimo/re-for-resend',

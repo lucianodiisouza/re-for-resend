@@ -47,7 +47,7 @@ Language: PT pages send browsers that don't list Portuguese to `/en/…`, once. 
 
 Search for `TODO` and `[` placeholders. Values still in brackets show up highlighted in orange on the page.
 
-- `site.config.mjs`: `appStoreUrl`, `playStoreUrl`, `repoUrl` (GitHub links stay hidden while null), `relayHost` (confirm `relay.tryre.dev`), `statusUrl`. When the legal texts change, bump `legalUpdated`.
+- `site.config.mjs`: `appStoreUrl` and `playStoreUrl` (buttons point to `#download` while null) and `statusUrl`. `repoUrl` is set (the repository is public) and `relayHost` is `relay.tryre.dev`, live. When the legal texts change, bump `legalUpdated`.
 - `src/content.mjs` (HTML comments, not rendered): relay event and log retention; the legal basis for analytics if it becomes opt-in.
 - The legal texts are a good-faith draft, not legal advice. Have them reviewed before launch.
 
@@ -58,7 +58,7 @@ Search for `TODO` and `[` placeholders. Values still in brackets show up highlig
 - `client_id` is the document's own URL, character for character. **Changing the domain or path creates a new client, and every user has to sign in again.** Treat the URL as permanent.
 - Resend doesn't follow redirects: the URL has to answer 200 directly. Don't put a redirect on the apex (no apex → www) and don't move the file.
 - `token_endpoint_auth_method: none`, `response_types: ["code"]`, `grant_types` with `authorization_code` and `refresh_token`, and an explicit `scope` (`full_access emails:send`, so a user who picks "Sending access" on the consent screen still completes sign-in).
-- `redirect_uris`: `re://oauth/callback` plus the two `exp://…:8081` dev redirects from HANDOFF. An Expo Go session on a LAN IP (`exp://192.168.x.x:8081/…`) isn't covered. Add it to `site.config.mjs` if you need it, up to 10 URIs.
+- `redirect_uris`: `re://oauth/callback` plus two dev redirects, `exp://127.0.0.1:8081/--/oauth/callback` and `exp://localhost:8081/--/oauth/callback`. An Expo Go session on a LAN IP (`exp://192.168.x.x:8081/…`) isn't covered. Add it to `site.config.mjs` if you need it, up to 10 URIs.
 - `logo_uri` is on the same host, so the consent screen shows the re: icon. The build fails if the JSON passes 5 KB (today it's ~500 bytes).
 - Resend caches the document for 5 min to 24 h (`max-age`, here 300 s). Changes take up to 5 minutes to show up.
 

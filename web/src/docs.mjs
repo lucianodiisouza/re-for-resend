@@ -385,6 +385,10 @@ x-resend-monthly-quota</code></pre>
   <li><strong>Abrir com Face ID</strong> (ou Touch ID e digital) pede biometria pra abrir o app.</li>
   <li><strong>Pedir Face ID em ações destrutivas</strong> confirma antes de apagar, revogar ou suprimir.</li>
 </ul>
+<p>Com o bloqueio ligado, o seletor de apps mostra uma capa em vez do conteúdo. As ações da notificação também respeitam o bloqueio: no iPhone, o sistema pede o desbloqueio antes; no Android, o botão abre o app, atrás do bloqueio.</p>
+
+<h2 id="email-content">Conteúdo dos emails</h2>
+<p>O HTML de um email é tratado como não confiável. Ele abre sem JavaScript, sem formulários e sem redirecionamento, e só um link que você toca sai do app, no navegador interno. Imagens externas ficam bloqueadas, porque contam ao remetente que o email foi aberto e de onde. Toque em <strong>Carregar imagens</strong> pra ver uma vez, ou em <strong>Sempre deste remetente</strong>. Essa lista fica só no aparelho.</p>
 
 <h2 id="analytics">Analytics</h2>
 <p>Pra desligar: <strong>Ajustes › Privacidade › Compartilhar dados de uso</strong>. O re: não tem SDK de publicidade, não rastreia entre apps e não usa localização.</p>
@@ -891,6 +895,10 @@ x-resend-monthly-quota</code></pre>
   <li><strong>Open with Face ID</strong> (or Touch ID and fingerprint) requires biometrics to open the app.</li>
   <li><strong>Ask for Face ID on destructive actions</strong> confirms before deleting, revoking or suppressing.</li>
 </ul>
+<p>With the lock on, the app switcher shows a cover instead of your data. Notification actions follow the lock too: on iPhone the system asks you to unlock first; on Android the button opens the app, behind the lock.</p>
+
+<h2 id="email-content">Email content</h2>
+<p>An email’s HTML is treated as untrusted. It opens with no JavaScript, no forms and no redirects, and only a link you tap leaves the app, in the in-app browser. Remote images stay blocked, because they tell the sender the email was opened and from where. Tap <strong>Load images</strong> to see them once, or <strong>Always from this sender</strong>. That list stays on your device.</p>
 
 <h2 id="analytics">Analytics</h2>
 <p>To turn it off: <strong>Settings › Privacy › Share usage data</strong>. re: has no advertising SDKs, does no cross-app tracking and doesn’t use location.</p>
