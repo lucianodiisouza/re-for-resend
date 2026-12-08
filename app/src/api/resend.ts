@@ -1029,3 +1029,31 @@ export function revokeOAuthGrant(id: string) {
     { method: 'DELETE' },
   );
 }
+
+// --- batch send ---
+
+// POST /emails/batch: up to 100 emails per request, each a full send body except `attachments`
+// (not supported in batch). `scheduled_at`, `tags`, `topic_id` and `template` are accepted per email.
+// `x-batch-validation: permissive` sends the valid emails and lists the rejected ones in `errors`
+// (index into the request array) instead of failing the whole request; the default is `strict`.
+// The `Idempotency-Key` covers the whole request: same key and same body within 24 h returns the
+// first answer without sending again; same key with a different body is a 409.
+export const BATCH_MAX = 100;
+
+export type BatchEmailBody = Omit<SendEmailBody, 'attachments'>;
+
+export type BatchSendResponse = {
+  data: { id: string }[];
+  errors?: { index: number; message: string }[];
+};
+
+export function sendBatch(emails: BatchEmailBody[], idempotencyKey?: string) {
+  return api<BatchSendResponse>('/emails/batch', {
+    method: 'POST',
+    body: emails,
+    headers: {
+      'x-batch-validation': 'permissive',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
+  });
+}

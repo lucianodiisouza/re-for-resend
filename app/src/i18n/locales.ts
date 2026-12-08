@@ -1892,6 +1892,30 @@ export const ptBR = {
     retry: 'Tentar de novo',
     link: 'Apps conectados',
   },
+  batch: {
+    separate: 'Enviar separado',
+    separateOff: 'Desligado, vai um email só, e cada pessoa vê os outros endereços em Para.',
+    separateOn_one:
+      'Cada pessoa recebe a própria cópia e vê só o próprio endereço: {{n}} email, em {{requests}} requisição.',
+    separateOn_other:
+      'Cada pessoa recebe a própria cópia e vê só o próprio endereço: {{n}} emails, em {{requests}} requisição(ões) de até 100.',
+    noAttachments: 'Anexos não vão no envio separado. Remova os anexos ou desligue Enviar separado.',
+    noCopies: 'Cc e Cco receberiam uma cópia por destinatário. Limpe os dois ou desligue Enviar separado.',
+    tooMany: 'Separado, no máximo {{max}} destinatários por vez ({{n}} agora). Para listas maiores, use um broadcast.',
+    sent_one: '{{n}} email enviado',
+    sent_other: '{{n}} emails enviados',
+    scheduled_one: '{{n}} email agendado',
+    scheduled_other: '{{n}} emails agendados',
+    notSent: 'Não enviado: o envio parou no erro anterior.',
+    retry: 'Repetir',
+    partialTitle_one: '{{n}} destinatário ficou de fora',
+    partialTitle_other: '{{n}} destinatários ficaram de fora',
+    partialBody: 'Enviados: {{n}}. Os endereços abaixo não receberam o email.',
+    more: 'E mais {{n}}.',
+    retryHint:
+      'Repetir manda só para estes. Um grupo que falhou inteiro repete com a mesma chave de idempotência, então quem já recebeu não recebe de novo.',
+    edit: 'Editar e enviar só para estes',
+  },
 } as const;
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
@@ -3779,5 +3803,29 @@ export const en: Shape<typeof ptBR> = {
     loadError: 'Could not load connected apps.',
     retry: 'Try again',
     link: 'Connected apps',
+  },
+  batch: {
+    separate: 'Send separately',
+    separateOff: 'Off, one email goes out and everyone sees the other addresses in To.',
+    separateOn_one:
+      'Each person gets their own copy and sees only their address: {{n}} email, in {{requests}} request.',
+    separateOn_other:
+      'Each person gets their own copy and sees only their address: {{n}} emails, in {{requests}} request(s) of up to 100.',
+    noAttachments: 'Attachments are not sent separately. Remove them or turn off Send separately.',
+    noCopies: 'Cc and Bcc would get one copy per recipient. Clear both or turn off Send separately.',
+    tooMany: 'Separately, up to {{max}} recipients at a time ({{n}} now). For larger lists, use a broadcast.',
+    sent_one: '{{n}} email sent',
+    sent_other: '{{n}} emails sent',
+    scheduled_one: '{{n}} email scheduled',
+    scheduled_other: '{{n}} emails scheduled',
+    notSent: 'Not sent: sending stopped at the error above.',
+    retry: 'Retry',
+    partialTitle_one: '{{n}} recipient was left out',
+    partialTitle_other: '{{n}} recipients were left out',
+    partialBody: 'Sent: {{n}}. The addresses below did not get the email.',
+    more: 'And {{n}} more.',
+    retryHint:
+      'Retry sends to these only. A group that failed as a whole is retried with the same idempotency key, so anyone who already got it does not get it again.',
+    edit: 'Edit and send to these only',
   },
 };
