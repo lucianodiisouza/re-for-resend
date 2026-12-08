@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { newHookId, requireDevice, type Env } from '../auth.ts';
 import { sql } from '../db.ts';
 import { env } from '../env.ts';
+import { checkQuota } from '../limits.ts';
 import { prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
+
+const quotas = { maxSubscriptionsPerDevice: env.MAX_SUBSCRIPTIONS_PER_DEVICE, maxDevicesPerTeam: env.MAX_DEVICES_PER_TEAM };
 
 export const subscriptions = new Hono<Env>();
 subscriptions.use('*', requireDevice);
@@ -20,6 +23,7 @@ type Row = {
   last_event_at: Date | null;
   received: number;
   delivered: number;
+  dropped: number;
 };
 
 // rulesActive is always true now that every rule is free; kept for builds that still read it.
@@ -33,13 +37,14 @@ const view = (r: Row) => ({
   prefs: readPrefs(r.prefs),
   rulesActive: true,
   lastEventAt: r.last_event_at,
-  today: { received: r.received, delivered: r.delivered },
+  today: { received: r.received, delivered: r.delivered, dropped: r.dropped },
   events: WEBHOOK_EVENTS,
 });
 
 const select = (deviceId: string) => sql<Row[]>`
   select s.id, s.team_ref, s.label, s.hook_id, s.webhook_id, s.signing_secret, s.prefs, s.last_event_at,
-         coalesce(d.received, 0)::int as received, coalesce(d.delivered, 0)::int as delivered
+         coalesce(d.received, 0)::int as received, coalesce(d.delivered, 0)::int as delivered,
+         coalesce(d.dropped, 0)::int as dropped
   from subscriptions s
   left join daily d on d.subscription_id = s.id and d.day = current_date
   where s.device_id = ${deviceId}
@@ -57,10 +62,27 @@ subscriptions.post('/', async (c) => {
     .object({ teamRef: z.string().min(1).max(100), label: z.string().max(100).nullable().optional(), prefs: prefsSchema.optional() })
     .parse(await c.req.json());
   const deviceId = c.get('device').id;
-  await sql`
-    insert into subscriptions (device_id, team_ref, label, hook_id, prefs)
-    values (${deviceId}, ${body.teamRef}, ${body.label ?? null}, ${newHookId()}, ${sql.json((body.prefs ?? {}) as never)})
-    on conflict (device_id, team_ref) do update set label = excluded.label`;
+  const denied = await sql.begin(async (tx) => {
+    // Serialize reservations per device and per team so two at once cannot both slip under a quota.
+    // Same order everywhere (device, then team), so they cannot deadlock.
+    await tx`select pg_advisory_xact_lock(hashtextextended(${'device:' + deviceId}, 0))`;
+    await tx`select pg_advisory_xact_lock(hashtextextended(${'team:' + body.teamRef}, 0))`;
+    const [s] = await tx<{ already: boolean; device_subs: number; team_devices: number }[]>`
+      select
+        exists (select 1 from subscriptions where device_id = ${deviceId} and team_ref = ${body.teamRef}) as already,
+        (select count(*)::int from subscriptions where device_id = ${deviceId}) as device_subs,
+        (select count(distinct s.device_id)::int from subscriptions s join devices d on d.id = s.device_id
+          where s.team_ref = ${body.teamRef} and s.device_id <> ${deviceId}
+            and d.last_seen > now() - make_interval(days => ${env.DEVICE_ACTIVE_DAYS})) as team_devices`;
+    const err = checkQuota(quotas, { exists: s!.already, deviceSubs: s!.device_subs, teamDevices: s!.team_devices });
+    if (err) return err;
+    await tx`
+      insert into subscriptions (device_id, team_ref, label, hook_id, prefs)
+      values (${deviceId}, ${body.teamRef}, ${body.label ?? null}, ${newHookId()}, ${tx.json((body.prefs ?? {}) as never)})
+      on conflict (device_id, team_ref) do update set label = excluded.label`;
+    return null;
+  });
+  if (denied) return c.json({ error: denied.error, limit: denied.limit }, denied.status);
   const row = (await select(deviceId)).find((r) => r.team_ref === body.teamRef)!;
   return c.json(view(row), 201);
 });

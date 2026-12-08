@@ -21,11 +21,11 @@ All `/v1` calls except registration take `Authorization: Bearer <deviceId>.<devi
 
 | Method | Path | |
 |---|---|---|
-| POST | `/v1/devices` | register (rate limited per IP) |
+| POST | `/v1/devices` | register (limited per IP) |
 | PATCH | `/v1/devices/me` | locale, push token, push denied |
 | DELETE | `/v1/devices/me` | erase everything for this device |
 | POST | `/v1/devices/me/test` | send a test push |
-| GET / POST | `/v1/subscriptions` | list / reserve a hook |
+| GET / POST | `/v1/subscriptions` | list / reserve a hook (quotas below) |
 | PUT | `/v1/subscriptions/:id/webhook` | connect webhook id + signing secret |
 | PATCH / DELETE | `/v1/subscriptions/:id` | prefs and label / remove |
 | GET / POST | `/v1/entitlement`, `/v1/purchases/*`, `/v1/store/*` | legacy: always answer Pro, for builds from before re: went free |
@@ -36,6 +36,63 @@ All `/v1` calls except registration take `Authorization: Bearer <deviceId>.<devi
 
 Every device gets every rule: event toggles, bounce threshold, não perturbe, plantão (on-call), grouping
 and notification actions. re: is free; there is no trial or purchase.
+
+## Limits
+
+The official relay is open to anyone running the app, so every entry point has a limit. All are set by
+env (defaults below, `0` turns one off) and kept in memory, which is enough for the single process the
+relay runs as.
+
+| What | Env | Default | Past it |
+|---|---|---|---|
+| Registrations per client IP | `LIMIT_REGISTER_PER_MIN` | 10/min | `429 rate_limited` + `Retry-After` |
+| Authenticated `/v1` requests per device | `LIMIT_DEVICE_PER_MIN` | 120/min | `429 rate_limited` + `Retry-After` |
+| Signed events per hook | `LIMIT_HOOK_EVENTS_PER_MIN` | 600/min | `202 { ok, dropped: true }`, nothing queued |
+| Teams (subscriptions) per device | `MAX_SUBSCRIPTIONS_PER_DEVICE` | 10 | `409 too_many_subscriptions` |
+| Devices per team | `MAX_DEVICES_PER_TEAM` | 20 | `409 too_many_devices_for_team` |
+
+- The client IP is read `TRUSTED_PROXY_HOPS` entries from the right of `X-Forwarded-For` (default 1, for
+  Coolify's Traefik), so a client cannot dodge the limit by sending its own header. With nothing in front
+  of the relay, set it to 0.
+- The device limit applies after the key checks out, and the hook limit counts only correctly signed
+  events, so nobody can spend another device's or team's budget.
+- Over the hook limit the relay still answers 2xx, or Resend would retry the same flood for days. The
+  event is not stored or queued; `email.sent` and `email.bounced` still count toward the bounce rate
+  (one write per subscription every 5 s), and everything else shows up as `today.dropped` on the
+  subscription.
+- Quotas are 409 with `{ error, limit }` and only apply when adding a new team; updating one always works.
+  Devices not seen for `DEVICE_ACTIVE_DAYS` (default 60) do not count toward a team's 20.
+
+## Self-host
+
+Anyone can run their own relay and build the app against it. The relay needs Node 22+ (or Docker),
+Postgres 15+ and a public HTTPS address that Resend can reach.
+
+1. `cp .env.example .env` and set at least `PUBLIC_URL` (e.g. `https://relay.example.com`, no trailing
+   slash: hook URLs are built from it). Optional: `EXPO_ACCESS_TOKEN` if your Expo project has push
+   security on, and any of the limits above.
+2. Start it:
+   - Docker: `docker compose --profile relay up -d` runs Postgres and the relay (on `:8787`, migrations
+     run on start). Put a reverse proxy with TLS in front (Caddy, Traefik, nginx) and keep
+     `TRUSTED_PROXY_HOPS=1`; without one, set it to 0.
+   - Without Docker: point `DATABASE_URL` at your Postgres, then `npm ci && npm run build && npm start`.
+3. Check `GET /health` answers `{"ok":true}`. Use it as the platform healthcheck.
+4. Build the app against it: in `app/.env` (or `eas env:create` for EAS builds) set
+   `EXPO_PUBLIC_RELAY_URL=https://relay.example.com`. It is inlined at build time, so restart Metro or
+   rebuild after changing it. `EXPO_PUBLIC_RELAY_URL=mock` runs an in-app stand-in with no relay at all.
+
+| Env | Required | |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres connection string |
+| `PUBLIC_URL` | yes | public base URL; hook URLs handed to Resend start with it |
+| `PORT` | no | default 8787 |
+| `EXPO_ACCESS_TOKEN` | no | Expo push security token |
+| `EXPO_PUSH_URL` | no | Expo push API; tests point it at a mock |
+| `TRUSTED_PROXY_HOPS`, `LIMIT_*`, `MAX_*`, `DEVICE_ACTIVE_DAYS` | no | see Limits |
+
+Pushes go through Expo Push, which delivers with the APNs/FCM credentials of the Expo project each push
+token belongs to. The relay itself is project-agnostic; a fork with its own bundle id sets up its own Expo
+project and keys, and if that project has push security on, `EXPO_ACCESS_TOKEN` must come from it.
 
 ## Run
 

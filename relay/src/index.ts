@@ -1,12 +1,15 @@
 import { serve } from '@hono/node-server';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { ZodError } from 'zod';
 
 import { migrate, sql } from './db.ts';
+import { tooMany } from './auth.ts';
 import { env } from './env.ts';
+import { clientIp, RateLimiter } from './limits.ts';
 import { devices } from './routes/devices.ts';
-import { hook } from './routes/hook.ts';
+import { hook, startOverflowFlush } from './routes/hook.ts';
 import { legacy } from './routes/legacy.ts';
 import { subscriptions } from './routes/subscriptions.ts';
 import { sign, verify } from './svix.ts';
@@ -16,15 +19,17 @@ const app = new Hono();
 
 app.use('*', bodyLimit({ maxSize: 256 * 1024 }));
 
-// Fixed window per IP for open registration; the rest is behind a device key or a hook signature.
-const hits = new Map<string, { n: number; at: number }>();
+// Open registration is limited per client IP. Everything else is behind a device key (limited per
+// device in auth.ts) or a hook signature (limited per hook in routes/hook.ts).
+const registrations = new RateLimiter(env.LIMIT_REGISTER_PER_MIN, 60_000);
 app.use('/v1/devices', async (c, next) => {
   if (c.req.method !== 'POST') return next();
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
-  const now = Date.now();
-  const h = hits.get(ip);
-  if (!h || now - h.at > 60_000) hits.set(ip, { n: 1, at: now });
-  else if (++h.n > 10) return c.json({ error: 'rate_limited' }, 429);
+  let socket: string | undefined;
+  try {
+    socket = getConnInfo(c).remote.address;
+  } catch {}
+  const t = registrations.take(clientIp(c.req.header('x-forwarded-for'), socket, env.TRUSTED_PROXY_HOPS));
+  if (!t.ok) return tooMany(c, t.retryAfter);
   return next();
 });
 
@@ -52,4 +57,5 @@ app.onError((err, c) => {
 
 await migrate();
 await startWorker();
+startOverflowFlush();
 serve({ fetch: app.fetch, port: env.PORT }, (i) => console.log(`relay on :${i.port}`));

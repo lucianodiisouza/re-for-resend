@@ -1,3 +1,5 @@
+# Development: `npm run db:up` starts only Postgres (on localhost:5433).
+# Self-hosting: `docker compose --profile relay up -d` also builds and runs the relay on :8787.
 services:
   db:
     image: postgres:17-alpine
@@ -7,5 +9,28 @@ services:
       POSTGRES_DB: relay
     ports: ["5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "relay"]
+      interval: 5s
+      retries: 10
+
+  relay:
+    profiles: ["relay"]
+    image: node:22-alpine
+    working_dir: /relay
+    command: sh -c "npm ci && npm run build && npm start"
+    # Source from this folder; node_modules and dist stay inside the container.
+    volumes: [".:/relay", "/relay/node_modules", "/relay/dist"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgres://relay:relay@db:5432/relay
+      PORT: "8787"
+      # The address Resend posts webhooks to: public HTTPS for real use. Set PUBLIC_URL in .env.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8787}
+    ports: ["8787:8787"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
 volumes:
   pgdata:

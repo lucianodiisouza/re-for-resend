@@ -1,10 +1,16 @@
 import { Hono } from 'hono';
 
 import { sql } from '../db.ts';
+import { env } from '../env.ts';
+import { OverflowTally, RateLimiter } from '../limits.ts';
 import { verify } from '../svix.ts';
 import { enqueueEvent } from '../worker.ts';
 
 export const hook = new Hono();
+
+// Only signed events count, so someone without the signing secret cannot use up a hook's budget.
+const perHook = new RateLimiter(env.LIMIT_HOOK_EVENTS_PER_MIN, 60_000);
+const overflow = new OverflowTally();
 
 // Verify, store, enqueue, answer 200. Nothing slow happens here: Resend retries on timeouts, and a
 // stored event survives a broken worker until it is fixed.
@@ -24,6 +30,14 @@ hook.post('/:hookId', async (c) => {
     return c.json({ error: 'bad_json' }, 400);
   }
   const type = typeof payload.type === 'string' ? payload.type : 'unknown';
+
+  // Over the limit: acknowledge (an error would only make Resend retry the same flood later), but store
+  // and queue nothing. The event is tallied in memory and written out in bulk (see flushOverflow).
+  if (!perHook.take(sub.id).ok) {
+    overflow.add(sub.id, type);
+    return c.json({ ok: true, dropped: true }, 202);
+  }
+
   const [row] = await sql<{ id: string }[]>`
     insert into events (subscription_id, svix_id, type, payload)
     values (${sub.id}, ${h.id!}, ${type}, ${sql.json(payload as never)})
@@ -33,3 +47,30 @@ hook.post('/:hookId', async (c) => {
   if (row) await enqueueEvent(row.id);
   return c.json({ ok: true });
 });
+
+// One statement per subscription that overflowed: sent/bounced still feed the bounce rate counters, and
+// the dropped count shows up in the day's numbers.
+export async function flushOverflow() {
+  const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+  for (const [id, t] of overflow.drain()) {
+    try {
+      if (t.sent || t.bounced) {
+        await sql`
+          insert into counters (subscription_id, minute, sent, bounced) values (${id}, ${minute}, ${t.sent}, ${t.bounced})
+          on conflict (subscription_id, minute)
+          do update set sent = counters.sent + ${t.sent}, bounced = counters.bounced + ${t.bounced}`;
+      }
+      await sql`
+        insert into daily (subscription_id, day, dropped) values (${id}, current_date, ${t.dropped})
+        on conflict (subscription_id, day) do update set dropped = daily.dropped + ${t.dropped}`;
+      await sql`update subscriptions set last_event_at = now() where id = ${id}`;
+    } catch (e) {
+      // The subscription may have been deleted meanwhile (foreign key); the tally is only a count.
+      console.error('overflow flush', id, e);
+    }
+  }
+}
+
+export function startOverflowFlush(everyMs = 5_000) {
+  setInterval(() => void flushOverflow(), everyMs).unref();
+}
