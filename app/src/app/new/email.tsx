@@ -7,6 +7,7 @@ import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { BATCH_MAX, type BatchEmailBody, type SendEmailBody } from '@/api/resend';
 import { useAuth } from '@/auth/auth';
+import { activeTeam } from '@/auth/tokens';
 import { Chips } from '@/components/controls';
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { HtmlField } from '@/components/html-field';
@@ -30,7 +31,8 @@ import { prefs } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
-const FROM_KEY = 'compose.from';
+// The last sender used, per team: another team's address would not be one of its domains.
+const fromKey = () => `compose.from.${activeTeam()}`;
 const WHEN: When[] = ['now', 'hour', 'tomorrow', 'monday'];
 
 type Mode = 'text' | 'html' | 'template';
@@ -113,7 +115,7 @@ export default function Compose() {
   const send = useSendEmail();
   const batch = useSendBatch();
   // The last sender used is remembered: most people send from one address.
-  const last = prefs.get(FROM_KEY) ?? '';
+  const last = prefs.get(fromKey()) ?? '';
   const [local, setLocal] = useState(last.split('@')[0] ?? '');
   const [pickedDomain, setDomain] = useState<string | undefined>(last.split('@')[1]);
   // Opened for someone specific (a contact, a reply), the form starts from that instead of the draft.
@@ -229,7 +231,7 @@ export default function Compose() {
     }
     setPending(null);
     draft.clear();
-    prefs.set(FROM_KEY, address);
+    prefs.set(fromKey(), address);
     router.back();
     toast(tr(base.scheduled_at ? 'batch.scheduled' : 'batch.sent', { count: sent, n: formatNumber(sent) }));
   };
@@ -298,7 +300,7 @@ export default function Compose() {
         onSuccess: (r) => {
           key.current = null;
           draft.clear();
-          prefs.set(FROM_KEY, address);
+          prefs.set(fromKey(), address);
           // Reading the email back needs full access; with sending only, the id is all there is.
           if (limited) {
             router.back();

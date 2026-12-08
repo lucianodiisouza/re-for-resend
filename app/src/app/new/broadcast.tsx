@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 
 import type { Broadcast, BroadcastPatch } from '@/api/resend';
+import { activeTeam } from '@/auth/tokens';
 import { Chips } from '@/components/controls';
 import { Choice, Field, Sheet, isEmail } from '@/components/form';
 import { HtmlField } from '@/components/html-field';
@@ -22,7 +23,8 @@ import {
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { prefs } from '@/lib/storage';
 
-const FROM_KEY = 'broadcast.from';
+// The last sender used, per team: another team's address would not be one of its domains.
+const fromKey = () => `broadcast.from.${activeTeam()}`;
 const NONE = 'none';
 const WHEN: When[] = ['now', 'hour', 'tomorrow', 'monday'];
 const MODES = ['text', 'html'] as const;
@@ -58,7 +60,7 @@ function Form({ draft: b }: { draft?: Broadcast }) {
   // A draft whose HTML is not the app's own rendering of its text was made as HTML (here, in the
   // dashboard editor or by the API): edit the HTML so the layout survives.
   const madeAsHtml = !!b?.html && (!b.text || textToHtml(b.text) !== b.html);
-  const from0 = parseFrom(b ? b.from : prefs.get(FROM_KEY));
+  const from0 = parseFrom(b ? b.from : prefs.get(fromKey()));
   const reply0 = (Array.isArray(b?.reply_to) ? b.reply_to[0] : b?.reply_to) ?? '';
 
   const [name, setName] = useState(b?.name ?? '');
@@ -113,7 +115,7 @@ function Form({ draft: b }: { draft?: Broadcast }) {
         },
         {
           onSuccess: (r) => {
-            prefs.set(FROM_KEY, address);
+            prefs.set(fromKey(), address);
             router.replace({ pathname: '/broadcast/[id]', params: { id: r.id } });
           },
           onError: fail,

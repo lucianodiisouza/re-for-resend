@@ -149,6 +149,8 @@ export function persistCache(team: string) {
   };
 }
 
+// A team that leaves the device (signed out, grant expired) takes everything saved under its id with it:
+// the query cache, local drafts, activity, its alias and label, the last sender used.
 export function forgetCache(team: string) {
-  prefs.remove(key(team));
+  prefs.removeWhere((k) => k === key(team) || k.endsWith(`.${team}`) || k.includes(`.${team}.`));
 }

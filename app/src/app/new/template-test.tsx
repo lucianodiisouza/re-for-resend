@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 
 import type { SendEmailBody, Template } from '@/api/resend';
+import { activeTeam } from '@/auth/tokens';
 import { Chips } from '@/components/controls';
 import { Field, Sheet, isEmail, splitEmails } from '@/components/form';
 import { Text } from '@/components/text';
@@ -14,7 +15,8 @@ import { useSendEmail, useSenderDomains } from '@/features/create';
 import { prefs } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 
-const FROM_KEY = 'compose.from';
+// The last sender used, per team: another team's address would not be one of its domains.
+const fromKey = () => `compose.from.${activeTeam()}`;
 
 // "Acme <oi@acme.com>" → { name: 'Acme', address: 'oi@acme.com' }.
 function splitFrom(s: string | null | undefined) {
@@ -37,7 +39,7 @@ function Form({ template: x }: { template: Template }) {
   const send = useSendEmail();
   // The template's own sender comes first, then the last one used in compose.
   const own = splitFrom(x.from);
-  const start = own.address.includes('@') ? own.address : (prefs.get(FROM_KEY) ?? '');
+  const start = own.address.includes('@') ? own.address : (prefs.get(fromKey()) ?? '');
   const [fromName, setFromName] = useState(own.name);
   const [local, setLocal] = useState(start.split('@')[0] ?? '');
   const [pickedDomain, setDomain] = useState<string | undefined>(start.split('@')[1]);

@@ -24,4 +24,11 @@ export const prefs = {
       // same as set
     }
   },
+  removeWhere(match: (key: string) => boolean) {
+    try {
+      for (const k of Storage.getAllKeysSync()) if (match(k)) Storage.removeItemSync(k);
+    } catch {
+      // same as set
+    }
+  },
 };
