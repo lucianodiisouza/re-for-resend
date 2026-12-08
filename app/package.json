@@ -66,7 +66,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "licenses": "node scripts/licenses.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fake-resend": "node scripts/fake-resend/server.mjs"
   },
   "private": true
 }

@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
 
-export const API_BASE = 'https://api.resend.com';
+// EXPO_PUBLIC_API_BASE points a dev build at the fake Resend in scripts/fake-resend (big generated account,
+// request counter). Ignored outside dev, so a release build can never talk to anything but Resend.
+export const API_BASE = (__DEV__ && process.env.EXPO_PUBLIC_API_BASE) || 'https://api.resend.com';
 
 // Client ID Metadata Document served by web/ (tryre.dev): the URL is the client id, and Resend's consent screen
 // shows tryre.dev and its logo. Grants from the old hand-registered client (f5ef884d-…) stop refreshing,
