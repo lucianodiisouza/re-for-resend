@@ -29,7 +29,7 @@ export default (c) => ({
 <ul>
   <li><strong>Não é um app oficial da Resend.</strong> É independente e não tem relação comercial com a empresa. Problemas com a conta Resend em si vão pra <a href="https://resend.com/help">resend.com/help</a>.</li>
   <li><strong>Não é um proxy.</strong> As chamadas à API saem do seu celular, com o seu token, direto pra <code>api.resend.com</code>. Nenhum servidor nosso fica no meio.</li>
-  <li><strong>Não guarda seus emails.</strong> O único backend é o relay de notificações, que recebe webhooks pra montar o push. Ele nunca recebe o seu token e não armazena conteúdo de email.</li>
+  <li><strong>Não guarda seus emails.</strong> O único backend é o relay de notificações, que recebe webhooks pra montar o push. Ele nunca recebe o seu token, e os eventos de alerta passam por ele só até a notificação sair.</li>
 </ul>
 
 <h2 id="platforms">Plataformas</h2>
@@ -129,8 +129,7 @@ export default (c) => ({
 <p>Pelo app: <strong>Ajustes › Sair da conta</strong> revoga o acesso na Resend na hora e apaga o token do aparelho. Com vários times, <strong>Sair deste time</strong> revoga só o time ativo.</p>
 <p>Pelo dashboard da Resend: remova a autorização do re: na lista de aplicativos conectados. Na próxima chamada, o app recebe a recusa e volta pra tela de login.</p>
 <!-- TODO: confirmar o caminho exato no dashboard da Resend onde aparecem os apps OAuth autorizados -->
-<div class="callout warn"><p>Revogar o acesso não remove o webhook que o re: criou pra os alertas. Pra isso, veja <a href="/docs/alerts#remove">remover tudo</a>.</p></div>
-<!-- TODO: content.mjs (suporte) diz que sair do time remove o webhook; o código atual do app só revoga o grant. Alinhar comportamento e texto. -->
+<div class="callout warn"><p>Sair do time pelo app remove o webhook dos alertas antes de revogar o acesso. Revogar pelo dashboard da Resend não remove: pra isso, veja <a href="/docs/alerts#remove">remover tudo</a>.</p></div>
 `,
       },
 
@@ -154,7 +153,7 @@ export default (c) => ({
 
 <h2 id="how-it-works">Como funciona</h2>
 <ol class="steps">
-  <li><h3>O app cria o webhook</h3><p>Com o seu token, o app cria na sua conta Resend um webhook com URL única do seu time em <code>https://${c.relayHost}/hook/…</code>. Ao relay ele manda só o ID do webhook e o signing secret.</p></li>
+  <li><h3>O app cria o webhook</h3><p>Com o seu token, o app cria na sua conta Resend um webhook com URL única do seu time em <code>https://${c.relayHost}/hook/…</code>. Ao relay ele manda o ID do webhook, o signing secret, um código do time (SHA-256 do ID), o nome do time e suas preferências.</p></li>
   <li><h3>A Resend chama o relay</h3><p>Cada evento chega assinado. O relay confere os headers <code>svix-id</code>, <code>svix-timestamp</code> e <code>svix-signature</code> com o signing secret, grava o evento e responde 200.</p></li>
   <li><h3>As regras rodam numa fila</h3><p>Fora do caminho do webhook, o relay aplica suas regras: eventos ligados, limite de bounce, não perturbe e agrupamento. Se o envio falhar, o evento continua guardado e é reprocessado.</p></li>
   <li><h3>O push sai</h3><p>O relay monta o texto no idioma do aparelho e entrega pelo Expo Push, que usa APNs (Apple) e FCM (Google).</p></li>
@@ -163,11 +162,11 @@ export default (c) => ({
 <h2 id="relay-data">O que o relay guarda</h2>
 <ul>
   <li>Token de push do aparelho e idioma.</li>
-  <li>ID do time e do webhook, e o signing secret.</li>
-  <li>Preferências de alerta (eventos, limite, não perturbe, fuso) e contadores pras regras.</li>
+  <li>Código do time (SHA-256 do ID do time), nome do time como aparece no app, ID do webhook e signing secret.</li>
+  <li>Preferências de alerta (eventos, limite, não perturbe, fuso, endereços VIP) e contadores pras regras.</li>
+  <li>De cada evento de alerta, só destinatário, remetente, assunto, IDs e o nome e status do domínio, até a notificação sair. Do <code>email.sent</code>, só a contagem.</li>
 </ul>
-<p><strong>Nunca guarda</strong> o seu token da Resend nem conteúdo de email. O evento fica só até a notificação sair. O push leva o mínimo pra ser útil.</p>
-<!-- TODO: privacidade diz que o push leva domínio, contagem e assunto; a tela Alertas e relay do app diz “só o tipo do evento e o ID”. Alinhar. -->
+<p><strong>Nunca recebe</strong> o seu token da Resend nem corpo ou anexos de email. A notificação mostra o nome do time, o destinatário ou remetente e o assunto (ou o domínio), e leva o código do time e os IDs do email pras ações. Ela passa pelo Expo, pela Apple e pelo Google. Um aparelho que não abre o app há 180 dias é apagado do relay.</p>
 
 <h2 id="rules">Regras avançadas</h2>
 <ul>
@@ -183,7 +182,7 @@ export default (c) => ({
 <h2 id="remove">Remover tudo</h2>
 <ul>
   <li><strong>Desativar neste aparelho</strong> (em <strong>Mais › Alertas</strong>): o webhook do re: sai da sua conta e o push para.</li>
-  <li><strong>Apagar meus dados do relay</strong>: remove os webhooks do re: deste time e apaga tudo que o relay tem deste aparelho. É imediato.</li>
+  <li><strong>Apagar meus dados do relay</strong>: remove os webhooks do re: de todos os times conectados no app e apaga tudo que o relay tem deste aparelho. É imediato.</li>
   <li>Pelo dashboard: apague o webhook que aponta pra <code>${c.relayHost}</code>.</li>
 </ul>
 `,
@@ -362,7 +361,7 @@ x-resend-monthly-quota</code></pre>
   <thead><tr><th>Onde</th><th>O que fica lá</th><th>O que nunca fica</th></tr></thead>
   <tbody>
     <tr><td>Seu aparelho</td><td>Tokens OAuth (Keychain/Keystore), cache de listas e métricas e preferências do app.</td><td>API keys. O re: não pede nenhuma.</td></tr>
-    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Token de push, idioma, ID do time e do webhook, signing secret, preferências de alerta e contadores. Eventos só até o push sair.</td><td>Token da Resend e conteúdo de email.</td></tr>
+    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Token de push, idioma, código do time (hash), nome do time, ID do webhook, signing secret, preferências de alerta e contadores. Destinatário, remetente e assunto dos eventos de alerta só até o push sair.</td><td>Token da Resend, corpo e anexos de email.</td></tr>
     <tr><td>Resend</td><td>Sua conta, como sempre: emails, domínios, inboxes e o webhook que o re: cria.</td><td>Nada do re: além do que a API recebe.</td></tr>
     <tr><td>Analytics (PostHog)</td><td>Eventos de uso (tela aberta, filtro trocado, alerta ligado) com ID aleatório do aparelho e hash do time.</td><td>Conteúdo de email, endereços, assuntos, domínios, tokens e identificador de publicidade.</td></tr>
     <tr><td>fdbk.online</td><td>O que você escreve no widget de sugestões e bugs, e o email se você informar.</td><td>Qualquer dado da sua conta Resend.</td></tr>
@@ -388,7 +387,7 @@ x-resend-monthly-quota</code></pre>
 
 <h2 id="delete-data">Apagar seus dados</h2>
 <ul>
-  <li><strong>Dados do relay</strong>: <strong>Mais › Alertas › Apagar meus dados do relay</strong>. Remove os webhooks do re: do time e apaga tudo do aparelho no relay, na hora.</li>
+  <li><strong>Dados do relay</strong>: <strong>Mais › Alertas › Apagar meus dados do relay</strong>. Remove os webhooks do re: dos times conectados e apaga tudo do aparelho no relay, na hora.</li>
   <li><strong>Acesso à Resend</strong>: <strong>Ajustes › Sair da conta</strong> revoga o token na Resend e apaga do aparelho.</li>
   <li><strong>Cache local</strong>: sair da conta ou desinstalar o app apaga.</li>
   <li><strong>Pedidos pela LGPD</strong>: escreva pra ${v(c.contactEmail)}. Respondemos em até 15 dias.</li>
@@ -460,7 +459,7 @@ npm start</code></pre>
   </tbody>
 </table>
 <p>Aponte <code>EXPO_PUBLIC_RELAY_URL</code> do app pra <code>PUBLIC_URL</code>. O healthcheck fica em <code>/health</code>.</p>
-<div class="callout"><p>O relay nunca guarda token OAuth nem conteúdo de email. Ele recebe do app só o ID do webhook e o signing secret. Veja <a href="/docs/alerts#how-it-works">Alertas</a>.</p></div>
+<div class="callout"><p>O relay nunca recebe token OAuth nem corpo de email. Ele recebe do app o ID do webhook, o signing secret, o código do time (hash), o nome do time e as preferências de alerta. Veja <a href="/docs/alerts#how-it-works">Alertas</a>.</p></div>
 `,
       },
 
@@ -532,7 +531,7 @@ npm start</code></pre>
 <ul>
   <li><strong>Not an official Resend app.</strong> It’s independent, with no commercial relationship with the company. Problems with your Resend account itself go to <a href="https://resend.com/help">resend.com/help</a>.</li>
   <li><strong>Not a proxy.</strong> API calls leave your phone, with your token, straight to <code>api.resend.com</code>. No server of ours sits in between.</li>
-  <li><strong>Not a store for your email.</strong> The only backend is the notification relay, which receives webhooks to build push notifications. It never receives your token and stores no email content.</li>
+  <li><strong>Not a store for your email.</strong> The only backend is the notification relay, which receives webhooks to build push notifications. It never receives your token, and alert events pass through it only until their notification goes out.</li>
 </ul>
 
 <h2 id="platforms">Platforms</h2>
@@ -632,8 +631,7 @@ npm start</code></pre>
 <p>From the app: <strong>Settings › Sign out</strong> revokes access on Resend right away and deletes the token from the device. With multiple teams, <strong>Sign out of this team</strong> revokes only the active team.</p>
 <p>From the Resend dashboard: remove re:’s authorization from the list of connected applications. On the next call, the app gets the refusal and goes back to the sign-in screen.</p>
 <!-- TODO: confirm the exact path in the Resend dashboard where authorized OAuth apps are listed -->
-<div class="callout warn"><p>Revoking access doesn’t remove the webhook re: created for alerts. For that, see <a href="/en/docs/alerts#remove">removing everything</a>.</p></div>
-<!-- TODO: content.mjs (support) says leaving a team removes the webhook; the current app code only revokes the grant. Align behavior and copy. -->
+<div class="callout warn"><p>Leaving a team in the app removes its alerts webhook before revoking access. Revoking from the Resend dashboard doesn’t: for that, see <a href="/en/docs/alerts#remove">removing everything</a>.</p></div>
 `,
       },
 
@@ -657,7 +655,7 @@ npm start</code></pre>
 
 <h2 id="how-it-works">How it works</h2>
 <ol class="steps">
-  <li><h3>The app creates the webhook</h3><p>Using your token, the app creates a webhook on your Resend account with a URL unique to your team at <code>https://${c.relayHost}/hook/…</code>. It sends the relay only the webhook ID and its signing secret.</p></li>
+  <li><h3>The app creates the webhook</h3><p>Using your token, the app creates a webhook on your Resend account with a URL unique to your team at <code>https://${c.relayHost}/hook/…</code>. It sends the relay the webhook ID, its signing secret, a team code (SHA-256 of the ID), the team name and your preferences.</p></li>
   <li><h3>Resend calls the relay</h3><p>Every event arrives signed. The relay checks the <code>svix-id</code>, <code>svix-timestamp</code> and <code>svix-signature</code> headers against the signing secret, stores the event and answers 200.</p></li>
   <li><h3>Rules run in a queue</h3><p>Off the webhook’s path, the relay applies your rules: enabled events, bounce limit, do not disturb and grouping. If sending fails, the event stays stored and is retried.</p></li>
   <li><h3>The push goes out</h3><p>The relay writes the text in the device’s language and delivers it through Expo Push, which uses APNs (Apple) and FCM (Google).</p></li>
@@ -666,11 +664,11 @@ npm start</code></pre>
 <h2 id="relay-data">What the relay stores</h2>
 <ul>
   <li>The device push token and language.</li>
-  <li>Team and webhook IDs, and the signing secret.</li>
-  <li>Alert preferences (events, limit, do not disturb, time zone) and counters for the rules.</li>
+  <li>A team code (SHA-256 of the team ID), the team name as shown in the app, the webhook ID and the signing secret.</li>
+  <li>Alert preferences (events, limit, do not disturb, time zone, VIP addresses) and counters for the rules.</li>
+  <li>From each alert event, only recipient, sender, subject, IDs, and domain name and status, until the notification goes out. Of <code>email.sent</code>, only the count.</li>
 </ul>
-<p>It <strong>never stores</strong> your Resend token or email content. An event is kept only until its push goes out. The push carries the minimum needed to be useful.</p>
-<!-- TODO: privacy says the push carries domain, count and subject; the app’s Alerts and relay screen says “only the event type and ID”. Align. -->
+<p>It <strong>never receives</strong> your Resend token or email bodies and attachments. The notification shows the team name, the recipient or sender and the subject (or the domain), and carries the team code and email IDs for its actions. It passes through Expo, Apple and Google. A device that hasn’t opened the app in 180 days is deleted from the relay.</p>
 
 <h2 id="rules">Advanced rules</h2>
 <ul>
@@ -686,7 +684,7 @@ npm start</code></pre>
 <h2 id="remove">Remove everything</h2>
 <ul>
   <li><strong>Turn off on this device</strong> (in <strong>More › Alerts</strong>): re:’s webhook leaves your account and the push stops.</li>
-  <li><strong>Erase my relay data</strong>: removes re:’s webhooks from this team and deletes everything the relay has for this device. It’s immediate.</li>
+  <li><strong>Erase my relay data</strong>: removes re:’s webhooks from every team connected in the app and deletes everything the relay has for this device. It’s immediate.</li>
   <li>From the dashboard: delete the webhook pointing to <code>${c.relayHost}</code>.</li>
 </ul>
 `,
@@ -865,7 +863,7 @@ x-resend-monthly-quota</code></pre>
   <thead><tr><th>Where</th><th>What’s there</th><th>What’s never there</th></tr></thead>
   <tbody>
     <tr><td>Your device</td><td>OAuth tokens (Keychain/Keystore), cached lists and metrics, and app preferences.</td><td>API keys. re: never asks for one.</td></tr>
-    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Push token, language, team and webhook IDs, signing secret, alert preferences and counters. Events only until the push goes out.</td><td>Your Resend token and email content.</td></tr>
+    <tr><td>Relay (<code>${c.relayHost}</code>)</td><td>Push token, language, team code (hash), team name, webhook ID, signing secret, alert preferences and counters. Recipient, sender and subject of alert events only until the push goes out.</td><td>Your Resend token, email bodies and attachments.</td></tr>
     <tr><td>Resend</td><td>Your account, as always: emails, domains, inboxes and the webhook re: creates.</td><td>Nothing from re: beyond what the API receives.</td></tr>
     <tr><td>Analytics (PostHog)</td><td>Usage events (screen opened, filter changed, alert enabled) with a random device ID and a hashed team code.</td><td>Email content, addresses, subjects, domains, tokens and advertising identifiers.</td></tr>
     <tr><td>fdbk.online</td><td>What you write in the feedback and bug widget, and your email if you provide it.</td><td>Any data from your Resend account.</td></tr>
@@ -891,7 +889,7 @@ x-resend-monthly-quota</code></pre>
 
 <h2 id="delete-data">Delete your data</h2>
 <ul>
-  <li><strong>Relay data</strong>: <strong>More › Alerts › Erase my relay data</strong>. Removes re:’s webhooks from the team and deletes everything the relay has for the device, immediately.</li>
+  <li><strong>Relay data</strong>: <strong>More › Alerts › Erase my relay data</strong>. Removes re:’s webhooks from the connected teams and deletes everything the relay has for the device, immediately.</li>
   <li><strong>Resend access</strong>: <strong>Settings › Sign out</strong> revokes the token on Resend and deletes it from the device.</li>
   <li><strong>Local cache</strong>: signing out or uninstalling the app deletes it.</li>
   <li><strong>LGPD and GDPR requests</strong>: write to ${v(c.contactEmail)}. We answer within 15 days.</li>
@@ -963,7 +961,7 @@ npm start</code></pre>
   </tbody>
 </table>
 <p>Point the app’s <code>EXPO_PUBLIC_RELAY_URL</code> at <code>PUBLIC_URL</code>. The healthcheck is at <code>/health</code>.</p>
-<div class="callout"><p>The relay never stores OAuth tokens or email content. From the app it gets only the webhook ID and signing secret. See <a href="/en/docs/alerts#how-it-works">Alerts</a>.</p></div>
+<div class="callout"><p>The relay never receives OAuth tokens or email bodies. From the app it gets the webhook ID, the signing secret, the team code (a hash), the team name and the alert preferences. See <a href="/en/docs/alerts#how-it-works">Alerts</a>.</p></div>
 `,
       },
 

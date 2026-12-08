@@ -179,6 +179,11 @@ export async function flush(subscriptionId: string) {
 
 async function cleanup() {
   await sql`delete from events where received_at < now() - interval '7 days'`;
+  // Notifications that never went out (push errors, a token that stopped working) are not kept.
+  await sql`delete from pending where created_at < now() - interval '2 days'`;
+  // An install that hasn't opened the app in DEVICE_RETENTION_DAYS (uninstalled, most likely) goes,
+  // with its subscriptions; its webhooks then get 404s and Resend disables them.
+  await sql`delete from devices where last_seen < now() - make_interval(days => ${env.DEVICE_RETENTION_DAYS})`;
   await sql`delete from counters where minute < now() - interval '2 hours'`;
   await sql`delete from daily where day < current_date - 30`;
 }

@@ -24,6 +24,8 @@ const schema = z.object({
   // Devices subscribed to one team. Devices not seen for DEVICE_ACTIVE_DAYS do not count.
   MAX_DEVICES_PER_TEAM: count(20),
   DEVICE_ACTIVE_DAYS: z.coerce.number().int().min(1).default(60),
+  // Devices not seen for this long are deleted with everything they own (daily cleanup).
+  DEVICE_RETENTION_DAYS: z.coerce.number().int().min(1).default(180),
 });
 
 export const env = schema.parse(process.env);

@@ -3,12 +3,13 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { teardownTeamAlerts } from '@/features/alerts';
 import { track } from '@/lib/analytics';
 import { forgetCache, persistCache, restoreCache } from '@/lib/query';
 import { API_BASE, OAUTH_CLIENT_ID, OAUTH_SCOPE } from '@/lib/config';
 import { readQuery, toQuery } from '@/lib/qs';
 import { createPkce } from './pkce';
-import { exchangeCode, isLimited, listTeams, revoke, SessionExpiredError, setActiveTeam, setOnExpired } from './tokens';
+import { exchangeCode, isLimited, listTeams, revoke, SessionExpiredError, setActiveTeam, setOnExpired, teamId } from './tokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -130,6 +131,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [sync]);
 
   const signOut = useCallback(async () => {
+    // Stop this team's pushes first: deleting its webhook needs the token that revoke() throws away.
+    const current = await teamId();
+    if (current) await teardownTeamAlerts(current).catch(() => {});
     await revoke();
     const index = await sync();
     track('sign_out', { remaining_teams: index.teams.length });

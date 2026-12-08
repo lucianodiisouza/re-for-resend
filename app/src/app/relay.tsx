@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyRound, Lock, Mail, Smartphone, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
+import { BellRing, KeyRound, Lock, Mail, Smartphone, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,8 +14,10 @@ import { fonts } from '@/theme/tokens';
 
 const KEEPS: { key: string; icon: LucideIcon }[] = [
   { key: 'push', icon: Smartphone },
+  { key: 'team', icon: Users },
   { key: 'prefs', icon: SlidersHorizontal },
   { key: 'secret', icon: KeyRound },
+  { key: 'events', icon: BellRing },
 ];
 const NEVER: { key: string; icon: LucideIcon }[] = [
   { key: 'token', icon: Lock },

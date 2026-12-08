@@ -6,10 +6,12 @@ pushes through Expo Push. It never sees a Resend token and keeps no email conten
 ## How it fits
 
 1. The app registers a device: `POST /v1/devices` → `deviceId` + `deviceKey` (shown once).
-2. Per Resend team, the app reserves a hook: `POST /v1/subscriptions` → `hookUrl`.
+2. Per Resend team, the app reserves a hook: `POST /v1/subscriptions` → `hookUrl`. The team is sent as
+   `teamRef` = SHA-256(team_id) in hex; a raw id from an older build is hashed on arrival.
 3. The app creates the Resend webhook with the user's own token, pointing at `hookUrl`, and sends back
    the webhook id and signing secret: `PUT /v1/subscriptions/:id/webhook`.
-4. Resend posts events to `/hook/:hookId`. The handler verifies the Svix signature, stores the event,
+4. Resend posts events to `/hook/:hookId`. The handler verifies the Svix signature, stores the fields a
+   push needs (recipient, sender, subject, ids, domain name and status; nothing of `email.sent`),
    enqueues it and answers 200. A pg-boss worker applies the rules (event toggles, bounce rate over the
    last hour, do not disturb with VIP/threshold exceptions), groups nearby events and sends one push.
 
@@ -89,6 +91,7 @@ Postgres 15+ and a public HTTPS address that Resend can reach.
 | `EXPO_ACCESS_TOKEN` | no | Expo push security token |
 | `EXPO_PUSH_URL` | no | Expo push API; tests point it at a mock |
 | `TRUSTED_PROXY_HOPS`, `LIMIT_*`, `MAX_*`, `DEVICE_ACTIVE_DAYS` | no | see Limits |
+| `DEVICE_RETENTION_DAYS` | no | Devices not seen for this many days are deleted with their subscriptions. Default 180. |
 
 Pushes go through Expo Push, which delivers with the APNs/FCM credentials of the Expo project each push
 token belongs to. The relay itself is project-agnostic; a fork with its own bundle id sets up its own Expo

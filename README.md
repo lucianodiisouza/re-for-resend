@@ -27,8 +27,9 @@ inside the folder you're working on. The `package.json` at the root only holds t
 - **API calls:** straight from the phone to `api.resend.com` with the user's own token. There is no
   proxy. The app keeps its own rate limit so it never eats into the user's production quota.
 - **Push:** Resend has no push of its own. The app creates a Resend webhook pointing at the relay and
-  hands the relay only the webhook id and signing secret. The relay never sees an OAuth token and keeps
-  no email content past processing.
+  hands the relay the webhook id and signing secret, a SHA-256 of the team id, the team's display name
+  and the alert preferences. The relay never sees an OAuth token; of each alert event it keeps only what
+  the push shows (recipient, sender, subject, ids) and only until the push goes out.
 - **Widgets, Live Activity, Siri:** native extensions read a summary the app writes to a shared App
   Group / SharedPreferences. They never call the API or refresh the token.
 
