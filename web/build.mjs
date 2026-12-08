@@ -95,6 +95,9 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
   const isPt = prefix === '';
   const url = cfg.siteUrl + path(prefix, page);
   const og = ogImage(L, page);
+  // Header "Download": the store (or beta) link for the visitor's phone, set by site.js; elsewhere it
+  // scrolls to the closing section, which shows both buttons.
+  const dl = { ios: cfg.appStoreUrl || cfg.testflightUrl, android: cfg.playStoreUrl || cfg.androidBetaFormUrl };
   const nav = `
     <a class="wordmark" href="${path(prefix, '')}" aria-label="re:">re<span class="colon">:</span></a>
     <nav class="nav" aria-label="${isPt ? 'Principal' : 'Main'}">
@@ -104,7 +107,7 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
       <a${hero || docs ? ' class="nav-wide"' : ''} href="${path(prefix, 'support')}"${page === 'support' ? ' aria-current="page"' : ''}>${t.nav.support}</a>
       <a class="lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}" aria-label="${isPt ? 'PT · EN: English' : 'PT · EN: Português'}">${isPt ? '<b>PT</b>&nbsp;·&nbsp;EN' : 'PT&nbsp;·&nbsp;<b>EN</b>'}</a>
       <button id="theme" type="button" aria-label="${t.nav.theme}"><span class="i-sun">${icon('M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41', 18)}</span><span class="i-moon">${icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 18)}</span></button>
-      ${hero ? `<a class="btn btn-primary" href="#download">${t.nav.download}</a>` : ''}
+      ${hero ? `<a class="btn btn-primary" href="#get" data-get${dl.ios ? ` data-ios="${dl.ios}"` : ''}${dl.android ? ` data-android="${dl.android}"` : ''}>${t.nav.download}</a>` : ''}
     </nav>`;
   const header = `<header class="site-header"><div class="wrap">${nav}</div></header>`;
   const f = t.footer;

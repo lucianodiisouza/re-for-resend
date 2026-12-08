@@ -12,6 +12,19 @@
     a.addEventListener('click', function () { try { localStorage.setItem('re-lang', a.dataset.lang); } catch (e) {} });
   });
 
+  // Header "Download": straight to the store or beta link on iPhone/iPad and Android; elsewhere the
+  // href (#get) scrolls to the closing section with both buttons.
+  var get = document.querySelector('[data-get]');
+  if (get) {
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var target = ios ? get.dataset.ios : /Android/.test(ua) ? get.dataset.android : null;
+    if (target) {
+      get.href = target;
+      if (!ios) { get.target = '_blank'; get.rel = 'noopener'; }
+    }
+  }
+
   // Theme: circular reveal from the button where View Transitions exist.
   var tb = document.getElementById('theme');
   if (tb) tb.addEventListener('click', function (ev) {
