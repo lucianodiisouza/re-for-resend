@@ -23,6 +23,9 @@ export default {
   relayHost: 'relay.tryre.dev',
   statusUrl: null, // TODO: public status page for the relay, if any
 
+  // Footer byline ("A project by OPrimoDev"). Forks: point it at your own page.
+  makerUrl: 'https://apps.oprimo.dev',
+
   feedbackBoardUrl: 'https://fdbk.online/oprimo/re-for-resend',
   feedbackWidget:
     '<script src="https://fdbk.online/widget.js" data-board="oprimo/re-for-resend" data-color="#E8FF59" defer></script>',

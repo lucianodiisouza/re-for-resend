@@ -51,18 +51,11 @@ ${isPt ? `try{if(!localStorage.getItem('re-lang')&&!(navigator.languages||[navig
 </script>`;
 
 // Same footer as the other oprimo.dev product sites (dock, engine): brand, product, legal, more apps, more from Primo, social.
-const APPS = [
-  ['PrimoDock', 'https://dock.oprimo.dev'], ['PrimoEngine', 'https://engine.oprimo.dev'], ['PrimoRec', 'https://rec.oprimo.dev'],
-  ['Notchy', 'https://github.com/lucianodiisouza/notchy-desktop-macos'], ['CameraMan', 'https://github.com/lucianodiisouza/camera-man-macos'],
-  ['DailyNotch', 'https://github.com/lucianodiisouza/daily-notch-tracker'], ['Recta', 'https://recta.app'], ['FDBK', 'https://fdbk.online'],
-];
-const PRIMO = ['https://media.oprimo.dev', 'https://aprenda.oprimo.dev', 'https://poker.oprimo.dev', 'https://apps.oprimo.dev', 'https://oprimo.dev'];
 const SOCIAL = [
   ['YouTube', 'https://youtube.com/@oprimodev'], ['Instagram', 'https://instagram.com/oprimo.dev'], ['LinkedIn', 'https://linkedin.com/in/lucianodiisouza'],
   ['X', 'https://x.com/oprimodev'], ['TikTok', 'https://tiktok.com/@oprimodev'], ['Bluesky', 'https://bsky.app/profile/oprimo.dev'],
   ['Twitch', 'https://twitch.tv/oprimodev'], ['Threads', 'https://threads.net/@oprimo.dev'],
 ];
-const ext = (href, label, blurb) => `<li><a href="${href}" target="_blank" rel="noopener">${label}</a>${blurb ? `<span class="blurb">${blurb}</span>` : ''}</li>`;
 
 // Easter egg: every "re" in visible text (except inside "Resend") gets <span class="re">, colored by the --re token (styles.css).
 // Skips <head>, scripts, SVG, form fields, logo reproductions (.wordmark, .app-ico) and code (.no-re). Entities stay intact.
@@ -121,6 +114,7 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
     <div class="footer-brand">
       <a class="wordmark" href="${path(prefix, '')}">re<span class="colon">:</span></a>
       <p>${f.tagline}</p>
+      <p class="footer-by">${f.by} <a href="${cfg.makerUrl}" target="_blank" rel="noopener">OPrimoDev</a></p>
       <a class="footer-lang" href="${path(other, page)}" data-lang="${isPt ? 'en' : 'pt'}" hreflang="${isPt ? 'en' : 'pt-BR'}">${f.otherLang}</a>
     </div>
     <nav aria-label="${f.product}"><h2>${f.product}</h2><ul>
@@ -134,8 +128,6 @@ function layoutRaw({ L, page, title, description, body, hero = false, ld = [], t
       <li><a href="${path(prefix, 'terms')}"${cur('terms')}>${f.terms}</a></li>
       <li><a href="${path(prefix, 'privacy')}"${cur('privacy')}>${f.privacy}</a></li>
     </ul></nav>
-    <nav aria-label="${f.moreApps}"><h2>${f.moreApps}</h2><ul>${APPS.map(([n, h], i) => ext(h, n, f.apps[i])).join('')}</ul></nav>
-    <nav aria-label="${f.morePrimo}"><h2>${f.morePrimo}</h2><ul>${PRIMO.map((h, i) => ext(h, f.primoNames[i], f.primo[i])).join('')}</ul></nav>
   </div>
   <div class="wrap footer-rights">
     <ul class="footer-social" aria-label="${f.social}">${SOCIAL.map(([n, h]) => `<li><a href="${h}" target="_blank" rel="noopener me">${n}</a></li>`).join('')}</ul>
