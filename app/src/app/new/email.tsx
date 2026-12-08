@@ -373,7 +373,16 @@ export default function Compose() {
       <Field
         label={tr('compose.to')}
         value={d.to}
-        onChangeText={field('to')}
+        onChangeText={(to) =>
+          // Back to one recipient: the switch goes away, and so does its choice, so a second address
+          // added later starts with one shared email again.
+          draft.set((x) => ({
+            ...EMPTY,
+            ...x,
+            to,
+            separate: !!x?.separate && new Set(splitEmails(to).map((r) => r.toLowerCase())).size >= 2,
+          }))
+        }
         placeholder="ana@empresa.com, joao@empresa.com"
         autoCapitalize="none"
         autoCorrect={false}

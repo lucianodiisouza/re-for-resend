@@ -84,6 +84,7 @@ export default function More() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tr('home.switchTeam')}
+            onPress={() => router.push('/teams')}
             style={[styles.team, { backgroundColor: t.surface, borderColor: t.border }]}>
             <View style={[styles.badge, { backgroundColor: t.priBg }]}>
               <Text sensitive style={{ fontFamily: fonts.bold, fontSize: 13 }} color={t.priFg}>
@@ -98,7 +99,6 @@ export default function More() {
         </View>
       </View>
 
-
       {GROUPS.map((g) => (
         <Group key={g.key} title={tr(`more.group.${g.key}`)}>
           {g.items.map((i, n) => (
@@ -106,7 +106,6 @@ export default function More() {
               key={i.key}
               icon={i.icon}
               label={tr(`more.item.${i.key}`)}
-              meta={i.href ? undefined : tr('more.soon')}
               last={n === g.items.length - 1}
               onPress={i.href ? () => router.push(i.href!) : undefined}
             />

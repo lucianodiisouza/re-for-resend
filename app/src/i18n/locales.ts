@@ -229,7 +229,6 @@ export const ptBR = {
       note: 'O formulário abre no site da Resend. O re: checa o acesso sempre que você abre o app.',
     },
   },
-  soon: 'Em construção',
   login: {
     tagline: 'O cliente de email da sua conta Resend.',
     cta: 'Entrar com a Resend',
@@ -411,6 +410,7 @@ export const ptBR = {
     digest: 'Durante o não perturbe, os eventos viram um resumo às {{time}}.',
     test: 'Testar alerta agora',
     testing: 'Enviando…',
+    enabling: 'Ativando…',
     testSent: 'Alerta de teste enviado.',
     testError: 'Não foi possível enviar o teste',
     saveError: 'Não foi possível salvar.',
@@ -1423,7 +1423,6 @@ export const ptBR = {
   },
   more: {
     title: 'Mais',
-    soon: 'Em breve',
     group: { sending: 'Envio', audience: 'Audiência', operation: 'Operação', device: 'No aparelho' },
     item: {
       broadcasts: 'Broadcasts',
@@ -1898,7 +1897,7 @@ export const ptBR = {
     separateOn_one:
       'Cada pessoa recebe a própria cópia e vê só o próprio endereço: {{n}} email, em {{requests}} requisição.',
     separateOn_other:
-      'Cada pessoa recebe a própria cópia e vê só o próprio endereço: {{n}} emails, em {{requests}} requisição(ões) de até 100.',
+      'Cada pessoa recebe a própria cópia e vê só o próprio endereço: {{n}} emails, em lotes de até 100.',
     noAttachments: 'Anexos não vão no envio separado. Remova os anexos ou desligue Enviar separado.',
     noCopies: 'Cc e Cco receberiam uma cópia por destinatário. Limpe os dois ou desligue Enviar separado.',
     tooMany: 'Separado, no máximo {{max}} destinatários por vez ({{n}} agora). Para listas maiores, use um broadcast.',
@@ -2141,7 +2140,6 @@ export const en: Shape<typeof ptBR> = {
       note: 'The form opens on the Resend website. re: checks access every time you open the app.',
     },
   },
-  soon: 'Under construction',
   login: {
     tagline: 'The email client for your Resend account.',
     cta: 'Sign in with Resend',
@@ -2323,6 +2321,7 @@ export const en: Shape<typeof ptBR> = {
     digest: 'During do not disturb, events become a summary at {{time}}.',
     test: 'Send a test alert',
     testing: 'Sending…',
+    enabling: 'Turning on…',
     testSent: 'Test alert sent.',
     testError: 'Could not send the test',
     saveError: 'Could not save.',
@@ -3333,7 +3332,6 @@ export const en: Shape<typeof ptBR> = {
   },
   more: {
     title: 'More',
-    soon: 'Coming soon',
     group: { sending: 'Sending', audience: 'Audience', operation: 'Operations', device: 'On this device' },
     item: {
       broadcasts: 'Broadcasts',
@@ -3810,7 +3808,7 @@ export const en: Shape<typeof ptBR> = {
     separateOn_one:
       'Each person gets their own copy and sees only their address: {{n}} email, in {{requests}} request.',
     separateOn_other:
-      'Each person gets their own copy and sees only their address: {{n}} emails, in {{requests}} request(s) of up to 100.',
+      'Each person gets their own copy and sees only their address: {{n}} emails, in batches of up to 100.',
     noAttachments: 'Attachments are not sent separately. Remove them or turn off Send separately.',
     noCopies: 'Cc and Bcc would get one copy per recipient. Clear both or turn off Send separately.',
     tooMany: 'Separately, up to {{max}} recipients at a time ({{n}} now). For larger lists, use a broadcast.',

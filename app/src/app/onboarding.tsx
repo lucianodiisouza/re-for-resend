@@ -184,7 +184,7 @@ function Push({ onNext }: { onNext: () => void }) {
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row' }}>
             <Button
-              label={enable.isPending ? tr('alerts.testing') : tr('alerts.enable')}
+              label={enable.isPending ? tr('alerts.enabling') : tr('alerts.enable')}
               onPress={() =>
                 !enable.isPending &&
                 enable.mutate(
@@ -300,11 +300,16 @@ function Events({ onNext }: { onNext: () => void }) {
 function Ready({ onDone }: { onDone: () => void }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  const tries = ['rules', 'widgets', 'teams'];
-  // The widgets have to be added from the home screen, so the tour says how.
-  const openWidgets = () => {
+  // Each row opens where that feature lives. The widgets have to be added from the home screen, so
+  // that row also says how.
+  const tries = [
+    { key: 'rules', href: '/alerts' },
+    { key: 'widgets', href: '/widgets' },
+    { key: 'teams', href: '/teams' },
+  ] as const;
+  const open = (href: (typeof tries)[number]['href']) => {
     onDone();
-    router.push('/widgets');
+    router.push(href);
   };
   return (
     <>
@@ -315,12 +320,11 @@ function Ready({ onDone }: { onDone: () => void }) {
         <Text muted>{tr('onboarding.readyBody')}</Text>
       </View>
       <Group title={tr('onboarding.tour')}>
-        {tries.map((x, n) => (
+        {tries.map(({ key: x, href }, n) => (
           <Pressable
             key={x}
-            accessibilityRole={x === 'widgets' ? 'button' : undefined}
-            disabled={x !== 'widgets'}
-            onPress={openWidgets}
+            accessibilityRole="button"
+            onPress={() => open(href)}
             style={({ pressed }) => [
               styles.row,
               n < tries.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.divider },
@@ -337,7 +341,7 @@ function Ready({ onDone }: { onDone: () => void }) {
                 </Text>
               )}
             </View>
-            {x === 'widgets' && <ChevronRight size={16} color={t.muted} strokeWidth={2} />}
+            <ChevronRight size={16} color={t.muted} strokeWidth={2} />
           </Pressable>
         ))}
       </Group>
