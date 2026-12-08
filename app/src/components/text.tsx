@@ -1,5 +1,6 @@
 import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
 
+import { stripBidiChildren } from '@/lib/bidi';
 import { usePrivacy } from '@/lib/privacy';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -22,13 +23,15 @@ const variants = {
 
 export type TextVariant = keyof typeof variants;
 
-// `sensitive`: blurred while privacy mode is on (lib/privacy).
+// `sensitive`: blurred while privacy mode is on (lib/privacy). Bidi control characters are dropped from
+// every string shown (lib/bidi): they let a subject or file name pass for something else.
 type Props = TextProps & { variant?: TextVariant; color?: string; muted?: boolean; sensitive?: boolean };
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
-export function Text({ variant = 'body', color, muted, sensitive, style, ...rest }: Props) {
+export function Text({ variant = 'body', color, muted, sensitive, style, children, ...props }: Props) {
   const { t } = useTheme();
+  const rest = { ...props, children: stripBidiChildren(children) };
   const privacy = usePrivacy();
   const isSection = variant === 'section';
   const fg = color ?? (muted || isSection ? t.muted : t.text);
