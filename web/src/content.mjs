@@ -46,7 +46,7 @@ export const pt = (c) => ({
     features: [
       { icon: ICONS.bell, t: 'Alertas que importam', b: 'Push só pra bounce, spam, falha de envio, email recebido e domínio verificado. Escolha os eventos, defina um limite de bounce e silencie a madrugada.', f: 'email.bounced · email.failed · domain.updated' },
       { icon: ICONS.inbox, t: 'Inbox de verdade', b: 'Leia e responda o que chega em suporte@ e contato@ pelos Inboxes da Resend. Threads, labels, rascunhos e resposta direto da notificação.', f: 'Inboxes da Resend · beta' },
-      { icon: ICONS.shield, t: 'Seguro por padrão', b: 'Login OAuth oficial da Resend, nada de API key no celular. O token fica no armazenamento seguro do aparelho. O relay de push não guarda token nem conteúdo de email.', f: 'OAuth 2.1 + PKCE' },
+      { icon: ICONS.shield, t: 'Seguro por padrão', b: 'Login OAuth oficial da Resend, nada de API key no celular. O token fica no armazenamento seguro do aparelho. O relay de push nunca recebe o seu token e descarta o evento assim que a notificação sai.', f: 'OAuth 2.1 + PKCE' },
     ],
     pushH: 'O bounce chega antes do cliente reclamar.',
     pushP: 'Push com ação direta: suprima os endereços sem abrir o app. Widget e tela de bloqueio mostram a taxa do dia.',
@@ -73,7 +73,7 @@ export const pt = (c) => ({
     },
     faq: [
       { q: 'É oficial da Resend?', a: 'Não. O re: é independente. Usa a API pública e o login OAuth da Resend, sem relação comercial com a empresa.' },
-      { q: 'O que o re: guarda?', a: 'No celular, o token OAuth, no armazenamento seguro do sistema. No relay de push, só o token de push do aparelho, suas preferências de alerta e o signing secret do webhook. Conteúdo de email não é armazenado.' },
+      { q: 'O que o re: guarda?', a: 'No celular, o token OAuth, no armazenamento seguro do sistema. No relay de push, o token de push do aparelho, o idioma, o código do time (um hash do ID), o nome do time, o ID e o signing secret do webhook e suas preferências de alerta. Eventos com destinatário e assunto passam pelo relay só até a notificação sair.' },
       { q: 'Funciona com vários times?', a: 'Sim, e é grátis. Cada time tem os próprios alertas e você troca em um toque.' },
     ],
   },
@@ -90,21 +90,21 @@ export const pt = (c) => ({
       { id: 'coletamos', t: 'O que coletamos', p: ['Coletamos o mínimo pra o app funcionar e pra enviar notificações. Nada é vendido nem usado pra publicidade.'], list: [
         ['Token de acesso da Resend', 'Gerado no login OAuth. Fica só no seu aparelho, no Keychain (iOS) ou Keystore (Android). Nunca é enviado ao relay nem a qualquer servidor nosso.'],
         ['Cache local', 'Listas de emails, domínios e métricas, guardadas no aparelho pra reduzir chamadas à API. Apagado ao sair da conta.'],
-        ['Dados do relay', 'Token de push do aparelho, idioma, ID do time e do webhook, preferências de alerta (eventos, limite de bounce, não perturbe, fuso) e o signing secret do webhook.'],
+        ['Dados do relay', 'Só existem se você ligar os alertas: token de push do aparelho, idioma, código do time (SHA-256 do ID do time, não dá pra voltar ao ID), nome do time como aparece no app (apelido ou domínio principal), ID e signing secret do webhook e preferências de alerta (eventos, limite de bounce, não perturbe, fuso e endereços VIP). Ficam até você desligar os alertas, sair do time ou apagar os dados do relay. Um aparelho que não abre o app há 180 dias é apagado com tudo que é dele.'],
         ['Analytics de produto', 'Eventos de uso do app (por exemplo, tela aberta, filtro trocado ou alerta ligado), com um identificador aleatório do aparelho e um código do time derivado por hash (não dá para voltar ao id do time). As telas são registradas pelo modelo da rota, sem ids. Os eventos vão para o PostHog, sem identificador de publicidade (IDFA/AAID) e sem sinais de anúncio. Nunca incluem conteúdo de email, endereços, assuntos, domínios ou tokens. Dá para desligar em Ajustes > Privacidade > Compartilhar dados de uso.'],
       ] },
-      { id: 'nao-coletamos', t: 'O que não coletamos', p: ['O conteúdo dos seus emails, threads e contatos é lido direto da API da Resend pelo app e exibido no aparelho. Ele não passa por servidores nossos.'], list: [
-        ['Conteúdo de email', 'Assunto, corpo, anexos e endereços de destinatário não são armazenados por nós.'],
+      { id: 'nao-coletamos', t: 'O que não coletamos', p: ['O conteúdo dos seus emails, threads e contatos é lido direto da API da Resend pelo app e exibido no aparelho. Ele não passa por servidores nossos. A exceção são os eventos de alerta, descritos em Relay de notificações.'], list: [
+        ['Conteúdo de email', 'Corpo e anexos nunca chegam a nós. Destinatário, remetente e assunto só passam pelo relay dentro de um evento de alerta e são apagados quando a notificação sai.'],
         ['API keys', 'O re: não pede nem guarda API keys. O login é feito pelo OAuth oficial da Resend.'],
         ['Rastreamento', 'Sem SDK de publicidade, sem rastreamento entre apps e sites, sem localização.'],
       ] },
       { id: 'relay', t: 'Relay de notificações', p: [
-        `A Resend não envia push. Pra isso o app cria, na sua conta, um webhook que aponta pra <span class="mono">${c.relayHost}</span> e entrega ao relay só o ID desse webhook e o signing secret. O relay valida a assinatura de cada evento, aplica suas regras (limite, não perturbe, agrupamento), monta a notificação e a entrega pelo Expo Push, que usa a Apple (APNs) e o Google (FCM).`,
-        'O relay nunca recebe nem guarda o seu token da Resend e não armazena conteúdo de email. O evento fica guardado só até a notificação sair (ou ser reprocessada, se o envio falhar) e é descartado depois. A notificação leva só o necessário, como domínio, contagem e assunto. <!-- TODO: confirmar prazo de retenção de eventos e logs do relay --> Logs técnicos ficam até 7 dias e não contêm o corpo dos eventos. Ao sair de um time no app, o webhook e os dados do relay desse time são apagados.',
+        `A Resend não envia push. Pra isso o app cria, na sua conta, um webhook que aponta pra <span class="mono">${c.relayHost}</span> e entrega ao relay o ID desse webhook, o signing secret, o código do time (um hash do ID), o nome do time e suas preferências de alerta. O relay valida a assinatura de cada evento, aplica suas regras (limite, não perturbe, agrupamento), monta a notificação e a entrega pelo Expo Push, que usa a Apple (APNs) e o Google (FCM).`,
+        'O relay nunca recebe o seu token da Resend. De cada evento ele guarda só o que a notificação usa: destinatário, remetente, assunto, IDs, nome e status do domínio. Do evento de email enviado (email.sent) ele guarda só a contagem, pro limite de bounce. Esses dados ficam até a notificação sair: normalmente segundos, no máximo até o fim do não perturbe. Se o envio falhar, são apagados em até 7 dias. A notificação mostra o nome do time, o destinatário ou remetente e o assunto (ou o domínio), e leva o código do time e os IDs do email pra que as ações funcionem. Ela passa pelo Expo, pela Apple e pelo Google até o aparelho. <!-- TODO: confirmar no Coolify o prazo dos logs e dos backups --> Logs técnicos ficam até 7 dias e não contêm o corpo dos eventos. Cópias de segurança diárias do banco do relay podem conter esses dados até serem substituídas. Ao sair de um time no app, o webhook desse time é apagado da Resend e os dados dele no relay também.',
       ] },
       { id: 'terceiros', t: 'Serviços de terceiros', p: ['Usamos poucos fornecedores, cada um só pro que está descrito:'], list: [
         ['Resend', 'Login OAuth e toda a API. Os dados da sua conta seguem a política da própria Resend.'],
-        ['Apple, Google e Expo', 'Entrega de push (APNs, FCM, Expo Push).'],
+        ['Apple, Google e Expo', 'Entrega de push (APNs, FCM, Expo Push). O texto da notificação e os IDs que ela leva passam por eles.'],
         ['PostHog', 'Analytics de produto descrito acima, sem dados de email.'],
         ['Vercel e Hetzner', 'Hospedagem deste site (Vercel) e do relay (servidor na Hetzner).'],
         ['fdbk.online', 'Widget de sugestões e bugs neste site e no app. O que você escreve nele, e o email se você informar, fica no fdbk.online.'],
@@ -112,7 +112,7 @@ export const pt = (c) => ({
       ] },
       { id: 'direitos', t: 'Seus direitos (LGPD)', p: ['Tratamos os dados do relay com base na execução do serviço que você pediu (art. 7º, V da Lei 13.709/2018) e o analytics com base no nosso legítimo interesse em manter o app funcionando e melhorá-lo (art. 7º, IX), sem dados de email. <!-- TODO: se o analytics virar opt-in, trocar a base para consentimento (art. 7º, I) -->'], list: [
         ['Acesso e portabilidade', 'Peça uma cópia dos dados do relay ligados ao seu aparelho.'],
-        ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay. A exclusão é imediata. Desinstalar o app apaga o token e o cache local.'],
+        ['Correção e exclusão', 'Em Mais, Alertas, toque em Apagar meus dados do relay: o app remove os webhooks do re: dos times conectados e o relay apaga na hora tudo que é do aparelho. Desinstalar o app apaga o cache local. No iOS, o Keychain pode guardar o token depois da desinstalação, então saia dos times antes de desinstalar.'],
         ['Prazo de resposta', 'Pedidos por email respondidos em até 15 dias.'],
       ] },
       { id: 'contato', t: 'Contato', p: [`Dúvidas sobre esta política ou pedidos sobre seus dados: ${mail(c)}. Controlador: ${v(c.ownerName)}, pessoa física. Encarregado pelo tratamento de dados: ${v(c.dpoName)}.`, 'Se esta política mudar de forma relevante, avisamos no app antes de a mudança valer.'] },
@@ -154,8 +154,8 @@ export const pt = (c) => ({
       { q: 'Por que não aparece a Inbox?', a: 'Inboxes está em beta privado na Resend. Peça acesso pelo app em Inbox, Pedir acesso. Assim que a Resend liberar pro seu time, a Inbox aparece sem atualizar o app.' },
       { q: 'O re: é pago?', a: 'Não. O re: é grátis e open source, com todos os recursos liberados pra todo mundo. Pra rodar o seu próprio relay ou compilar o app, veja <a href="/docs/self-host">Rodar o seu próprio</a>.' },
       { q: 'O app diz que meu acesso é só de envio', a: 'No login você autorizou apenas emails:send. Listas, domínios e alertas precisam de full_access. Saia e entre de novo marcando acesso completo.' },
-      { q: 'Como removo o webhook do re: da minha conta?', a: `Sair do time no app remove o webhook e apaga os dados do relay. Você também pode apagar na Resend o webhook que aponta pra <span class="mono">${c.relayHost}</span>.` },
-      { q: 'O re: vê o conteúdo dos meus emails?', a: 'Só o app no seu aparelho, direto da API da Resend. O relay recebe eventos de webhook pra montar a notificação, não guarda conteúdo de email e nunca recebe o seu token.' },
+      { q: 'Como removo o webhook do re: da minha conta?', a: `Sair do time no app (ou desligar os alertas dele) remove o webhook e apaga os dados do relay desse time. Você também pode apagar na Resend o webhook que aponta pra <span class="mono">${c.relayHost}</span>.` },
+      { q: 'O re: vê o conteúdo dos meus emails?', a: 'Só o app no seu aparelho, direto da API da Resend. O relay recebe os eventos de alerta (com destinatário, remetente e assunto) pra montar a notificação, apaga cada um quando ela sai e nunca recebe o seu token. Corpo e anexos não passam por ele.' },
     ],
     contactH: 'Abra uma issue',
     contactP: 'Bugs, dúvidas e pedidos de ajuda vão nas issues do GitHub. É público, então a resposta também ajuda quem tiver o mesmo problema. Mande a versão do app (Ajustes, Sobre) e, se for sobre um email, o ID dele. Nunca cole tokens, API keys nem conteúdo de email.',
@@ -213,7 +213,7 @@ export const en = (c) => ({
     features: [
       { icon: ICONS.bell, t: 'Alerts that matter', b: 'Push only for bounces, spam complaints, failed sends, received email and verified domains. Pick the events, set a bounce threshold and mute the night.', f: 'email.bounced · email.failed · domain.updated' },
       { icon: ICONS.inbox, t: 'A real inbox', b: 'Read and reply to what lands in support@ and hello@ through Resend Inboxes. Threads, labels, drafts and replies straight from the notification.', f: 'Resend Inboxes · beta' },
-      { icon: ICONS.shield, t: 'Secure by default', b: 'Official Resend OAuth sign-in, no API key on your phone. The token stays in the device’s secure storage. The push relay stores neither tokens nor email content.', f: 'OAuth 2.1 + PKCE' },
+      { icon: ICONS.shield, t: 'Secure by default', b: 'Official Resend OAuth sign-in, no API key on your phone. The token stays in the device’s secure storage. The push relay never gets your token and discards each event once its notification goes out.', f: 'OAuth 2.1 + PKCE' },
     ],
     pushH: 'Hear about the bounce before your customer does.',
     pushP: 'Actionable push: suppress addresses without opening the app. Widgets and the lock screen show today’s rate.',
@@ -240,7 +240,7 @@ export const en = (c) => ({
     },
     faq: [
       { q: 'Is it official?', a: 'No. re: is independent. It uses Resend’s public API and OAuth sign-in, with no commercial relationship with the company.' },
-      { q: 'What does re: store?', a: 'On your phone, the OAuth token, in the system’s secure storage. On the push relay, only the device push token, your alert preferences and the webhook signing secret. Email content is never stored.' },
+      { q: 'What does re: store?', a: 'On your phone, the OAuth token, in the system’s secure storage. On the push relay, the device push token, language, a team code (a hash of the team ID), the team name, the webhook ID and signing secret, and your alert preferences. Events with recipient and subject pass through the relay only until their notification goes out.' },
       { q: 'Does it work with multiple teams?', a: 'Yes, for free. Each team has its own alerts and you switch with one tap.' },
     ],
   },
@@ -257,21 +257,21 @@ export const en = (c) => ({
       { id: 'collect', t: 'What we collect', p: ['We collect the minimum needed to run the app and send notifications. Nothing is sold or used for advertising.'], list: [
         ['Resend access token', 'Created at OAuth sign-in. It stays on your device only, in the Keychain (iOS) or Keystore (Android). It is never sent to the relay or any server of ours.'],
         ['Local cache', 'Email, domain and metric lists kept on the device to reduce API calls. Deleted when you sign out.'],
-        ['Relay data', 'Device push token, language, team and webhook IDs, alert preferences (events, bounce threshold, do not disturb, time zone) and the webhook signing secret.'],
+        ['Relay data', 'Only if you turn alerts on: device push token, language, team code (SHA-256 of the team ID, which can’t be turned back into the ID), team name as shown in the app (nickname or main domain), webhook ID and signing secret, and alert preferences (events, bounce threshold, do not disturb, time zone and VIP addresses). Kept until you turn alerts off, leave the team or erase your relay data. A device that hasn’t opened the app in 180 days is deleted with everything it owns.'],
         ['Product analytics', 'App usage events (for example, screen opened, filter changed or alert enabled), with a random device identifier and a hashed team code (it cannot be turned back into the team id). Screens are recorded by route template, without ids. Events go to PostHog, with no advertising identifier (IDFA/AAID) and no ad signals. They never include email content, addresses, subjects, domains or tokens. You can turn this off in Settings > Privacy > Share usage data.'],
       ] },
-      { id: 'not-collect', t: 'What we don’t collect', p: ['Your emails, threads and contacts are read by the app straight from the Resend API and shown on your device. They do not pass through our servers.'], list: [
-        ['Email content', 'Subjects, bodies, attachments and recipient addresses are not stored by us.'],
+      { id: 'not-collect', t: 'What we don’t collect', p: ['Your emails, threads and contacts are read by the app straight from the Resend API and shown on your device. They do not pass through our servers. The exception is alert events, described under Notification relay.'], list: [
+        ['Email content', 'Bodies and attachments never reach us. Recipient, sender and subject pass through the relay only inside an alert event and are deleted once its notification goes out.'],
         ['API keys', 're: never asks for or stores API keys. Sign-in uses Resend’s official OAuth.'],
         ['Tracking', 'No advertising SDKs, no cross-app or cross-site tracking, no location.'],
       ] },
       { id: 'relay', t: 'Notification relay', p: [
-        `Resend doesn’t send push notifications. So the app creates a webhook in your account pointing to <span class="mono">${c.relayHost}</span> and gives the relay only that webhook’s ID and signing secret. The relay verifies each event’s signature, applies your rules (threshold, do not disturb, grouping), builds the notification and delivers it through Expo Push, which uses Apple (APNs) and Google (FCM).`,
-        'The relay never receives or stores your Resend token and does not store email content. An event is kept only until its notification goes out (or is retried, if sending fails) and is then discarded. The notification carries only what it needs, such as domain, count and subject. <!-- TODO: confirm relay event and log retention --> Technical logs are kept up to 7 days and don’t contain event bodies. When you leave a team in the app, that team’s webhook and relay data are deleted.',
+        `Resend doesn’t send push notifications. So the app creates a webhook in your account pointing to <span class="mono">${c.relayHost}</span> and gives the relay that webhook’s ID and signing secret, a team code (a hash of the team ID), the team name and your alert preferences. The relay verifies each event’s signature, applies your rules (threshold, do not disturb, grouping), builds the notification and delivers it through Expo Push, which uses Apple (APNs) and Google (FCM).`,
+        'The relay never receives your Resend token. From each event it keeps only what the notification uses: recipient, sender, subject, IDs, and domain name and status. Of the email sent event (email.sent) it keeps only the count, for the bounce threshold. This stays until the notification goes out: usually seconds, at most until do not disturb ends. If sending fails, it is deleted within 7 days. The notification shows the team name, the recipient or sender and the subject (or the domain), and carries the team code and email IDs so its actions work. It passes through Expo, Apple and Google on its way to your device. <!-- TODO: confirm log and backup retention in Coolify --> Technical logs are kept up to 7 days and don’t contain event bodies. Daily backups of the relay database may hold this data until they are replaced. When you leave a team in the app, that team’s webhook is deleted from Resend and its relay data too.',
       ] },
       { id: 'third-parties', t: 'Third-party services', p: ['We use few vendors, each only for what is described:'], list: [
         ['Resend', 'OAuth sign-in and the whole API. Your account data follows Resend’s own policy.'],
-        ['Apple, Google and Expo', 'Push delivery (APNs, FCM, Expo Push).'],
+        ['Apple, Google and Expo', 'Push delivery (APNs, FCM, Expo Push). The notification text and the IDs it carries pass through them.'],
         ['PostHog', 'The product analytics described above, with no email data.'],
         ['Vercel and Hetzner', 'Hosting for this website (Vercel) and the relay (a server at Hetzner).'],
         ['fdbk.online', 'Feedback and bug widget on this site and in the app. What you write there, and your email if you provide it, is stored by fdbk.online.'],
@@ -279,7 +279,7 @@ export const en = (c) => ({
       ] },
       { id: 'rights', t: 'Your rights (LGPD and GDPR)', p: ['We process relay data to provide the service you asked for, and analytics under our legitimate interest in keeping the app working and improving it, without email data. <!-- TODO: if analytics becomes opt-in, switch the basis to consent -->'], list: [
         ['Access and portability', 'Ask for a copy of the relay data tied to your device.'],
-        ['Correction and deletion', 'In More, Alerts, tap Erase my relay data. Deletion is immediate. Uninstalling the app removes the token and local cache.'],
+        ['Correction and deletion', 'In More, Alerts, tap Erase my relay data: the app removes re:’s webhooks from the connected teams and the relay immediately deletes everything tied to the device. Uninstalling the app removes the local cache. On iOS the Keychain may keep the token after uninstalling, so leave your teams first.'],
         ['Response time', 'Email requests are answered within 15 days.'],
       ] },
       { id: 'contact', t: 'Contact', p: [`Questions about this policy or requests about your data: ${mail(c)}. Controller: ${v(c.ownerName)}, an individual. Data protection officer: ${v(c.dpoName)}.`, 'If this policy changes materially, we will tell you in the app before the change takes effect.'] },
@@ -321,8 +321,8 @@ export const en = (c) => ({
       { q: 'Why don’t I see the Inbox?', a: 'Inboxes is in private beta at Resend. Request access in the app under Inbox, Request access. As soon as Resend enables it for your team, the Inbox shows up without an app update.' },
       { q: 'Does re: cost anything?', a: 'No. re: is free and open source, with every feature unlocked for everyone. To run your own relay or build the app yourself, see <a href="/en/docs/self-host">Self-hosting</a>.' },
       { q: 'The app says my access is send-only', a: 'At sign-in you granted only emails:send. Lists, domains and alerts need full_access. Sign out and sign in again choosing full access.' },
-      { q: 'How do I remove re:’s webhook from my account?', a: `Leaving the team in the app removes the webhook and deletes the relay data. You can also delete, in Resend, the webhook pointing to <span class="mono">${c.relayHost}</span>.` },
-      { q: 'Can re: see my email content?', a: 'Only the app on your device, straight from the Resend API. The relay receives webhook events to build the notification, stores no email content and never receives your token.' },
+      { q: 'How do I remove re:’s webhook from my account?', a: `Leaving the team in the app (or turning its alerts off) removes the webhook and deletes that team’s relay data. You can also delete, in Resend, the webhook pointing to <span class="mono">${c.relayHost}</span>.` },
+      { q: 'Can re: see my email content?', a: 'Only the app on your device, straight from the Resend API. The relay receives alert events (with recipient, sender and subject) to build the notification, deletes each one once it goes out and never receives your token. Bodies and attachments don’t pass through it.' },
     ],
     contactH: 'Open an issue',
     contactP: 'Bugs, questions and requests for help go to GitHub issues. They’re public, so the answer also helps whoever hits the same problem. Include the app version (Settings, About) and, if it’s about an email, its ID. Never paste tokens, API keys or email content.',
