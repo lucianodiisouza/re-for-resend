@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Android Firebase config for expo-notifications: EAS writes it from the GOOGLE_SERVICES_JSON file variable
+google-services.json

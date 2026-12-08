@@ -88,7 +88,7 @@ extension ReSummary {
     theme: "system", activeTeam: "sample",
     teams: [
       ReTeam(
-        id: "sample", name: "PRIMODEV", updatedAt: Date().timeIntervalSince1970 * 1000,
+        id: "sample", name: "Acme", updatedAt: Date().timeIntervalSince1970 * 1000,
         day: RePeriod(
           sent: 12480, sentDelta: 0.082, deliveryRate: 0.986, openRate: 0.413, bounceRate: 0.009, bounced: 112,
           bars: [34, 42, 38, 55, 48, 62, 51, 66, 58, 72, 80, 94, 70, 66, 61, 59, 72, 75, 80, 77, 84, 88, 90, 94],

@@ -1,0 +1,59 @@
+# re: for Resend
+
+A mobile app to manage your [Resend](https://resend.com) account: metrics, sent emails, inboxes, domains,
+broadcasts, contacts and real-time push alerts. iOS and Android, PT-BR and English, free and open source.
+
+Site and docs: https://tryre.dev
+
+> re: is an independent project. It is not made by, affiliated with or endorsed by Resend.
+
+## What's here
+
+| Folder | What it is | Stack | Runs on |
+|---|---|---|---|
+| [`app/`](app) | The mobile app | Expo (React Native + TypeScript), expo-router, TanStack Query, Swift widgets, Kotlin/Glance widgets | App Store, Google Play |
+| [`relay/`](relay) | Push relay: receives Resend webhooks, applies alert rules, sends pushes through Expo Push | Node + TypeScript, Hono, Postgres, pg-boss | Coolify (`relay.tryre.dev`) |
+| [`web/`](web) | Landing, docs, privacy, terms, support and the OAuth client metadata document | Static site, no dependencies | Vercel (`tryre.dev`) |
+
+Each folder is its own npm project with its own lockfile. There are no workspaces: run `npm install`
+inside the folder you're working on.
+
+## How it fits together
+
+- **Sign in:** OAuth 2.1 with PKCE against Resend ("Sign in with Resend"). The `client_id` is the URL of
+  a Client ID Metadata Document served by `web/` (`https://tryre.dev/oauth/client.json`). Tokens stay in
+  the device's secure store.
+- **API calls:** straight from the phone to `api.resend.com` with the user's own token. There is no
+  proxy. The app keeps its own rate limit so it never eats into the user's production quota.
+- **Push:** Resend has no push of its own. The app creates a Resend webhook pointing at the relay and
+  hands the relay only the webhook id and signing secret. The relay never sees an OAuth token and keeps
+  no email content past processing.
+- **Widgets, Live Activity, Siri:** native extensions read a summary the app writes to a shared App
+  Group / SharedPreferences. They never call the API or refresh the token.
+
+## Quick start
+
+```bash
+cd app && npm install && npx expo start
+```
+
+The app talks to the official relay and site by default. To run the relay too:
+
+```bash
+cd relay && cp .env.example .env && npm install && npm run db:up && npm run dev
+```
+
+Then set `EXPO_PUBLIC_RELAY_URL=http://localhost:8787` in `app/.env.local`. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the details, and https://tryre.dev/docs/self-host to run your
+own relay, build or OAuth client.
+
+## Contributing
+
+Bug reports and ideas: https://fdbk.online/oprimo/re-for-resend or GitHub issues. Pull requests welcome:
+read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues: [SECURITY.md](SECURITY.md), never a public
+issue.
+
+## License
+
+[Apache-2.0](LICENSE). The re: name, wordmark and icons are not part of the license: see
+[TRADEMARK.md](TRADEMARK.md).

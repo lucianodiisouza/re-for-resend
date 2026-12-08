@@ -1,4 +1,4 @@
-# re-web
+# re: · web
 
 Site of **re:** at `tryre.dev`: landing, docs, privacy, terms, support (PT-BR and English) and the OAuth Client ID Metadata Document (CIMD) that the app uses as its Resend `client_id`.
 
@@ -68,11 +68,11 @@ Once the site is live:
 curl -si https://tryre.dev/oauth/client.json
 ```
 
-It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the URL. Then, in `re-app/src/lib/config.ts`, switch `OAUTH_CLIENT_ID` to `'https://tryre.dev/oauth/client.json'` and test sign-in. That's a separate change in the app repo.
+It has to return `HTTP/2 200` with no `location` and a `client_id` equal to the URL. The app already uses this URL as `OAUTH_CLIENT_ID` (`app/src/lib/config.ts`). A fork hosts its own CIMD and sets `EXPO_PUBLIC_OAUTH_CLIENT_ID` (see the self-host docs page).
 
 ## Deploy (Vercel)
 
-The Vercel project `re-web` is linked to `github.com/lucianodiisouza/re-web`: every push to `main` deploys to production at tryre.dev. `vercel.json` has everything the project needs:
+The Vercel project `re-web` builds this folder (Root Directory `web`, with an Ignored Build Step `git diff --quiet HEAD^ HEAD -- .` so commits that only touch the app or the relay skip the deploy). Every push to `main` that changes `web/` deploys to production at tryre.dev. `vercel.json` has everything the project needs:
 
 - `framework: null`, no install step, `buildCommand: node build.mjs`, `outputDirectory: dist`.
 - `cleanUrls: true`: `privacy.html` answers at `/privacy` (same for `/terms`, `/support`, `/en/…`). Visiting `/privacy.html` redirects 308 to `/privacy`. The app doesn't use `.html`, so that's fine. `trailingSlash` is left at its default, so `/en` and `/en/` both work.
@@ -80,8 +80,8 @@ The Vercel project `re-web` is linked to `github.com/lucianodiisouza/re-web`: ev
 
 ### Option A: git import (recommended)
 
-1. Create the GitHub repo for `re-web` and push it.
-2. Vercel → Add New → Project → import the repo. Leave Framework Preset as "Other". The build and output settings come from `vercel.json`, so you don't need to fill anything in.
+1. Vercel → Add New → Project → import this repository and set Root Directory to `web`.
+2. Leave Framework Preset as "Other". The build and output settings come from `vercel.json`, so you don't need to fill anything in.
 3. Every push to `main` becomes production. Branches get preview URLs (`*.vercel.app`, `noindex`).
 
 ### Option B: Vercel CLI
@@ -109,7 +109,7 @@ Set up on 2026-10-17 (apex A and `www` CNAME below, plus the relay records). Nam
 | A | `@` | `76.76.21.21` | Vercel's classic IP. Newer projects may show another one (e.g. `216.198.79.1`). **Use whatever the domain card in Vercel shows.** |
 | CNAME | `www` | `cname.vercel-dns.com.` | Vercel now shows a per-project value (e.g. `d1d4fc829fe7bc7c.vercel-dns-017.com`). **Prefer the one on the card.** |
 | TXT | `_vercel` | value Vercel shows | only if Vercel asks to verify the domain (domain in use by another Vercel account/team) |
-| CNAME | `relay` | target of the **re-relay** service on Railway (`xxxx.up.railway.app`) | set up separately, along with the relay. Railway may also ask for a TXT verification record. It's the host the webhooks use (`relayHost` in `site.config.mjs`) |
+| A | `relay` | IP of the server running Coolify | the relay (`relay/`). It's the host the webhooks use (`relayHost` in `site.config.mjs`) |
 
 Before saving:
 

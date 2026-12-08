@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ideas and feature requests
+    url: https://fdbk.online/oprimo/re-for-resend
+    about: Suggest features and vote on the public board.
+  - name: Security issue
+    url: https://github.com/lucianodiisouza/re-for-resend/blob/main/SECURITY.md
+    about: Report privately by email, never in a public issue.

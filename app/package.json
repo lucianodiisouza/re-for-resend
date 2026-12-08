@@ -63,7 +63,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "licenses": "node scripts/licenses.mjs"
+    "licenses": "node scripts/licenses.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }

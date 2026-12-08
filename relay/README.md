@@ -1,6 +1,6 @@
-# re-relay
+# re: · relay
 
-Push relay for [re:](../re-app). Receives Resend webhooks, applies each device's alert rules and sends
+Push relay for the [re:](../app) app. Receives Resend webhooks, applies each device's alert rules and sends
 pushes through Expo Push. It never sees a Resend token and keeps no email content past processing.
 
 ## How it fits
@@ -47,7 +47,8 @@ npm test                  # unit tests
 npx tsx scripts/e2e.ts    # end to end, with EXPO_PUSH_URL=http://localhost:8790/--/api/v2/push
 ```
 
-Deploy: Coolify at https://panel.oprimo.dev, project `re-relay`, one environment. Every push to `main`
+Deploy (official instance): Coolify at https://panel.oprimo.dev, project `re-relay`, one environment, base
+directory `/relay`, watch paths `relay/**`. Every push to `main` that touches `relay/`
 builds with Railpack (`npm run build`, `npm start`, port 8787) and deploys to https://relay.tryre.dev;
 the new container only takes traffic once `/health` passes. There is no staging, so run the tests and
 the local e2e before pushing. Variables live in Coolify: `DATABASE_URL` (internal URL of the `relay-db`

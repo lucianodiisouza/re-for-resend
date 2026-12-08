@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in the app, relay or site doesn't work as it should.
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where
+      options: [App (iOS), App (Android), Relay / push, Site / docs]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: App version and device
+      placeholder: "1.0.0 (42), iPhone 16, iOS 26.1"
+  - type: markdown
+    attributes:
+      value: Never paste API keys, OAuth tokens, webhook secrets or email contents.

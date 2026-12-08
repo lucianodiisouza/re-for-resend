@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { ExtensionStorage } from '@bacons/apple-targets';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -23,7 +24,10 @@ import { useTheme } from '@/theme/theme';
 // inbox queries refresh. What it adds (the 24h overview, since the Visão geral opens on 7d, and the
 // inbox's first page) uses the screens' own query keys and cache times.
 
-const GROUP = 'group.dev.oprimo.re';
+// Same group as the entitlement in app.config.ts ("group." + bundle id), so forks need no edit here.
+const GROUP: string =
+  (Constants.expoConfig?.ios?.entitlements?.['com.apple.security.application-groups'] as string[] | undefined)?.[0] ??
+  'group.dev.oprimo.re';
 const KEY = 'summary';
 
 type Storage = { get(): string | null; set(json: string): void; remove(): void };

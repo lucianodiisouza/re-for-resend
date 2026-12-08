@@ -4,7 +4,13 @@ import Foundation
 // (src/features/widgets.ts). Compiled into the app (App Intents) and the widget extension. Neither
 // side here calls the Resend API: the app owns the OAuth tokens.
 
-let reAppGroup = "group.dev.oprimo.re"
+// "group." + the app's bundle id (app.config.ts). The widget extension's own id is the app's plus
+// ".widgets", so it strips that to land on the same group.
+let reAppGroup: String = {
+  let id = Bundle.main.bundleIdentifier ?? "dev.oprimo.re"
+  let app = id.hasSuffix(".widgets") ? String(id.dropLast(".widgets".count)) : id
+  return "group." + app
+}()
 let reSummaryKey = "summary"
 
 struct ReSummary: Codable {
