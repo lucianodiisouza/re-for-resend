@@ -99,6 +99,7 @@ export default function Access() {
 
         {signedIn && !limited && (
           <Group>
+            <Row label={tr('apps.link')} onPress={() => router.push('/connected-apps')} />
             <Row label={tr('access.relayLink')} onPress={() => router.push('/relay')} last />
           </Group>
         )}

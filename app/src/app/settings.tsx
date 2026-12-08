@@ -93,6 +93,7 @@ export default function Settings() {
             onPress={() => router.push('/alerts')}
           />
           <Row label={tr('settings.relay')} onPress={() => router.push('/relay')} />
+          <Row label={tr('apps.link')} onPress={() => router.push('/connected-apps')} />
           <Row label={tr('settings.access')} onPress={() => router.push('/access')} last />
         </Group>
 
