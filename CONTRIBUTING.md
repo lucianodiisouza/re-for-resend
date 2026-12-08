@@ -90,14 +90,14 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 - **Scopes:** `app`, `relay`, `web`, plus `ci` and `deps`. Leave the scope out when a change spans the
   whole repository.
 - Header up to 100 characters. The body is free: explain why, not what the diff already shows.
-- Portuguese or English are both fine; keep one language per message.
+- Write commit messages and PR titles in English, in the imperative ("add", "fix", not "added").
 
 Examples:
 
 ```
-feat(app): filtro de bounces por domínio
-fix(relay): respeita retry-after da Expo Push
-docs(web): página de self-host com o docker-compose
+feat(app): filter bounces by domain
+fix(relay): honor retry-after from Expo Push
+docs(web): self-host page with docker-compose
 ```
 
 CI checks every commit in a pull request and the PR title (used as the commit message when squashing)
