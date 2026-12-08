@@ -74,6 +74,8 @@ export type DnsRecord = {
 
 export type DomainDetail = Domain & {
   tracking_subdomain?: string;
+  // Not in the Retrieve Domain reference; read when the API sends it.
+  tls?: DomainTls;
   capabilities?: { sending?: string; receiving?: string };
   records: DnsRecord[];
 };
@@ -592,7 +594,7 @@ export function rotateWebhookSecret(id: string) {
   return api<{ id: string; signing_secret: string }>(`/webhooks/${enc(id)}/signing-secret/rotate`, { method: 'POST' });
 }
 
-export function updateDomain(id: string, body: { open_tracking?: boolean; click_tracking?: boolean }) {
+export function updateDomain(id: string, body: DomainPatch) {
   return api<{ id: string }>(`/domains/${enc(id)}`, { method: 'PATCH', body });
 }
 
@@ -819,4 +821,63 @@ export function listAutomationRuns(id: string, q: { limit?: number; after?: stri
 
 export function getAutomationRun(id: string, runId: string) {
   return api<Run>(`/automations/${enc(id)}/runs/${enc(runId)}`);
+}
+
+// --- Domains: settings, claim, Forge ---
+
+// PATCH /domains/:id. Tracking toggles only take effect once `tracking_subdomain` is set and verified;
+// the subdomain can be changed later but never removed. At least one capability must stay enabled.
+export type DomainTls = 'opportunistic' | 'enforced';
+export type DomainPatch = {
+  open_tracking?: boolean;
+  click_tracking?: boolean;
+  tracking_subdomain?: string;
+  tls?: DomainTls;
+  capabilities?: { sending?: 'enabled' | 'disabled'; receiving?: 'enabled' | 'disabled' };
+};
+
+export type DomainClaimStatus =
+  'pending' | 'verified' | 'completed' | 'blocked' | 'expired' | 'superseded' | 'canceled' | 'failed';
+
+// A claim moves a domain verified on another team to this one. Starting it creates a placeholder domain
+// here (`domain_id`); every later call uses that id. Deleting the placeholder cancels the claim.
+export type DomainClaim = {
+  object: 'domain_claim';
+  id: string;
+  name: string;
+  status: DomainClaimStatus;
+  domain_id: string;
+  region: string;
+  record: { type: string; name: string; value: string; ttl: string };
+  blocked_reason: 'grace_period' | 'recent_owner_activity' | 'pending_scheduled_emails' | string | null;
+  failure_reason: string | null;
+  created_at: string;
+  expires_at: string;
+};
+
+export function claimDomain(body: { name: string; region?: string }) {
+  return api<DomainClaim>('/domains/claim', { method: 'POST', body });
+}
+
+export function getDomainClaim(domainId: string) {
+  return api<DomainClaim>(`/domains/${enc(domainId)}/claim`);
+}
+
+export function verifyDomainClaim(domainId: string) {
+  return api<DomainClaim>(`/domains/${enc(domainId)}/claim/verify`, { method: 'POST' });
+}
+
+// Resend Forge: Resend's own sending/receiving infrastructure. Enabling returns the domain with one new
+// SPF record of type CNAME (and a new MX value when the domain receives). Calling again returns the
+// current state. The return path label is optional (Resend picks a free one) and can't change later.
+export function enableForge(id: string, customReturnPath?: string) {
+  return api<DomainDetail>(`/domains/${enc(id)}/forge`, {
+    method: 'POST',
+    body: customReturnPath ? { custom_return_path: customReturnPath } : {},
+  });
+}
+
+// Checks only the Forge record, so the other records keep their status and sending is never interrupted.
+export function verifyForge(id: string) {
+  return api<{ id: string }>(`/domains/${enc(id)}/verify`, { method: 'POST', body: { scope: ['forge'] } });
 }

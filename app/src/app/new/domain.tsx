@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { Choice, Field, Sheet } from '@/components/form';
 import { Text } from '@/components/text';
 import { useCreateDomain } from '@/features/create';
+import { isRegisteredElsewhere, useClaimDomain } from '@/features/domains';
 
 const REGIONS = ['us-east-1', 'eu-west-1', 'sa-east-1', 'ap-northeast-1'] as const;
 type Region = (typeof REGIONS)[number];
@@ -15,6 +16,7 @@ const DOMAIN = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 export default function NewDomain() {
   const { t: tr } = useTranslation();
   const create = useCreateDomain();
+  const claim = useClaimDomain();
   const [name, setName] = useState('');
   const [region, setRegion] = useState<Region>('sa-east-1');
   // People paste URLs and addresses: keep only the host.
@@ -26,12 +28,29 @@ export default function NewDomain() {
     .replace(/\/.*$/, '');
   const valid = DOMAIN.test(host);
 
+  // Starting (or resuming, within 7 days) a claim leaves a placeholder domain on this team; its screen
+  // shows the TXT record to add.
+  const startClaim = () =>
+    claim.mutate(
+      { name: host, region },
+      {
+        onSuccess: (c) => router.replace({ pathname: '/domain/[id]', params: { id: c.domain_id } }),
+        onError: (e) => Alert.alert(tr('domainMore.claim.error'), e.message),
+      },
+    );
+
   const submit = () =>
     create.mutate(
       { name: host, region },
       {
         onSuccess: (d) => router.replace({ pathname: '/domain/[id]', params: { id: d.id } }),
-        onError: (e) => Alert.alert(tr('newDomain.error'), e.message),
+        onError: (e) =>
+          isRegisteredElsewhere(e)
+            ? Alert.alert(tr('domainMore.claim.offerTitle', { name: host }), tr('domainMore.claim.offerBody'), [
+                { text: tr('domainMore.cancel'), style: 'cancel' },
+                { text: tr('domainMore.claim.start'), onPress: startClaim },
+              ])
+            : Alert.alert(tr('newDomain.error'), e.message),
       },
     );
 
@@ -40,7 +59,7 @@ export default function NewDomain() {
       title={tr('newDomain.title')}
       action={tr('newDomain.add')}
       canAct={valid}
-      busy={create.isPending}
+      busy={create.isPending || claim.isPending}
       onAction={submit}>
       <Field
         label={tr('newDomain.domain')}
