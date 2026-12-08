@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import type { Broadcast, BroadcastPatch } from '@/api/resend';
 import { Chips } from '@/components/controls';
 import { Choice, Field, Sheet, isEmail } from '@/components/form';
+import { HtmlField } from '@/components/html-field';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
 import { useBroadcast, useSegmentCounts, useSegments, useTopics } from '@/features/audience';
@@ -19,7 +20,6 @@ import {
   type When,
 } from '@/features/create';
 import { formatDateTime, formatNumber } from '@/lib/format';
-import { setPreview } from '@/lib/preview';
 import { prefs } from '@/lib/storage';
 
 const FROM_KEY = 'broadcast.from';
@@ -251,40 +251,18 @@ function Form({ draft: b }: { draft?: Broadcast }) {
           hint={tr('newBroadcast.bodyHint')}
         />
       ) : (
-        <View style={{ gap: 8 }}>
-          <Field
-            label="HTML"
-            value={html}
-            onChangeText={setHtml}
-            multiline
-            mono
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            placeholder="<p>Olá {{{contact.first_name|}}}</p>"
-            hint={tr('newBroadcast.htmlHint', {
-              name: '{{{contact.first_name|}}}',
-              unsub: '{{{RESEND_UNSUBSCRIBE_URL}}}',
-              interpolation: { escapeValue: false },
-            })}
-            style={{ minHeight: 220 }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            disabled={!html.trim()}
-            onPress={() => {
-              setPreview(html, subject);
-              router.push({ pathname: '/email/rendered', params: { id: 'draft', kind: 'draft' } });
-            }}
-            style={[styles.link, !html.trim() && { opacity: 0.4 }]}>
-            <Text variant="bodyMedium">{tr('compose.preview')}</Text>
-          </Pressable>
-        </View>
+        <HtmlField
+          value={html}
+          onChange={setHtml}
+          subject={subject}
+          placeholder="<p>Olá {{{contact.first_name|}}}</p>"
+          hint={tr('newBroadcast.htmlHint', {
+            name: '{{{contact.first_name|}}}',
+            unsub: '{{{RESEND_UNSUBSCRIBE_URL}}}',
+            interpolation: { escapeValue: false },
+          })}
+        />
       )}
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-});
