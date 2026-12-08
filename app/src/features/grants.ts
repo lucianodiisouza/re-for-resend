@@ -7,9 +7,17 @@ import { OAUTH_CLIENT_ID } from '@/lib/config';
 
 // Connected apps: the OAuth grants on the active team, from Settings and "O que o re: acessa?".
 
-// re:'s client ids: the CIMD URL in use now, and the hand-registered client from before it.
-const RE_CLIENTS = [OAUTH_CLIENT_ID, 'https://tryre.dev/oauth/client.json', 'f5ef884d-c133-4adf-ad06-93f4731c33b7'];
-export const isReGrant = (g: OAuthGrant) => RE_CLIENTS.includes(g.client_id);
+// re:'s client ids. Grants carry the id Resend registered for the CIMD URL, not the URL itself, so the list
+// also holds that UUID and the hand-registered dev client. `reClient` is the client of this device's own grant
+// (found through the token's claims), which covers a client id that changes later.
+const RE_CLIENTS = [
+  OAUTH_CLIENT_ID,
+  'https://tryre.dev/oauth/client.json',
+  '03b1a440-81da-4a42-8876-e124e1e55130',
+  'f5ef884d-c133-4adf-ad06-93f4731c33b7',
+];
+export const isReGrant = (g: OAuthGrant, reClient?: string | null) =>
+  RE_CLIENTS.includes(g.client_id) || g.client_id === reClient;
 
 // A client id is either a CIMD URL (its host is what Resend's consent screen shows) or a registered UUID.
 export function clientHost(g: OAuthGrant): string | null {
@@ -21,7 +29,7 @@ export function clientHost(g: OAuthGrant): string | null {
   }
 }
 
-export type Grants = { active: OAuthGrant[]; revoked: OAuthGrant[]; mine: string | null };
+export type Grants = { active: OAuthGrant[]; revoked: OAuthGrant[]; mine: string | null; reClient: string | null };
 
 export function useGrants() {
   return useQuery({
@@ -35,9 +43,11 @@ export function useGrants() {
       // This device's grant: its id appears among the access token's claims, or it is the only active
       // grant of re: (this device is signed in, so one of them is its own).
       const claims = new Set(await activeTokenClaimValues());
-      const ours = active.filter(isReGrant);
-      const mine = ours.find((g) => claims.has(g.id))?.id ?? (ours.length === 1 ? ours[0].id : null);
-      return { active, revoked, mine };
+      const own = active.find((g) => claims.has(g.id));
+      const reClient = own?.client_id ?? null;
+      const ours = active.filter((g) => isReGrant(g, reClient));
+      const mine = own?.id ?? (ours.length === 1 ? ours[0].id : null);
+      return { active, revoked, mine, reClient };
     },
   });
 }

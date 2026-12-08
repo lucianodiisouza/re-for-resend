@@ -35,7 +35,7 @@ export default function ConnectedApps() {
   const data = q.data;
 
   const confirm = (g: OAuthGrant) => {
-    const re = isReGrant(g);
+    const re = isReGrant(g, data?.reClient);
     const mine = g.id === data?.mine;
     const name = nameOf(g, tr('apps.unnamed'));
     Alert.alert(
@@ -104,6 +104,7 @@ export default function ConnectedApps() {
                 key={g.id}
                 g={g}
                 mine={g.id === data!.mine}
+                reClient={data!.reClient}
                 last={n === data!.active.length - 1}
                 onRevoke={() => confirm(g)}
               />
@@ -116,7 +117,7 @@ export default function ConnectedApps() {
             <Text variant="section">{tr('apps.revokedTitle')}</Text>
             <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
               {data.revoked.slice(0, 20).map((g, n, all) => (
-                <GrantRow key={g.id} g={g} last={n === all.length - 1} />
+                <GrantRow key={g.id} g={g} reClient={data.reClient} last={n === all.length - 1} />
               ))}
             </View>
           </View>
@@ -129,17 +130,19 @@ export default function ConnectedApps() {
 function GrantRow({
   g,
   mine,
+  reClient,
   last,
   onRevoke,
 }: {
   g: OAuthGrant;
   mine?: boolean;
+  reClient: string | null;
   last: boolean;
   onRevoke?: () => void;
 }) {
   const { t } = useTheme();
   const { t: tr } = useTranslation();
-  const re = isReGrant(g);
+  const re = isReGrant(g, reClient);
   const name = nameOf(g, tr('apps.unnamed'));
   const host = clientHost(g);
   const when = g.revoked_at
