@@ -13,6 +13,7 @@ import { parseAddress, savedInbox, useInboxes, useThreads } from '@/features/inb
 import { useAttention, useOverview } from '@/features/overview';
 import { teamName } from '@/features/team';
 import { parseApiDate } from '@/features/emails';
+import { privacyStore } from '@/lib/privacy';
 import { prefs } from '@/lib/storage';
 import { useTheme } from '@/theme/theme';
 
@@ -130,11 +131,14 @@ function inboxSummary(qc: Cache): TeamSummary['inbox'] {
   // Latest threads, unread first: an inbox with nothing unread still shows its last messages.
   const threads = [...(pages?.pages[0]?.data ?? [])].sort((a, b) => Number(a.read) - Number(b.read)).slice(0, 5);
   const self = inbox.email_address.toLowerCase();
+  // The widget sits on the home and lock screens, outside the app lock: with Face ID on open or privacy mode
+  // on, senders and subjects stay in the app and the widget shows only the unread count.
+  const hide = prefs.get('lock.open') === '1' || privacyStore.get();
   return {
     id: inbox.id,
     address: inbox.email_address,
     unread: inbox.unread,
-    threads: threads.map((t) => ({
+    threads: (hide ? [] : threads).map((t) => ({
       id: t.id,
       from: otherParty(t, self),
       subject: t.subject ?? '',
