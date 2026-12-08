@@ -70,12 +70,23 @@ export async function teamHash(teamId: string) {
   return hex.slice(0, 16);
 }
 
-// Resend ids are UUIDs; anything id-like in a path becomes ":id" so no record is identifiable.
+// Fixed segments of the API paths the app calls. Any other segment (an id, but also a contact email, an event
+// name or a slug the user typed) becomes ":id", so no record and no name leaves the device.
+const SEGMENTS = new Set(
+  (
+    'add agent api-keys attachments attempts automations batch broadcasts cancel claim clicked-links ' +
+    'contact-properties contacts devices domains drafts duplicate emails events forge forward grants imports ' +
+    'inboxes labels logs me metrics oauth publish receiving recipients remove replay reply rotate runs search ' +
+    'segments send share signing-secret stop subscriptions suppressions templates test threads topics usage v1 ' +
+    'verify webhook webhooks'
+  ).split(' '),
+);
+
 export function pathTemplate(path: string) {
   return path
     .split('?')[0]
     .split('/')
-    .map((s) => (/^[0-9a-f-]{16,}$/i.test(s) || /\d/.test(s) || s.includes('@') || s.includes('.') ? ':id' : s))
+    .map((s) => (s === '' || SEGMENTS.has(s) ? s : ':id'))
     .join('/');
 }
 
