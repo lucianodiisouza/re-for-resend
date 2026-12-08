@@ -69,6 +69,8 @@ Rota que o app chama e a Resend falsa não conhece responde 404 e aparece como `
 | `FAKE_TOKEN_TTL` | 900 | Vida do access token, em segundos. Use 60 para testar o refresh |
 | `FAKE_QUIET` | | `1` mostra só os resumos das marcas |
 
+Para simular o acesso revogado no dashboard da Resend: `curl -s -X POST "localhost:8790/__revoke?team=team_volume"`. Os tokens daquele time passam a dar 401 e o refresh dá `invalid_grant`, até entrar de novo.
+
 ## Conferir a própria Resend falsa
 
 Com o servidor no ar:

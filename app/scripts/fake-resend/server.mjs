@@ -210,8 +210,8 @@ function records(d) {
   // _verified (demo teams): record kinds already found, the rest still pending.
   const ok = (kind) => (d._verified?.includes(kind) ? 'verified' : null);
   const recs = [
-    { record: 'SPF', name: 'send', type: 'MX', ttl: 'Auto', status: ok('SPF') ?? st, value: 'feedback-smtp.us-east-1.amazonses.com', priority: 10 },
-    { record: 'SPF', name: 'send', type: 'TXT', ttl: 'Auto', status: ok('SPF') ?? (d.status === 'partially_verified' ? 'verified' : st), value: '"v=spf1 include:amazonses.com ~all"' },
+    { record: 'SPF', name: d.custom_return_path ?? 'send', type: 'MX', ttl: 'Auto', status: ok('SPF') ?? st, value: 'feedback-smtp.us-east-1.amazonses.com', priority: 10 },
+    { record: 'SPF', name: d.custom_return_path ?? 'send', type: 'TXT', ttl: 'Auto', status: ok('SPF') ?? (d.status === 'partially_verified' ? 'verified' : st), value: '"v=spf1 include:amazonses.com ~all"' },
     { record: 'DKIM', name: 'resend._domainkey', type: 'TXT', ttl: 'Auto', status: st, value: `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQ${d.id.replace(/-/g, '')}IDAQAB` },
   ];
   if (d.tracking_subdomain) recs.push({ record: 'Tracking', name: d.tracking_subdomain, type: 'CNAME', ttl: 'Auto', status: st, value: 'links.resend.com' });
@@ -226,6 +226,8 @@ const domainSummary = (d) => clean(d, ['tracking_subdomain', 'tls', 'capabilitie
 
 const codes = new Map(); // code -> { team, challenge, redirect }
 const grants = new Map(); // grantId -> { team, scope, current refresh token, revoked }
+// Teams whose access was revoked with /__revoke (as if from the Resend dashboard). Signing in again clears it.
+const revokedTeams = new Set();
 
 function jwt(team, grantId, scope) {
   const iat = Math.floor(now() / 1000);
@@ -253,7 +255,7 @@ function authTeam(headers) {
   }
   if (claims.exp * 1000 < now()) throw new HttpError(401, 'invalid_access_token', 'Access token expired');
   const g = grants.get(claims.grant_id);
-  if (g?.revoked) throw new HttpError(401, 'invalid_access_token', 'Grant revoked');
+  if (g?.revoked || revokedTeams.has(claims.team_id)) throw new HttpError(401, 'invalid_access_token', 'Grant revoked');
   const team = teams.get(claims.team_id);
   if (!team) throw new HttpError(401, 'invalid_api_key', 'Unknown team');
   return { team, scope: claims.scope };
@@ -291,12 +293,14 @@ function oauthToken(body) {
       const expected = createHash('sha256').update(body.code_verifier ?? '').digest('base64url');
       if (expected !== c.challenge) fail('invalid_grant');
     }
+    revokedTeams.delete(c.team);
     return issue(c.team, randomBytes(6).toString('hex'), c.scope);
   }
   if (body.grant_type === 'refresh_token') {
     const m = /^rt_(.+)_([0-9a-f]{12})_[0-9a-f]+$/.exec(body.refresh_token ?? '');
     if (!m) fail('invalid_grant');
     const [, team, grantId] = m;
+    if (revokedTeams.has(team)) fail('invalid_grant');
     const g = grants.get(grantId);
     if (g) {
       if (g.revoked) fail('invalid_grant');
@@ -464,7 +468,7 @@ on('GET', '/domains', ({ t, q }) => list(t.domains, q, domainSummary, { allIfNoL
 on('POST', '/domains', ({ t, body }) => {
   if (!body?.name) throw invalid('Missing `name` field.');
   if (t.domains.some((d) => d.name === body.name)) throw new HttpError(403, 'validation_error', 'Domain already registered.');
-  const d = { id: newId(), name: body.name, status: 'not_started', created_at: fmt(now()), region: body.region ?? 'us-east-1', open_tracking: false, click_tracking: false, tls: 'opportunistic', capabilities: { sending: 'enabled', receiving: 'disabled' } };
+  const d = { id: newId(), name: body.name, status: 'not_started', created_at: fmt(now()), region: body.region ?? 'us-east-1', custom_return_path: body.custom_return_path ?? 'send', open_tracking: false, click_tracking: false, tls: 'opportunistic', capabilities: { sending: 'enabled', receiving: 'disabled' } };
   t.domains.unshift(d);
   return domainDetail(d);
 });
@@ -1122,6 +1126,12 @@ createServer(async (req, res) => {
       console.log(`══ ${s.label}: ${s.requests} requisições em ${(s.span_ms / 1000).toFixed(1)} s` + (s.rate_limited ? ` · ${s.rate_limited}× 429` : '') + (s.unmocked ? ` · ${s.unmocked} não simuladas` : ''));
       for (const [k, v] of Object.entries(s.by_route)) console.log(`     ${String(v).padStart(4)}  ${k}`);
       return json(res, 200, s);
+    }
+    if (url.pathname === '/__revoke') {
+      if (!teams.has(q.team)) return json(res, 404, { error: 'unknown team' });
+      revokedTeams.add(q.team);
+      console.log(`══ acesso revogado: ${q.team} (tokens e refresh dão 401 / invalid_grant até entrar de novo)`);
+      return json(res, 200, { ok: true });
     }
     if (url.pathname === '/__stats') return json(res, 200, { totals, since_mark: sinceMark.length });
     if (url.pathname === '/__reset') {
