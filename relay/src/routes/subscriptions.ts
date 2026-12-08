@@ -5,6 +5,7 @@ import { newHookId, requireDevice, type Env } from '../auth.ts';
 import { sql } from '../db.ts';
 import { env } from '../env.ts';
 import { checkQuota } from '../limits.ts';
+import { toTeamRef } from '../payload.ts';
 import { prefsSchema, readPrefs, WEBHOOK_EVENTS } from '../prefs.ts';
 
 const quotas = { maxSubscriptionsPerDevice: env.MAX_SUBSCRIPTIONS_PER_DEVICE, maxDevicesPerTeam: env.MAX_DEVICES_PER_TEAM };
@@ -61,6 +62,7 @@ subscriptions.post('/', async (c) => {
   const body = z
     .object({ teamRef: z.string().min(1).max(100), label: z.string().max(100).nullable().optional(), prefs: prefsSchema.optional() })
     .parse(await c.req.json());
+  body.teamRef = toTeamRef(body.teamRef);
   const deviceId = c.get('device').id;
   const denied = await sql.begin(async (tx) => {
     // Serialize reservations per device and per team so two at once cannot both slip under a quota.
