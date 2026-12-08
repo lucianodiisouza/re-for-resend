@@ -28,7 +28,7 @@
         "ascAppId": "6823974164"
       },
       "android": {
-        "serviceAccountKeyPath": "../../re-keys/play-validation.json",
+        "serviceAccountKeyPath": "../../../re-keys/play-validation.json",
         "track": "alpha",
         "releaseStatus": "completed"
       }
