@@ -57,6 +57,18 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     [
+      'expo-build-properties',
+      {
+        android: {
+          // Glance pulls WorkManager 2.7.1 (Room 2.2.5), whose keep rules
+          // don't cover R8 full mode: the generated WorkDatabase_Impl loses
+          // its constructor and the release build crashes on launch.
+          extraProguardRules:
+            '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+        },
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         backgroundColor: '#0B0B0C',
